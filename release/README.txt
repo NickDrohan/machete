@@ -1,4 +1,4 @@
-machete 0.6.1
+machete 0.6.2
 =============
 
 A UCI chess engine written in Mach (https://github.com/briar-systems/mach),
@@ -39,6 +39,19 @@ Options:
             the king taking its own rook, as Chess960 GUIs expect.
 
 Not supported yet: opening books.
+
+
+What changed since 0.6.1
+------------------------
+A new network, candidate H: candidate E (0.6.0's and 0.6.1's) trained for three
+more epochs at a lower learning rate (2.5e-5, halved each epoch) on every 16th
+record of E's own training corpora, 60.8 million positions, no new data. The
+engine, its search and its options are 0.6.1's; the network file format and
+width are unchanged, so 0.6.1 loads H and 0.6.2 loads E. Against E on the same
+search: +11 +/- 10 Elo over 4,583 games at 10,000 nodes a move (1,330 wins,
+2,068 draws, 1,185 losses; SPRT [0,5] accepted at LLR +2.94), and +7.6 +/- 5.7
+Elo over 3,251 games at 20+0.2 on one thread (410 wins, 2,502 draws, 339
+losses; SPRT [0,5] accepted at LLR +2.98).
 
 
 What changed since 0.6.0
