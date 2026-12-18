@@ -41,18 +41,18 @@ use machete.position.Position;
 
 pub val STEM:             i64 = 32;
 pub val RECORD_SIZE:      i64 = 70;
-pub val ENGINE_ID:        u8  = 11; # our records' teacher id: 10 theoden, 11 Leela
+pub val ENGINE_ID:        u8  = 11;  # our records' teacher id: 10 theoden, 11 Leela
 pub val CLAMP:            f64 = 10000.0;
-val     INTERNAL_PAWN:    f64 = 208.0; # stockfish internal units per pawn, as binpack.h converts
+val     INTERNAL_PAWN:    f64 = 208.0;  # stockfish internal units per pawn, as binpack.h converts
 val     MAX_SCALE_POINTS: i64 = 64;
 
 # what went wrong when a chunk does not decode; zero is success
 pub val OK:           i64 = 0;
-pub val BAD_STEM:     i64 = 1; # the stem's own move is not legal in its position
-pub val BAD_MOVE:     i64 = 2; # a move-text move is not legal: the bits are out of step
-pub val OVERRUN:      i64 = 3; # the move text runs past the end of the chunk
-pub val NOT_CONSUMED: i64 = 4; # the chunk has bytes left that no game accounts for
-pub val STOPPED:      i64 = 5; # the visitor asked to stop
+pub val BAD_STEM:     i64 = 1;  # the stem's own move is not legal in its position
+pub val BAD_MOVE:     i64 = 2;  # a move-text move is not legal: the bits are out of step
+pub val OVERRUN:      i64 = 3;  # the move text runs past the end of the chunk
+pub val NOT_CONSUMED: i64 = 4;  # the chunk has bytes left that no game accounts for
+pub val STOPPED:      i64 = 5;  # the visitor asked to stop
 
 # one position handed to a visitor: the board before the move, the move played
 # from it, the score from the side to move in internal units, and the result
@@ -246,7 +246,7 @@ fun next_move(p: *Position, b: *Bits, list: *MoveList) Move {
 fun fen_char(nibble: i64) u8 {
     val kinds: *u8 = "pnbrqk";
     var c:     u8  = kinds[nibble >> 1];
-    if ((nibble & 1) == 0) { c = c - 32; } # white: upper case
+    if ((nibble & 1) == 0) { c = c - 32; }  # white: upper case
     ret c;
 }
 

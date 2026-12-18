@@ -107,7 +107,7 @@ var WINS:       i64  = 0;
 var DRAWS:      i64  = 0;
 var LOSSES:     i64  = 0;
 var STOP:       i64  = 0;
-var VERDICT:    i64  = 0; # 0 none, 1 accepted H1, 2 accepted H0
+var VERDICT:    i64  = 0;  # 0 none, 1 accepted H1, 2 accepted H0
 var FAILED:     i64  = 0;
 var PGN_LOCK:   mutex.Mutex;
 var PGN_FILE:   fs.File;

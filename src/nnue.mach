@@ -94,8 +94,8 @@ pub val KING_BUCKETS: i64 = 3;
 # included, so 2-5 pieces use layer 0 and 30-32 use layer 7.
 pub val BUCKETS: i64 = 8;
 
-val QA:     i64 = 255; # a clipped-relu output of 1.0
-val QB:     i64 = 64; # an output weight of 1.0
+val QA:     i64 = 255;  # a clipped-relu output of 1.0
+val QB:     i64 = 64;   # an output weight of 1.0
 val HEADER: i64 = 32;
 
 # how many centipawns a network output of 1.0 is worth. Unlike QA and QB this
@@ -104,13 +104,12 @@ val HEADER: i64 = 32;
 # retrained network is likely to want to move, and nothing else depends on it.
 var SCALE: i64 = 400;
 
-# aligned because output() and the accumulator read these 128 bits at a time.
-# The alignment happens to hold without saying so; saying so keeps it true.
-#[align(16)]
+# Keep 32-byte AVX2 loads within a cache line. Rows are multiples of 64 bytes.
+#[align(64)]
 pub var FEATURE_WEIGHTS: [KING_BUCKETS * INPUTS * HIDDEN]i16;
-#[align(16)]
+#[align(64)]
 pub var FEATURE_BIAS:    [HIDDEN]i16;
-#[align(16)]
+#[align(64)]
 pub var OUTPUT_WEIGHTS:  [BUCKETS * 2 * HIDDEN]i16;
 pub var OUTPUT_BIAS:     [BUCKETS]i32;
 
@@ -174,6 +173,7 @@ val SLOTS: i64 = 160;
 # this file cannot import smp without a cycle, so the number is repeated here
 # and the test below checks they still agree.
 pub val STACK_COUNT: i64 = 33;
+#[align(64)]
 var     STACKS:      [STACK_COUNT][SLOTS]Acc;
 
 # the accumulator stack belonging to one thread; 0 is the main thread
@@ -203,9 +203,8 @@ rec Cached {
 # (see row_of)
 val NOTHING: u8 = 255;
 
-val     READINGS: i64 = KING_BUCKETS * 2;
-pub var REBUILDS: i64 = 0;
-var     CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
+val READINGS: i64 = KING_BUCKETS * 2;
+var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
 
 # every kept half is for the weights loaded when it was built
 fun forget() {
@@ -289,17 +288,9 @@ pub fun defer(a: *Acc) {
     a.count      = 0;
 }
 
-# record one feature change, applying it at once to a half already built
-pub fun change(a: *Acc, pc: u8, sq: i64, plus: i64) {
-    var side: i64 = 0;
-    for (side < 2) {
-        if (a.ready[side] != 0) {
-            if (plus != 0) { add_side(a, side, pc, sq); }
-            or             { sub_side(a, side, pc, sq); }
-        }
-        side = side + 1;
-    }
-    if (a.ready[0] != 0 && a.ready[1] != 0) { ret; }
+# Only make() records changes, on the fresh child after defer(). Both
+# halves are still pending. Unmake pops this slot without recording.
+pub fun record_change(a: *Acc, pc: u8, sq: i64, plus: i64) {
     if (a.count >= CHANGES) {
         OVERFLOW = OVERFLOW + 1;
         ret;
@@ -547,7 +538,6 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, king: i64, board: *u8) {
     a.king[side]    = o;
     a.ready[side]   = 1;
     a.refresh[side] = 0;
-    REBUILDS        = REBUILDS + 1;
 }
 
 # one half from the bias and every piece on `board`, oriented to `king`
@@ -674,28 +664,24 @@ fun carry_side(child: *Acc, parent: *Acc, side: i64) {
 # Anything else (castling moves two pieces) goes the long way.
 fun carry_fused(child: *Acc, parent: *Acc, side: i64) bool {
     if (!AVX2 || (child.count != 2 && child.count != 3)) { ret false; }
-    var add:  i64 = 0 - 1;
-    var sub:  i64 = 0 - 1;
-    var sub2: i64 = 0 - 1;
-    var c:    i64 = 0;
-    for (c < child.count) {
-        val row: i64 = index(side, parent.king[side], child.piece[c], child.square[c]) * HIDDEN;
-        if (child.plus[c] != 0) {
-            if (add >= 0) { ret false; }
-            add = row;
-        }
-        or {
-            if (sub < 0) { sub = row; }
-            or           { sub2 = row; }
-        }
-        c = c + 1;
-    }
-    if (add < 0 || sub < 0) { ret false; }
-    child.king[side] = parent.king[side];
+    # Ordinary moves and promotions append the destination last.
+    # A capture has two removals. All other sequences use carry_side.
+    val last: i64 = child.count - 1;
+    if (child.plus[0] != 0 || child.plus[last] == 0) { ret false; }
+    if (last == 2 && child.plus[1] != 0)             { ret false; }
+    val view: i64 = parent.king[side];
+    val sub:  i64 = index(side, view, child.piece[0], child.square[0]) * HIDDEN;
+    val add:  i64 = index(side, view, child.piece[last], child.square[last]) * HIDDEN;
+    child.king[side] = view;
     val to:   *i16 = ?child.v[side][0];
     val from: *i16 = ?parent.v[side][0];
-    if (sub2 < 0) { kernels.carry_add_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]); }
-    or            { kernels.carry_add_sub_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]); }
+    if (last == 1) {
+        kernels.carry_add_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]);
+    }
+    or {
+        val sub2: i64 = index(side, view, child.piece[1], child.square[1]) * HIDDEN;
+        kernels.carry_add_sub_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]);
+    }
     ret true;
 }
 

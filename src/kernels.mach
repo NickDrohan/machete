@@ -975,386 +975,322 @@ pub fun accumulate_avx2(values: *i16, weights: *i16, out: *i32) {
             vpxor ymm2, ymm2, ymm2
             vpxor ymm5, ymm5, ymm5
             # lanes 0..15
-            vmovdqu ymm0, [rdx]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx]
             vpaddd ymm2, ymm2, ymm0
             # lanes 16..31
-            vmovdqu ymm1, [rdx + 32]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 32]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 32]
             vpaddd ymm5, ymm5, ymm1
             # lanes 32..47
-            vmovdqu ymm0, [rdx + 64]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 64]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 64]
             vpaddd ymm2, ymm2, ymm0
             # lanes 48..63
-            vmovdqu ymm1, [rdx + 96]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 96]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 96]
             vpaddd ymm5, ymm5, ymm1
             # lanes 64..79
-            vmovdqu ymm0, [rdx + 128]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 128]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 128]
             vpaddd ymm2, ymm2, ymm0
             # lanes 80..95
-            vmovdqu ymm1, [rdx + 160]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 160]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 160]
             vpaddd ymm5, ymm5, ymm1
             # lanes 96..111
-            vmovdqu ymm0, [rdx + 192]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 192]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 192]
             vpaddd ymm2, ymm2, ymm0
             # lanes 112..127
-            vmovdqu ymm1, [rdx + 224]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 224]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 224]
             vpaddd ymm5, ymm5, ymm1
             # lanes 128..143
-            vmovdqu ymm0, [rdx + 256]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 256]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 256]
             vpaddd ymm2, ymm2, ymm0
             # lanes 144..159
-            vmovdqu ymm1, [rdx + 288]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 288]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 288]
             vpaddd ymm5, ymm5, ymm1
             # lanes 160..175
-            vmovdqu ymm0, [rdx + 320]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 320]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 320]
             vpaddd ymm2, ymm2, ymm0
             # lanes 176..191
-            vmovdqu ymm1, [rdx + 352]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 352]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 352]
             vpaddd ymm5, ymm5, ymm1
             # lanes 192..207
-            vmovdqu ymm0, [rdx + 384]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 384]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 384]
             vpaddd ymm2, ymm2, ymm0
             # lanes 208..223
-            vmovdqu ymm1, [rdx + 416]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 416]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 416]
             vpaddd ymm5, ymm5, ymm1
             # lanes 224..239
-            vmovdqu ymm0, [rdx + 448]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 448]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 448]
             vpaddd ymm2, ymm2, ymm0
             # lanes 240..255
-            vmovdqu ymm1, [rdx + 480]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 480]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 480]
             vpaddd ymm5, ymm5, ymm1
             # lanes 256..271
-            vmovdqu ymm0, [rdx + 512]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 512]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 512]
             vpaddd ymm2, ymm2, ymm0
             # lanes 272..287
-            vmovdqu ymm1, [rdx + 544]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 544]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 544]
             vpaddd ymm5, ymm5, ymm1
             # lanes 288..303
-            vmovdqu ymm0, [rdx + 576]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 576]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 576]
             vpaddd ymm2, ymm2, ymm0
             # lanes 304..319
-            vmovdqu ymm1, [rdx + 608]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 608]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 608]
             vpaddd ymm5, ymm5, ymm1
             # lanes 320..335
-            vmovdqu ymm0, [rdx + 640]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 640]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 640]
             vpaddd ymm2, ymm2, ymm0
             # lanes 336..351
-            vmovdqu ymm1, [rdx + 672]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 672]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 672]
             vpaddd ymm5, ymm5, ymm1
             # lanes 352..367
-            vmovdqu ymm0, [rdx + 704]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 704]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 704]
             vpaddd ymm2, ymm2, ymm0
             # lanes 368..383
-            vmovdqu ymm1, [rdx + 736]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 736]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 736]
             vpaddd ymm5, ymm5, ymm1
             # lanes 384..399
-            vmovdqu ymm0, [rdx + 768]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 768]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 768]
             vpaddd ymm2, ymm2, ymm0
             # lanes 400..415
-            vmovdqu ymm1, [rdx + 800]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 800]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 800]
             vpaddd ymm5, ymm5, ymm1
             # lanes 416..431
-            vmovdqu ymm0, [rdx + 832]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 832]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 832]
             vpaddd ymm2, ymm2, ymm0
             # lanes 432..447
-            vmovdqu ymm1, [rdx + 864]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 864]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 864]
             vpaddd ymm5, ymm5, ymm1
             # lanes 448..463
-            vmovdqu ymm0, [rdx + 896]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 896]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 896]
             vpaddd ymm2, ymm2, ymm0
             # lanes 464..479
-            vmovdqu ymm1, [rdx + 928]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 928]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 928]
             vpaddd ymm5, ymm5, ymm1
             # lanes 480..495
-            vmovdqu ymm0, [rdx + 960]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 960]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 960]
             vpaddd ymm2, ymm2, ymm0
             # lanes 496..511
-            vmovdqu ymm1, [rdx + 992]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 992]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 992]
             vpaddd ymm5, ymm5, ymm1
             # lanes 512..527
-            vmovdqu ymm0, [rdx + 1024]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1024]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1024]
             vpaddd ymm2, ymm2, ymm0
             # lanes 528..543
-            vmovdqu ymm1, [rdx + 1056]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1056]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1056]
             vpaddd ymm5, ymm5, ymm1
             # lanes 544..559
-            vmovdqu ymm0, [rdx + 1088]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1088]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1088]
             vpaddd ymm2, ymm2, ymm0
             # lanes 560..575
-            vmovdqu ymm1, [rdx + 1120]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1120]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1120]
             vpaddd ymm5, ymm5, ymm1
             # lanes 576..591
-            vmovdqu ymm0, [rdx + 1152]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1152]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1152]
             vpaddd ymm2, ymm2, ymm0
             # lanes 592..607
-            vmovdqu ymm1, [rdx + 1184]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1184]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1184]
             vpaddd ymm5, ymm5, ymm1
             # lanes 608..623
-            vmovdqu ymm0, [rdx + 1216]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1216]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1216]
             vpaddd ymm2, ymm2, ymm0
             # lanes 624..639
-            vmovdqu ymm1, [rdx + 1248]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1248]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1248]
             vpaddd ymm5, ymm5, ymm1
             # lanes 640..655
-            vmovdqu ymm0, [rdx + 1280]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1280]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1280]
             vpaddd ymm2, ymm2, ymm0
             # lanes 656..671
-            vmovdqu ymm1, [rdx + 1312]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1312]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1312]
             vpaddd ymm5, ymm5, ymm1
             # lanes 672..687
-            vmovdqu ymm0, [rdx + 1344]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1344]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1344]
             vpaddd ymm2, ymm2, ymm0
             # lanes 688..703
-            vmovdqu ymm1, [rdx + 1376]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1376]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1376]
             vpaddd ymm5, ymm5, ymm1
             # lanes 704..719
-            vmovdqu ymm0, [rdx + 1408]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1408]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1408]
             vpaddd ymm2, ymm2, ymm0
             # lanes 720..735
-            vmovdqu ymm1, [rdx + 1440]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1440]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1440]
             vpaddd ymm5, ymm5, ymm1
             # lanes 736..751
-            vmovdqu ymm0, [rdx + 1472]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1472]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1472]
             vpaddd ymm2, ymm2, ymm0
             # lanes 752..767
-            vmovdqu ymm1, [rdx + 1504]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1504]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1504]
             vpaddd ymm5, ymm5, ymm1
             # lanes 768..783
-            vmovdqu ymm0, [rdx + 1536]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1536]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1536]
             vpaddd ymm2, ymm2, ymm0
             # lanes 784..799
-            vmovdqu ymm1, [rdx + 1568]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1568]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1568]
             vpaddd ymm5, ymm5, ymm1
             # lanes 800..815
-            vmovdqu ymm0, [rdx + 1600]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1600]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1600]
             vpaddd ymm2, ymm2, ymm0
             # lanes 816..831
-            vmovdqu ymm1, [rdx + 1632]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1632]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1632]
             vpaddd ymm5, ymm5, ymm1
             # lanes 832..847
-            vmovdqu ymm0, [rdx + 1664]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1664]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1664]
             vpaddd ymm2, ymm2, ymm0
             # lanes 848..863
-            vmovdqu ymm1, [rdx + 1696]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1696]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1696]
             vpaddd ymm5, ymm5, ymm1
             # lanes 864..879
-            vmovdqu ymm0, [rdx + 1728]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1728]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1728]
             vpaddd ymm2, ymm2, ymm0
             # lanes 880..895
-            vmovdqu ymm1, [rdx + 1760]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1760]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1760]
             vpaddd ymm5, ymm5, ymm1
             # lanes 896..911
-            vmovdqu ymm0, [rdx + 1792]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1792]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1792]
             vpaddd ymm2, ymm2, ymm0
             # lanes 912..927
-            vmovdqu ymm1, [rdx + 1824]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1824]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1824]
             vpaddd ymm5, ymm5, ymm1
             # lanes 928..943
-            vmovdqu ymm0, [rdx + 1856]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1856]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1856]
             vpaddd ymm2, ymm2, ymm0
             # lanes 944..959
-            vmovdqu ymm1, [rdx + 1888]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1888]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1888]
             vpaddd ymm5, ymm5, ymm1
             # lanes 960..975
-            vmovdqu ymm0, [rdx + 1920]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1920]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1920]
             vpaddd ymm2, ymm2, ymm0
             # lanes 976..991
-            vmovdqu ymm1, [rdx + 1952]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1952]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 1952]
             vpaddd ymm5, ymm5, ymm1
             # lanes 992..1007
-            vmovdqu ymm0, [rdx + 1984]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1984]
             vpminsw ymm0, ymm0, ymm3
             vpmaddwd ymm0, ymm0, [rcx + 1984]
             vpaddd ymm2, ymm2, ymm0
             # lanes 1008..1023
-            vmovdqu ymm1, [rdx + 2016]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 2016]
             vpminsw ymm1, ymm1, ymm3
             vpmaddwd ymm1, ymm1, [rcx + 2016]
             vpaddd ymm5, ymm5, ymm1
@@ -1382,512 +1318,448 @@ pub fun accumulate_screlu_avx2(values: *i16, weights: *i16, out: *i32) {
             vpxor ymm2, ymm2, ymm2
             vpxor ymm5, ymm5, ymm5
             # lanes 0..15
-            vmovdqu ymm0, [rdx]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx]
             vpaddd ymm2, ymm2, ymm0
             # lanes 16..31
-            vmovdqu ymm1, [rdx + 32]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 32]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 32]
             vpaddd ymm5, ymm5, ymm1
             # lanes 32..47
-            vmovdqu ymm0, [rdx + 64]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 64]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 64]
             vpaddd ymm2, ymm2, ymm0
             # lanes 48..63
-            vmovdqu ymm1, [rdx + 96]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 96]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 96]
             vpaddd ymm5, ymm5, ymm1
             # lanes 64..79
-            vmovdqu ymm0, [rdx + 128]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 128]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 128]
             vpaddd ymm2, ymm2, ymm0
             # lanes 80..95
-            vmovdqu ymm1, [rdx + 160]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 160]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 160]
             vpaddd ymm5, ymm5, ymm1
             # lanes 96..111
-            vmovdqu ymm0, [rdx + 192]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 192]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 192]
             vpaddd ymm2, ymm2, ymm0
             # lanes 112..127
-            vmovdqu ymm1, [rdx + 224]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 224]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 224]
             vpaddd ymm5, ymm5, ymm1
             # lanes 128..143
-            vmovdqu ymm0, [rdx + 256]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 256]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 256]
             vpaddd ymm2, ymm2, ymm0
             # lanes 144..159
-            vmovdqu ymm1, [rdx + 288]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 288]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 288]
             vpaddd ymm5, ymm5, ymm1
             # lanes 160..175
-            vmovdqu ymm0, [rdx + 320]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 320]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 320]
             vpaddd ymm2, ymm2, ymm0
             # lanes 176..191
-            vmovdqu ymm1, [rdx + 352]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 352]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 352]
             vpaddd ymm5, ymm5, ymm1
             # lanes 192..207
-            vmovdqu ymm0, [rdx + 384]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 384]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 384]
             vpaddd ymm2, ymm2, ymm0
             # lanes 208..223
-            vmovdqu ymm1, [rdx + 416]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 416]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 416]
             vpaddd ymm5, ymm5, ymm1
             # lanes 224..239
-            vmovdqu ymm0, [rdx + 448]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 448]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 448]
             vpaddd ymm2, ymm2, ymm0
             # lanes 240..255
-            vmovdqu ymm1, [rdx + 480]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 480]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 480]
             vpaddd ymm5, ymm5, ymm1
             # lanes 256..271
-            vmovdqu ymm0, [rdx + 512]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 512]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 512]
             vpaddd ymm2, ymm2, ymm0
             # lanes 272..287
-            vmovdqu ymm1, [rdx + 544]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 544]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 544]
             vpaddd ymm5, ymm5, ymm1
             # lanes 288..303
-            vmovdqu ymm0, [rdx + 576]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 576]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 576]
             vpaddd ymm2, ymm2, ymm0
             # lanes 304..319
-            vmovdqu ymm1, [rdx + 608]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 608]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 608]
             vpaddd ymm5, ymm5, ymm1
             # lanes 320..335
-            vmovdqu ymm0, [rdx + 640]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 640]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 640]
             vpaddd ymm2, ymm2, ymm0
             # lanes 336..351
-            vmovdqu ymm1, [rdx + 672]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 672]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 672]
             vpaddd ymm5, ymm5, ymm1
             # lanes 352..367
-            vmovdqu ymm0, [rdx + 704]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 704]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 704]
             vpaddd ymm2, ymm2, ymm0
             # lanes 368..383
-            vmovdqu ymm1, [rdx + 736]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 736]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 736]
             vpaddd ymm5, ymm5, ymm1
             # lanes 384..399
-            vmovdqu ymm0, [rdx + 768]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 768]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 768]
             vpaddd ymm2, ymm2, ymm0
             # lanes 400..415
-            vmovdqu ymm1, [rdx + 800]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 800]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 800]
             vpaddd ymm5, ymm5, ymm1
             # lanes 416..431
-            vmovdqu ymm0, [rdx + 832]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 832]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 832]
             vpaddd ymm2, ymm2, ymm0
             # lanes 432..447
-            vmovdqu ymm1, [rdx + 864]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 864]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 864]
             vpaddd ymm5, ymm5, ymm1
             # lanes 448..463
-            vmovdqu ymm0, [rdx + 896]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 896]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 896]
             vpaddd ymm2, ymm2, ymm0
             # lanes 464..479
-            vmovdqu ymm1, [rdx + 928]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 928]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 928]
             vpaddd ymm5, ymm5, ymm1
             # lanes 480..495
-            vmovdqu ymm0, [rdx + 960]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 960]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 960]
             vpaddd ymm2, ymm2, ymm0
             # lanes 496..511
-            vmovdqu ymm1, [rdx + 992]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 992]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 992]
             vpaddd ymm5, ymm5, ymm1
             # lanes 512..527
-            vmovdqu ymm0, [rdx + 1024]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1024]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1024]
             vpaddd ymm2, ymm2, ymm0
             # lanes 528..543
-            vmovdqu ymm1, [rdx + 1056]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1056]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1056]
             vpaddd ymm5, ymm5, ymm1
             # lanes 544..559
-            vmovdqu ymm0, [rdx + 1088]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1088]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1088]
             vpaddd ymm2, ymm2, ymm0
             # lanes 560..575
-            vmovdqu ymm1, [rdx + 1120]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1120]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1120]
             vpaddd ymm5, ymm5, ymm1
             # lanes 576..591
-            vmovdqu ymm0, [rdx + 1152]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1152]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1152]
             vpaddd ymm2, ymm2, ymm0
             # lanes 592..607
-            vmovdqu ymm1, [rdx + 1184]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1184]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1184]
             vpaddd ymm5, ymm5, ymm1
             # lanes 608..623
-            vmovdqu ymm0, [rdx + 1216]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1216]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1216]
             vpaddd ymm2, ymm2, ymm0
             # lanes 624..639
-            vmovdqu ymm1, [rdx + 1248]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1248]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1248]
             vpaddd ymm5, ymm5, ymm1
             # lanes 640..655
-            vmovdqu ymm0, [rdx + 1280]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1280]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1280]
             vpaddd ymm2, ymm2, ymm0
             # lanes 656..671
-            vmovdqu ymm1, [rdx + 1312]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1312]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1312]
             vpaddd ymm5, ymm5, ymm1
             # lanes 672..687
-            vmovdqu ymm0, [rdx + 1344]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1344]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1344]
             vpaddd ymm2, ymm2, ymm0
             # lanes 688..703
-            vmovdqu ymm1, [rdx + 1376]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1376]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1376]
             vpaddd ymm5, ymm5, ymm1
             # lanes 704..719
-            vmovdqu ymm0, [rdx + 1408]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1408]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1408]
             vpaddd ymm2, ymm2, ymm0
             # lanes 720..735
-            vmovdqu ymm1, [rdx + 1440]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1440]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1440]
             vpaddd ymm5, ymm5, ymm1
             # lanes 736..751
-            vmovdqu ymm0, [rdx + 1472]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1472]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1472]
             vpaddd ymm2, ymm2, ymm0
             # lanes 752..767
-            vmovdqu ymm1, [rdx + 1504]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1504]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1504]
             vpaddd ymm5, ymm5, ymm1
             # lanes 768..783
-            vmovdqu ymm0, [rdx + 1536]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1536]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1536]
             vpaddd ymm2, ymm2, ymm0
             # lanes 784..799
-            vmovdqu ymm1, [rdx + 1568]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1568]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1568]
             vpaddd ymm5, ymm5, ymm1
             # lanes 800..815
-            vmovdqu ymm0, [rdx + 1600]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1600]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1600]
             vpaddd ymm2, ymm2, ymm0
             # lanes 816..831
-            vmovdqu ymm1, [rdx + 1632]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1632]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1632]
             vpaddd ymm5, ymm5, ymm1
             # lanes 832..847
-            vmovdqu ymm0, [rdx + 1664]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1664]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1664]
             vpaddd ymm2, ymm2, ymm0
             # lanes 848..863
-            vmovdqu ymm1, [rdx + 1696]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1696]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1696]
             vpaddd ymm5, ymm5, ymm1
             # lanes 864..879
-            vmovdqu ymm0, [rdx + 1728]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1728]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1728]
             vpaddd ymm2, ymm2, ymm0
             # lanes 880..895
-            vmovdqu ymm1, [rdx + 1760]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1760]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1760]
             vpaddd ymm5, ymm5, ymm1
             # lanes 896..911
-            vmovdqu ymm0, [rdx + 1792]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1792]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1792]
             vpaddd ymm2, ymm2, ymm0
             # lanes 912..927
-            vmovdqu ymm1, [rdx + 1824]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1824]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1824]
             vpaddd ymm5, ymm5, ymm1
             # lanes 928..943
-            vmovdqu ymm0, [rdx + 1856]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1856]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1856]
             vpaddd ymm2, ymm2, ymm0
             # lanes 944..959
-            vmovdqu ymm1, [rdx + 1888]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1888]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1888]
             vpaddd ymm5, ymm5, ymm1
             # lanes 960..975
-            vmovdqu ymm0, [rdx + 1920]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1920]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1920]
             vpaddd ymm2, ymm2, ymm0
             # lanes 976..991
-            vmovdqu ymm1, [rdx + 1952]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 1952]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8
             vpmaddwd ymm1, ymm1, [rcx + 1952]
             vpaddd ymm5, ymm5, ymm1
             # lanes 992..1007
-            vmovdqu ymm0, [rdx + 1984]
-            vpmaxsw ymm0, ymm0, ymm4
+            vpmaxsw ymm0, ymm4, [rdx + 1984]
             vpminsw ymm0, ymm0, ymm3
             vpmullw ymm0, ymm0, ymm0
             vpsrlw ymm0, ymm0, 8
             vpmaddwd ymm0, ymm0, [rcx + 1984]
             vpaddd ymm2, ymm2, ymm0
             # lanes 1008..1023
-            vmovdqu ymm1, [rdx + 2016]
-            vpmaxsw ymm1, ymm1, ymm4
+            vpmaxsw ymm1, ymm4, [rdx + 2016]
             vpminsw ymm1, ymm1, ymm3
             vpmullw ymm1, ymm1, ymm1
             vpsrlw ymm1, ymm1, 8

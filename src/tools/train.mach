@@ -47,7 +47,7 @@ use tr: machete.train;
 val EXIT_USAGE: i64 = 1;
 val EXIT_FAIL:  i64 = 2;
 
-var RECORDS: [1146880]u8; # BATCH_CAP * 70
+var RECORDS: [1146880]u8;  # BATCH_CAP * 70
 
 fun usage() i64 {
     print.eprintln("usage: train run    <out.nnue> <epochs> <batch> <lr> <threads> <scale> <blend> <validation> <seed> <corpus[@N]>...");

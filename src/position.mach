@@ -184,7 +184,7 @@ fun put(p: *Position, pc: u8, sq: i64) {
     p.occ[color_of(pc)] = p.occ[color_of(pc)] | b;
     p.board[sq]         = pc;
     p.key               = p.key ^ Z_PIECE[pc][sq];
-    if (p.accs != nil) { nn.change(?p.accs[p.acc_top], pc, sq, 1); }
+    if (p.accs != nil) { nn.record_change(?p.accs[p.acc_top], pc, sq, 1); }
 }
 
 fun remove(p: *Position, sq: i64) {
@@ -194,13 +194,24 @@ fun remove(p: *Position, sq: i64) {
     p.occ[color_of(pc)] = p.occ[color_of(pc)] ^ b;
     p.board[sq]         = EMPTY;
     p.key               = p.key ^ Z_PIECE[pc][sq];
-    if (p.accs != nil) { nn.change(?p.accs[p.acc_top], pc, sq, 0); }
+    if (p.accs != nil) { nn.record_change(?p.accs[p.acc_top], pc, sq, 0); }
 }
 
+# Any captured piece is already gone, and castles and promotions
+# take separate paths. Both occupancy bits therefore change together.
 fun shift(p: *Position, from: i64, to: i64) {
-    val pc: u8 = p.board[from];
-    remove(p, from);
-    put(p, pc, to);
+    val pc:   u8  = p.board[from];
+    val both: u64 = bb.bit(from) | bb.bit(to);
+    p.pieces[pc]  = p.pieces[pc] ^ both;
+    p.occ[p.side] = p.occ[p.side] ^ both;
+    p.board[from] = EMPTY;
+    p.board[to]   = pc;
+    p.key         = p.key ^ Z_PIECE[pc][from] ^ Z_PIECE[pc][to];
+    if (p.accs != nil) {
+        val a: *nn.Acc = ?p.accs[p.acc_top];
+        nn.record_change(a, pc, from, 0);
+        nn.record_change(a, pc, to, 1);
+    }
 }
 
 # whether any piece of colour `by` attacks sq
@@ -1053,5 +1064,28 @@ test chess960_swapping_king_and_rook_undo_with_accumulator {
     if (p.board[5] != code(WHITE, ROOK) || p.board[6] != code(WHITE, KING)) { ret 2; }
     unmake(?p);
     if (p.acc_top != 0 || !same(?p, ?before) || p.key != compute_key(?p)) { ret 3; }
+    ret 0;
+}
+
+test shift_records_only_the_child_and_keeps_capture_order {
+    var p: Position;
+    if (!set_fen(?p, "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1")) { ret 1; }
+    attach(?p, nn.stack(0));
+    val parent: *nn.Acc = ?p.accs[0];
+    val child:  *nn.Acc = ?p.accs[1];
+    # The reused child can still contain an evaluation from a sibling.
+    child.ready[0] = 1;
+    child.ready[1] = 1;
+    val before: Position = p;
+    make(?p, mv.make(28, 35, mv.CAPTURE));
+    if (p.acc_top != 1 || child.count != 3 || child.ready[0] != 0 || child.ready[1] != 0)   { ret 2; }
+    if (child.plus[0] != 0 || child.square[0] != 35 || child.piece[0] != code(BLACK, PAWN)) { ret 3; }
+    if (child.plus[1] != 0 || child.square[1] != 28 || child.piece[1] != code(WHITE, PAWN)) { ret 4; }
+    if (child.plus[2] != 1 || child.square[2] != 35 || child.piece[2] != code(WHITE, PAWN)) { ret 5; }
+    if (parent.count != 0 || p.key != compute_key(?p))                                      { ret 6; }
+    if (p.pieces[code(WHITE, PAWN)] != bb.bit(35) || p.pieces[code(BLACK, PAWN)] != 0)      { ret 7; }
+    if (p.occ[WHITE] != (bb.bit(4) | bb.bit(35)) || p.occ[BLACK] != bb.bit(60))             { ret 8; }
+    unmake(?p);
+    if (!same(?p, ?before) || p.acc_top != 0) { ret 9; }
     ret 0;
 }

@@ -14,7 +14,13 @@ the risk if it is wrong. **retired** - tested and found false; what replaced it.
 
 ## 0.6.4b competition assumptions
 
-- **Measured** (B064-H, B064-CLOCK, B064-FINAL). The final package won
+- **Measured** (M8-COMBO, M8-CHECK, M8-FALLBACK). The portable Mach 8
+  build completed identical fixed-depth traces in less time on this Linux
+  host. The repeat with 24 starts gave 12.8% higher throughput by wall
+  time. The effect on the match machine and at longer clocks is open.
+  See [measurements and reproduction](release/0.6.4b/performance.md).
+
+- **Measured** (B064-H, B064-CLOCK, B064-FINAL). The first Mach 7 package scored
   217/400 against 0.6.3 P-200M on the 200 paired starting positions at
   2+0.02. The approximate 95% margin is 19 Elo using the pair as the
   observation. The match harness's generic 34 Elo margin models game

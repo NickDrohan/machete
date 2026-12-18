@@ -63,11 +63,11 @@ val EPS:   f32 = 0.00000001;
 
 # the network
 #[align(16)]
-pub var W1: [4718592]f32; # FEATURES rows of HIDDEN (w1_at)
+pub var W1: [4718592]f32;  # FEATURES rows of HIDDEN (w1_at)
 #[align(16)]
 pub var B1: [768]f32;
 #[align(16)]
-pub var W2: [12288]f32; # BUCKETS rows of 2 * HIDDEN: side to move first, then the other side
+pub var W2: [12288]f32;  # BUCKETS rows of 2 * HIDDEN: side to move first, then the other side
 pub var B2: [8]f32;
 
 # gradients and Adam's first and second moments, laid out as the weights
@@ -104,10 +104,10 @@ var OUT:      [16384]f64;
 var PRED:     [16384]f32;
 var GRAD:     [16384]f32;
 #[align(16)]
-var PRE_US:   [12582912]f32; # BATCH_CAP * HIDDEN
+var PRE_US:   [12582912]f32;  # BATCH_CAP * HIDDEN
 #[align(16)]
 var PRE_THEM: [12582912]f32;
-var PART:     [524288]f64; # MAX_THREADS * BATCH_CAP
+var PART:     [524288]f64;  # MAX_THREADS * BATCH_CAP
 
 # where feature f's weight for hidden unit h lives
 fun w1_at(f: i64, h: i64) i64 {
@@ -552,11 +552,11 @@ test train_one_position_forward_and_back_are_consistent {
     var rec: [70]u8;
     rec[0]  = 0;
     rec[1]  = 3;
-    rec[2]  = 5; # white king e1
+    rec[2]  = 5;  # white king e1
     rec[34] = 4;
-    rec[3]  = 11; # black king e8
+    rec[3]  = 11;  # black king e8
     rec[35] = 60;
-    rec[4]  = 3; # white rook a1
+    rec[4]  = 3;  # white rook a1
     rec[36] = 0;
     rec[66] = 100;
     rec[68] = 2;
@@ -570,7 +570,7 @@ test train_one_position_forward_and_back_are_consistent {
     forward(1, 0, HIDDEN, 0);
     val base: f64 = finish(1, 1);
     backward(1, 0, HIDDEN);
-    val f:       i64 = US[2]::i64; # the white rook, from white's side
+    val f:       i64 = US[2]::i64;  # the white rook, from white's side
     val row:     i64 = BUCKET[0] * 2 * HIDDEN;
     val eps:     f32 = 0.001;
     var checked: i64 = 0;
@@ -598,7 +598,7 @@ test train_one_position_forward_and_back_are_consistent {
             if (d < 0.0) { d = 0.0 - d; }
             var size: f64 = numeric;
             if (size < 0.0)        { size = 0.0 - size; }
-            if (size < 0.00000001) { ret 1; } # nothing tested
+            if (size < 0.00000001) { ret 1; }  # nothing tested
             if (d > 0.02 * size)   { ret 2; }
             checked = checked + 1;
             which   = which + 1;
@@ -639,7 +639,7 @@ fun run_share(i: i64) {
 # them; each runs its share if it has one (index < JOB_THREADS) and the last
 # to finish wakes the caller. Starting three sets of threads per step cost a
 # spawn and a join per thread per phase.
-var POOL_SIZE:  i64  = 1; # workers started, counting the caller as 0
+var POOL_SIZE:  i64  = 1;  # workers started, counting the caller as 0
 var GENERATION: i64  = 0;
 var REMAINING:  i64  = 0;
 var POOL_LOCK:  mutex.Mutex;

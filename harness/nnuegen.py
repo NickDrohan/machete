@@ -79,8 +79,7 @@ def accumulate_avx2(hidden, screlu=False):
         d = 32 * k
         v, s = k % 2, (2 if k % 2 == 0 else 5)
         body += [I + "# lanes %d..%d" % (16 * k, 16 * k + 15),
-                 I + "vmovdqu ymm%d, %s" % (v, mem("rdx", d)),
-                 I + "vpmaxsw ymm%d, ymm%d, ymm4" % (v, v),
+                 I + "vpmaxsw ymm%d, ymm4, %s" % (v, mem("rdx", d)),
                  I + "vpminsw ymm%d, ymm%d, ymm3" % (v, v)]
         if screlu:
             body += [I + "vpmullw ymm%d, ymm%d, ymm%d" % (v, v, v),

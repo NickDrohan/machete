@@ -16,3 +16,10 @@ date	id	change	test	against	tc	games	result	elo	margin95	verdict	source
 2026-12-17	B064-FIT	Regularized output-layer refit	refit	H	deeper holdout	-	MSE 0.0067058 vs 0.0067412	-	-	183/183 reference positions match	../notes-0.6.4b.md
 2026-12-17	B064-REFIT	Same binary, 128 MB, one thread, all paired starts	refit	0.6.4b H	1+0.01	400	53-285-62	-8	19	inconclusive (predicted +0), retain H	../notes-0.6.4b.md
 2026-12-17	B064-OFFLINE	Native UCI and separate optional bot profile	0.6.4b H	known mates and legal moves	four clocks plus zero	-	both passed	-	-	offline Linux checks only	../notes-0.6.4b.md
+2026-12-17	M8-SWEEP	Compiler and source screening, 5 positions, 4 rounds	Mach 8 alone	2afa8e2	depth 13	-	1.069x wall	-	-	65 iterations match	performance.md
+2026-12-17	M8-COMBO	12 positions, 4 rounds, 7 builds	Full portable Mach 8	2afa8e2	depth 12	-	1.242x wall	-	-	144 iterations match	performance.md
+2026-12-17	M8-CHECK	24 positions, 3 rounds, 3 builds	Full portable Mach 8	2afa8e2	depth 12	-	1.128x wall	-	-	288 iterations match	performance.md
+2026-12-17	M8-FALLBACK	AVX2 off, 5 positions, 2 rounds	Full portable Mach 8	2afa8e2	depth 12	-	1.104x wall	-	-	60 iterations match	performance.md
+2026-12-17	M8-GATES	Linux verification and 5-target cross-build	Full portable Mach 8	Reference fixtures	Mach 8	-	26/26	-	-	passed	performance.md
+2026-12-17	M8-CLOCK	All starts, paired, Hash 128, no ply cap	Mach 8 H	2afa8e2 H	1+0.01	400	49-295-56	-6	17	inconclusive (predicted +15)	performance.md
+2026-12-17	M8-TRACE	Replay on five positions with trace_speed.py	Mach 8 H	2afa8e2 H	depth 13	-	1.178x wall	-	-	65 iterations match	performance.md
