@@ -889,10 +889,12 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     # search (depth above zero) is never overwritten from here: this node's
     # result is shallower than what is already known about the position.
     var tt_move:   Move = mv.NONE;
+    var tt_eval:   i64  = tt.NO_EVAL;
     var protected: bool = false;
     var entry:     tt.Entry;
     if (tt.probe(p.key, ?entry)) {
         tt_move   = entry.move;
+        tt_eval   = entry.static_eval;
         protected = entry.depth > 0;
         var known: i64 = entry.score;
         if (known > MATE_FOUND)                       { known = known - ply; }
@@ -910,10 +912,11 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val in_check: bool = check_at(p, noted);
     var stand:    i64  = 0 - INFINITE;
     if (!in_check) {
-        # standing pat: the side to move is not obliged to capture
-        stand = eval.evaluate(p);
+        # standing pat: reuse cached TT static eval when available
+        if (tt_eval != tt.NO_EVAL) { stand = tt_eval; }
+        or                         { stand = eval.evaluate(p); }
         if (stand >= beta) {
-            if (!protected) { tt.store(p.key, mv.NONE, stand, 0, tt.LOWER); }
+            if (!protected) { tt.store_eval(p.key, mv.NONE, stand, stand, 0, tt.LOWER); }
             ret stand;
         }
         if (stand > alpha) { alpha = stand; }
@@ -971,7 +974,11 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
             best_move = m;
             if (score > alpha) { alpha = score; }
             if (alpha >= beta) {
-                if (!protected) { tt.store(p.key, m, table_score(best, ply), 0, tt.LOWER); }
+                if (!protected) {
+                    var qev: i64 = tt.NO_EVAL;
+                    if (!in_check) { qev = stand; }
+                    tt.store_eval(p.key, m, table_score(best, ply), qev, 0, tt.LOWER);
+                }
                 ret best;
             }
         }
@@ -981,7 +988,9 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     if (!protected) {
         var flag: u8 = tt.UPPER;
         if (best > alpha_in) { flag = tt.EXACT; }
-        tt.store(p.key, best_move, table_score(best, ply), 0, flag);
+        var qev: i64 = tt.NO_EVAL;
+        if (!in_check) { qev = stand; }
+        tt.store_eval(p.key, best_move, table_score(best, ply), qev, 0, flag);
     }
     ret best;
 }
@@ -1084,10 +1093,12 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var static_eval: i64  = 0;
     var improving:   bool = true;
     if (in_check) {
+        raw_eval     = tt.NO_EVAL;
         s.evals[ply] = NO_EVAL;
     }
     or {
-        raw_eval     = eval.evaluate(p);
+        if (tt_hit && entry.static_eval != tt.NO_EVAL) { raw_eval = entry.static_eval; }
+        or                                             { raw_eval = eval.evaluate(p); }
         static_eval  = corrected(s, p, raw_eval);
         s.evals[ply] = static_eval;
         if (ply >= 2 && s.evals[ply - 2] != NO_EVAL) { improving = static_eval > s.evals[ply - 2]; }
@@ -1428,7 +1439,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var stored: i64 = best;
     if (stored > MATE_FOUND)     { stored = stored + ply; }
     or (stored < 0 - MATE_FOUND) { stored = stored - ply; }
-    tt.store(p.key, best_move, stored, depth, flag);
+    tt.store_eval(p.key, best_move, stored, raw_eval, depth, flag);
     ret best;
 }
 
