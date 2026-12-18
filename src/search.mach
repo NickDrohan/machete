@@ -441,7 +441,8 @@ pub rec Search {
     excluded: [64]Move;
     # how far the static evaluation has been off, by side to move and pawn
     # structure, in 1/CORRECTION_GRAIN centipawns (see corrected)
-    correction: [2][CORRECTION_SIZE]i64;
+    correction:   [2][CORRECTION_SIZE]i64;
+    nonpawn_corr: [2][2][CORRECTION_SIZE]i64;
     # whether the side to move at this ply is in check, noted by the parent
     # that just worked it out: 0 not known, 1 not in check, 2 in check (see
     # check_at)
@@ -551,9 +552,13 @@ pub fun next_search(s: *Search) {
     }
     var slot: i64 = 0;
     for (slot < CORRECTION_SIZE) {
-        s.correction[0][slot] = 0;
-        s.correction[1][slot] = 0;
-        slot                  = slot + 1;
+        s.correction[0][slot]      = 0;
+        s.correction[1][slot]      = 0;
+        s.nonpawn_corr[0][0][slot] = 0;
+        s.nonpawn_corr[0][1][slot] = 0;
+        s.nonpawn_corr[1][0][slot] = 0;
+        s.nonpawn_corr[1][1][slot] = 0;
+        slot                       = slot + 1;
     }
     var pc: i64 = 0;
     for (pc < 12) {
@@ -659,26 +664,52 @@ fun correction_slot(p: *Position) i64 {
     ret (mixed >> 51)::i64;
 }
 
+fun nonpawn_slot(p: *Position, colour: u8) i64 {
+    val n:     u64 = p.pieces[pos.code(colour, pos.KNIGHT)];
+    val b:     u64 = p.pieces[pos.code(colour, pos.BISHOP)];
+    val r:     u64 = p.pieces[pos.code(colour, pos.ROOK)];
+    val q:     u64 = p.pieces[pos.code(colour, pos.QUEEN)];
+    val k:     u64 = p.pieces[pos.code(colour, pos.KING)];
+    val mixed: u64 = (n * 0x9E3779B97F4A7C15)
+        ^ (b * 0xC2B2AE3D27D4EB4F)
+        ^ (r * 0xBF58476D1CE4E5B9)
+        ^ (q * 0x94D049BB133111EB)
+        ^ (k * 0xD6E8FEB86659FD93);
+    ret ((mixed ^ (mixed >> 32)) >> 51)::i64;
+}
+
+fun corr_step(current: i64, target: i64, weight: i64) i64 {
+    var next:  i64 = (current * (256 - weight) + target * weight) / 256;
+    val limit: i64 = CORRECTION_LIMIT * CORRECTION_GRAIN;
+    if (next > limit)     { next = limit; }
+    if (next < 0 - limit) { next = 0 - limit; }
+    ret next;
+}
+
 fun corrected(s: *Search, p: *Position, raw: i64) i64 {
-    var score: i64 = raw + s.correction[p.side][correction_slot(p)] / CORRECTION_GRAIN;
+    val pawn: i64 = s.correction[p.side][correction_slot(p)];
+    val wnp:  i64 = s.nonpawn_corr[p.side][0][nonpawn_slot(p, pos.WHITE)];
+    val bnp:  i64 = s.nonpawn_corr[p.side][1][nonpawn_slot(p, pos.BLACK)];
+    # normalized 1.0x total weight: 50% pawn + 25% white non-pawn + 25% black non-pawn
+    val adj:   i64 = (pawn * 2 + wnp + bnp) / (4 * CORRECTION_GRAIN);
+    var score: i64 = raw + adj;
     if (score > MATE_FOUND - 1) { score = MATE_FOUND - 1; }
     if (score < 1 - MATE_FOUND) { score = 1 - MATE_FOUND; }
     ret score;
 }
 
-# move the slot a step towards what the search found, a larger step for a
+# move the slots a step towards what the search found, a larger step for a
 # deeper search, which is the better witness
 fun correction_update(s: *Search, p: *Position, raw: i64, found: i64, depth: i64) {
-    val slot:   i64 = correction_slot(p);
+    val pslot:  i64 = correction_slot(p);
+    val wslot:  i64 = nonpawn_slot(p, pos.WHITE);
+    val bslot:  i64 = nonpawn_slot(p, pos.BLACK);
     var weight: i64 = depth + 1;
     if (weight > 16) { weight = 16; }
-    val target:  i64 = (found - raw) * CORRECTION_GRAIN;
-    val current: i64 = s.correction[p.side][slot];
-    var next:    i64 = (current * (256 - weight) + target * weight) / 256;
-    val limit:   i64 = CORRECTION_LIMIT * CORRECTION_GRAIN;
-    if (next > limit)     { next = limit; }
-    if (next < 0 - limit) { next = 0 - limit; }
-    s.correction[p.side][slot] = next;
+    val target: i64 = (found - raw) * CORRECTION_GRAIN;
+    s.correction[p.side][pslot]      = corr_step(s.correction[p.side][pslot], target, weight);
+    s.nonpawn_corr[p.side][0][wslot] = corr_step(s.nonpawn_corr[p.side][0][wslot], target, weight);
+    s.nonpawn_corr[p.side][1][bslot] = corr_step(s.nonpawn_corr[p.side][1][bslot], target, weight);
 }
 
 fun history_update(s: *Search, p: *Position, m: Move, depth: i64, good: bool, ply: i64) {
