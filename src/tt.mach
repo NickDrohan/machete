@@ -180,6 +180,7 @@ fun bucket(key: u64) i64 {
 
 # copy the entry for key into out; false when this position is not stored, or
 # when its slot was caught mid-write by another thread
+#[param("out", "mut")]
 pub fun probe(key: u64, out: *Entry) bool {
     val first: i64 = bucket(key);
     var way:   i64 = 0;

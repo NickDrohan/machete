@@ -1,7 +1,7 @@
 [project]
 id = "machete"
 version = "0.6.3"
-mach = "^8.17.1"
+mach = "^8.18.0"
 src  = "src"
 work = "out/{target.name}/{profile.name}"
 

@@ -811,6 +811,10 @@ val LOSING_CAPTURE: i64 = 0 - 50000000;
 
 # Previous moves select two rows of the continuation table. Those rows,
 # the killers and the counter move are fixed until the first move is tried.
+#[param("s", "ref")]
+#[param("p", "ref")]
+#[param("list", "mut")]
+#[param("scores", "mut")]
 fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move: Move, ply: i64) {
     val count: i64 = list.count;
     if (count == 0) { ret; }
@@ -907,6 +911,8 @@ fun check_at(p: *Position, noted: i64) bool {
     ret pos.in_check(p);
 }
 
+#[param("s", "mut")]
+#[param("p", "mut")]
 fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val noted: i64 = s.known_check[ply];
     s.known_check[ply] = 0;
@@ -1033,6 +1039,8 @@ fun table_score(score: i64, ply: i64) i64 {
     ret score;
 }
 
+#[param("s", "mut")]
+#[param("p", "mut")]
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
     val noted: i64 = s.known_check[ply];

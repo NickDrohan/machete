@@ -27,6 +27,7 @@ pub fun piece_value(kind: u8) i64 {
 }
 
 # every piece of either colour attacking sq, given an occupancy
+#[param("p", "ref")]
 pub fun attackers_to(p: *Position, sq: i64, occ: u64) u64 {
     var set: u64 = 0;
     set = set | (attacks.PAWN[pos.WHITE][sq] & p.pieces[pos.code(pos.BLACK, pos.PAWN)]);
@@ -60,6 +61,7 @@ fun least_valuable(p: *Position, set: u64, side: u8, kind_out: *u8) u64 {
 #
 # a positive score means the capture wins material even if every recapture is
 # played; zero means it trades evenly.
+#[param("p", "ref")]
 pub fun evaluate(p: *Position, m: Move) i64 {
     val from: i64 = mv.from(m);
     val to:   i64 = mv.to(m);

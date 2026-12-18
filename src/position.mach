@@ -216,11 +216,13 @@ pub fun attacked(p: *Position, sq: i64, by: u8) bool {
     ret false;
 }
 
+#[param("p", "ref")]
 pub fun in_check(p: *Position) bool {
     ret attacked(p, king_square(p, p.side), p.side ^ 1);
 }
 
 # the pieces of `color` that stand alone between its king and an enemy slider
+#[param("p", "ref")]
 pub fun pinned(p: *Position, color: u8) u64 {
     val king:    i64 = king_square(p, color);
     val them:    u8  = color ^ 1;
@@ -323,6 +325,7 @@ pub fun castle_rook_to(m: Move) i64 {
 }
 
 # apply a pseudo-legal move and record how to take it back
+#[param("p", "mut")]
 pub fun make(p: *Position, m: Move) {
     val u: *Undo = ?p.hist[p.ply];
     u.move     = m;
@@ -434,6 +437,7 @@ fun lift_piece(p: *Position, sq: i64) {
 }
 
 # take back the most recent make()
+#[param("p", "mut")]
 pub fun unmake(p: *Position) {
     p.ply = p.ply - 1;
     val u: *Undo = ?p.hist[p.ply];

@@ -621,6 +621,7 @@ pub fun add(a: *Acc, pc: u8, sq: i64) {
     add_side(a, 1, pc, sq);
 }
 
+#[param("a", "mut")]
 fun add_side(a: *Acc, side: i64, pc: u8, sq: i64) {
     val base: i64  = index(side, a.king[side], pc, sq) * HIDDEN;
     val into: *i16 = ?a.v[side][0];
@@ -635,6 +636,7 @@ fun add_side(a: *Acc, side: i64, pc: u8, sq: i64) {
     }
 }
 
+#[param("a", "mut")]
 fun sub_side(a: *Acc, side: i64, pc: u8, sq: i64) {
     val base: i64  = index(side, a.king[side], pc, sq) * HIDDEN;
     val into: *i16 = ?a.v[side][0];
@@ -650,6 +652,8 @@ fun sub_side(a: *Acc, side: i64, pc: u8, sq: i64) {
 }
 
 # a child position's half starts from its parent's and is then patched
+#[param("child", "mut")]
+#[param("parent", "ref")]
 fun carry_side(child: *Acc, parent: *Acc, side: i64) {
     child.king[side] = parent.king[side];
     val to:   *i16 = ?child.v[side][0];
@@ -757,6 +761,7 @@ pub fun bucket(pieces: i64) i64 {
 #
 # the side to move's half of the hidden layer is read first, so the network
 # can learn that having the move is worth something.
+#[param("a", "ref")]
 pub fun output(a: *Acc, side: u8, pieces: i64) i64 {
     if (SCRELU) { ret output_screlu(a, side, pieces); }
     val us:   i64   = side::i64;
@@ -788,6 +793,7 @@ fun screlu_portable(values: *i16, weights: *i16) i64 {
 # the output for format 5: on AVX2 the square is fused into the multiply-add
 # (0.955x the speed of format 3, against 0.82x squaring in a pass of its own);
 # elsewhere summed in 64 bits by screlu_portable
+#[param("a", "ref")]
 fun output_screlu(a: *Acc, side: u8, pieces: i64) i64 {
     val us:    i64 = side::i64;
     val b:     i64 = bucket(pieces);
@@ -858,6 +864,7 @@ fun read_body(f: fs.File) bool {
 }
 
 # read a network file; false leaves the engine on its hand-written evaluation
+#[cold]
 pub fun load(path: str) bool {
     loaded = false;
     forget();

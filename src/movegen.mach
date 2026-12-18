@@ -116,6 +116,8 @@ fun add_castling(p: *Position, list: *MoveList, us: u8) {
 # p:             position to move in
 # list:          receives the moves, replacing its contents
 # tactical_only: restrict to captures, en passant and promotions (for quiescence)
+#[param("p", "ref")]
+#[param("list", "mut")]
 pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
     list.count = 0;
     val us:     u8  = p.side;

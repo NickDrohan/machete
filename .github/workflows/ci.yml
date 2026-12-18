@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  MACH_VERSION: v8.17.1
+  MACH_VERSION: v8.18.0
 
 jobs:
   plan:
