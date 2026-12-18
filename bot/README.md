@@ -1,10 +1,13 @@
 # machete's changes to lichess-bot
 
-For the January 2027 series, use the [0.6.4b setup](../release/notes-0.6.4b.md)
-and [dedicated profile](competition-064b.yml). Run
-`python bot/preflight-064b.py path/to/machete.exe` offline first. It verifies
-the adjacent network, public UCI settings and the optional book. This check
-uses python-chess and PyYAML. It never reads a bot token or starts a game.
+The [January 2027 evaluation](../release/notes-0.6.4b.md) is offline.
+Run `python bot/preflight-064b.py path/to/machete.exe` with python-chess
+to test the engine's native UCI defaults.
+
+The [bot profile](competition-064b.yml) is for a possible later Lichess
+deployment. Add `--lichess` to the preflight command to check the profile
+and optional book locally. This also needs PyYAML. Neither mode connects
+to Lichess or uses a token.
 
 ## Historical client patches
 

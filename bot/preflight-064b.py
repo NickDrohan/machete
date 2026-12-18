@@ -1,8 +1,8 @@
-"""Offline match smoke test. Requires python-chess and PyYAML.
+"""Offline match smoke test. Requires python-chess.
 
     python bot/preflight-064b.py path/to/machete.exe
 
-Reads the adjacent public profile. Does not need a Lichess account or token.
+Add --lichess to check the separate profile and book locally with PyYAML.
 """
 
 import argparse
@@ -13,7 +13,6 @@ from pathlib import Path
 import chess
 import chess.engine
 import chess.polyglot
-import yaml
 
 
 HERE = Path(__file__).resolve().parent
@@ -56,20 +55,22 @@ def book_test():
     print("Book verified for {} of {} positions".format(kept, len(keys)))
 
 
-def engine_test(exe):
+def engine_test(exe, options):
     net = exe.with_name("machete.nnue")
     check(hashlib.sha256(net.read_bytes()).hexdigest() == H, "Wrong adjacent network")
-    cfg = yaml.safe_load((HERE / "competition-064b.yml").read_text(encoding="utf8"))
-    options = cfg["engine"]["uci_options"]
-    check("EvalFile" not in options, "Remove the EvalFile override")
     engine = chess.engine.SimpleEngine.popen_uci(str(exe), timeout=20)
     try:
         check(engine.id["name"] == "machete 0.6.4b", "Wrong UCI engine")
         check(Path(engine.options["EvalFile"].default or "").resolve() == net,
               "The engine did not load the adjacent network")
-        engine.configure(options)
+        if options:
+            engine.configure(options)
+        else:
+            for name, expected in [("Threads", 1), ("Hash", 128), ("MoveOverhead", 20),
+                                   ("Repertoire", 0), ("Ponder", False)]:
+                check(engine.options[name].default == expected, "Unexpected UCI default for " + name)
         engine.ping()
-        print(engine.id["name"], "loaded H with", options)
+        print(engine.id["name"], "loaded H with", options or "native UCI defaults")
         for fen, wanted in MATES.items():
             board = chess.Board(fen)
             result = engine.play(board, chess.engine.Limit(depth=4), game=object())
@@ -94,6 +95,14 @@ def engine_test(exe):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path)
+    parser.add_argument("--lichess", action="store_true",
+                        help="also check the optional book and use the bot profile's UCI settings")
     args = parser.parse_args()
-    book_test()
-    engine_test(args.engine.resolve())
+    options = {}
+    if args.lichess:
+        import yaml
+        cfg = yaml.safe_load((HERE / "competition-064b.yml").read_text(encoding="utf8"))
+        options = cfg["engine"]["uci_options"]
+        check("EvalFile" not in options, "Remove the EvalFile override")
+        book_test()
+    engine_test(args.engine.resolve(), options)

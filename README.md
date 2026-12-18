@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/github/license/NickDrohan/machete?style=for-the-badge)](LICENSE)
 
 A chess engine in Mach, named for what it does to a variation tree. It speaks UCI, so it plays in any chess GUI and against the models in `llmchess`.
-**[0.6.4b competition build](release/notes-0.6.4b.md)** for the January 2027 Lichess match.
+**[0.6.4b competition build](release/notes-0.6.4b.md)** for the January 2027 offline match.
 This branch uses Machete's candidate H network and Mach 7.0.0. Keep the matching
 `machete.nnue` beside the executable. At the UCI prompt, `uci` should report
 `machete 0.6.4b` and a nonempty default for `EvalFile`.
@@ -15,7 +15,7 @@ mach dep pull .                       # fetch the pinned standard library
 mach build . --profile release
 out=out/windows-x86_64/release/bin/machete.exe  # Linux x86-64 uses out/linux-x86_64/release/bin/machete
 cp net/machete.nnue "$(dirname "$out")/"
-python bot/preflight-064b.py "$out"   # optional offline check, needs python-chess and PyYAML
+python bot/preflight-064b.py "$out"   # optional offline check with python-chess
 
 $out                                  # UCI mode: speak the protocol on stdin/stdout
 $out smp 8 3000 <fen...>              # search with 8 threads for 3 seconds
@@ -536,11 +536,11 @@ Leela's scores through the teachers' own medians (`leela_scale.json`) rather tha
 
 ## Playing the competition build
 
-[The Lichess profile](bot/competition-064b.yml) is an overlay for a dedicated
-bot account. It ships with a placeholder opponent and optional Polyglot book
-disabled. The engine can use local Syzygy files through `SyzygyPath`.
-[The match notes](release/notes-0.6.4b.md) cover setup, testing, quotas and
-the difference between local measurements and live play.
+Point the match director at the native UCI executable with its adjacent
+network. [The match notes](release/notes-0.6.4b.md) cover the 200-game
+offline evaluation, sample time controls and the separate checks for a
+future Lichess deployment. The [bot profile](bot/competition-064b.yml)
+has no role in the offline match.
 
 ## Working on this repository
 

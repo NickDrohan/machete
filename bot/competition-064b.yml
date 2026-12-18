@@ -1,4 +1,4 @@
-# Overlay on a clean lichess-bot config for a dedicated match on Windows.
+# Optional future Lichess setup. The offline UCI match ignores this file.
 # Replace challenge and engine.uci_options wholesale. Keep the token local.
 # Put machete.exe and its adjacent H network in the directory below.
 # Remove any inherited EvalFile, go_commands and "Move Overhead" options.
@@ -49,7 +49,7 @@ engine:
 challenge:
   concurrency: 1
   games_reserved_for_humans: 0
-  allow_list: ["REPLACE_WITH_CONFIRMED_BOT_NAME"]
+  allow_list: ["REPLACE_WITH_TEST_BOT_NAME"]
   modes: [casual]
   min_base: 0
   max_base: 10800

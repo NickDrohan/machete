@@ -2,8 +2,8 @@
 
 The branch starts at [0.6.3](https://github.com/NickDrohan/machete/commit/9a1a299240a1709da52bd1c274d35ccbeab29fef).
 It keeps Machete's Mach search and its own phase-aware 1,024-wide network.
-No new teacher labels, external search engine, cloud analysis or distillation
-were used. This is a competition branch. It has no live deployment or tag.
+All new labels came from Machete self-play. The competition network
+remains H. No external teacher or cloud analysis was used. This is a competition branch. It has no live deployment or tag.
 
 ## Which network to use
 
@@ -62,7 +62,7 @@ were `7/20/35/27/11`, `0/19/58/19/4`, and `1/37/98/55/9` respectively.
 The queue's generic margins were 49, 49 and 34 Elo before pairing.
 Do not pool these experiments or attribute the difference to the en passant
 fix. Openings were reused. No result estimates performance against Grok
-or at full Lichess clocks.
+or at the longer competition clocks.
 
 The harness allowed 100 ms clock tolerance, claimed available draws and
 scored games reaching ply 300 as draws (3, 3 and 7 respectively). No time
@@ -95,6 +95,43 @@ iteration. This is an isolated timing result. Three alternatives were
 slower in their three-round medians and were discarded (B064-CACHE,
 B064-FAST and B064-BUF).
 
+## Self-play weight experiment · H retained
+
+On a separate cloud Linux workspace the Mach generator ran two eight-worker
+Machete-only jobs with H. The starting sets used random legal continuations
+from the opening preparation, excluding the 200 match starts. Training
+and validation started from disjoint sets of 4,000 and 1,000 positions.
+The generator plays through the end of each game. B064-SELF produced
+120,691 records at a base budget of 2,400 nodes per move. B064-VALID
+produced 16,553 records at 8,000 nodes. The generator increases the budget
+in five-piece endings. These records include search labels and game outcomes.
+
+[B064-FIT](../harness/nnue/refit_output.py) kept 119,832 distinct training
+inputs and 16,487 independent validation inputs after removing duplicates
+by the features seen by the network. It fitted clipped search residuals
+in output buckets with enough examples. The feature transformer stayed
+fixed. The trial changed 2,319 output weights plus biases. Mean squared
+error against the deeper search probabilities fell from 0.0067412 to
+0.0067058. The exported network passed 183 reference comparisons.
+
+**B064-REFIT** paired the same 0.6.4b executable with the trial and H on
+all 200 balanced openings, one thread and 128 MB each, 1+0.01 in seconds,
+100 ms tolerance and no ply cap. The trial scored 53 wins, 285 draws and
+62 losses, or 195.5/400. The paired estimate was −8 ± 19 Elo at approximately
+95% confidence, with pair counts 7/38/117/33/5 and no time forfeits.
+These data do not establish a playing gain. Keep H in the competition build.
+This is a separate experiment from B064-FINAL against 0.6.3.
+
+The trial network SHA-256 is
+`afb37780211323c30ee2381c6191672cbcb0938ba417396397fcf12c77f535ab`.
+The training data, experimental weights and PGN are separate from the
+match package. To reproduce the fit on those files, use Python with NumPy
+and a fresh output path.
+
+```bash
+python harness/nnue/refit_output.py net/machete.nnue data/064b-train.bin data/064b-hold.bin refit.nnue
+```
+
 ## Offline checks
 
 **B064-GATES** on Linux x86-64 used Mach 7.0.0 and the pinned std 10.1.1
@@ -115,8 +152,8 @@ release build matched the tested executable byte for byte.
   tablebase fixtures and a live Lichess session were not run.
 
 Rebuild from a recursive checkout and run the offline smoke test on the
-match host. Adjust the target and suffix for the host. Python needs
-`python-chess` and `PyYAML` for the smoke test.
+match host. Adjust the target and suffix for the host. Use `python-chess` for
+the offline test. Only the optional `--lichess` mode also needs `PyYAML`.
 
 ```bash
 mach fmt --check .
@@ -130,41 +167,57 @@ python bot/preflight-064b.py "$exe"
 ```
 
 A missing network causes a fallback to classical evaluation. The smoke
-test checks the SHA-256 and the engine's reported `EvalFile`, replays the
-book decisions, and probes all four clock formats plus a zero clock.
+test (B064-OFFLINE) checks the SHA-256 and the engine's reported `EvalFile`, verifies its
+native UCI defaults, and probes all four clock formats plus a zero clock.
 It caps the longer probes at depth 12 to keep startup short.
 
 **B064-TIME** separately ran uncapped UCI probes, using eight threads,
-512 MB and the match options. From the start position the first search took
+512 MB and the optional bot settings. From the start position the first search took
 2.39 s at 1+0, 11.33 s at 3+2, 33.65 s at 10+5 and 35.50 s at 30+0.
 An immediate reply matching the ponder move at 1+0 produced a legal
 next move in 1.73 s. These are individual move checks on one machine.
 
-## Match setup
+## January 1, 2027 · offline evaluation
 
-The intended start is **January 1, 2027**. Use a dedicated Lichess **bot**
-account and [Bot API](https://lichess.org/page/fair-play). The
-[server limit](https://github.com/lichess-org/lila/blob/master/modules/bot/src/main/BotLimit.scala)
-counts starts for both accounts and allows 100 bot games per day.
-A 200-game series needs at least two quota windows. Leave room for other
-games and aborts, obey either account's wait time and resume only once
-both can play. Do not assume a midnight reset.
+The two entrants play 200 offline games across Lichess-style time classes.
+The result informs the choice of a future Lichess candidate. The local
+match director launches the UCI executable with its adjacent H network.
+No bot client, credentials, online service, challenge or server quota
+is involved. The optional book is external to the engine.
 
-Proposed schedule if the organizers have not specified clocks yet.
-Play 25 rounds of four color-swapped pairs from the standard starting
-position. Each round contains one pair at each of 1+0, 3+2, 10+5
-and 30+0 (minutes plus seconds per move), for 50 games per
-[time class](https://lichess.org/faq#time-controls). Rotate the first
-color and retain the PGNs. A single game slot means the longer clocks
-can take several days. The external match director must count games
-and stop after 200 completed games. The profile only accepts challenges.
+The organizers set the exact clocks and hardware. The following is one
+possible distribution. Each pair uses the same starting position with colors
+reversed. Keep the clocks in seconds when passing them to the referee.
+
+| Format | Example clock | Referee argument | Pairs | Games |
+| --- | --- | --- | --- | --- |
+| Bullet | 1+0 | `60+0` | 25 | 50 |
+| Blitz | 3+2 | `180+2` | 25 | 50 |
+| Rapid | 10+5 | `600+5` | 25 | 50 |
+| Classical | 30+0 | `1800+0` | 25 | 50 |
+
+If using [the repository referee](../harness/referee.py), supply absolute
+Windows folders containing each entrant's `machete.exe` and `machete.nnue`.
+It pins one thread and 128 MB hash per side. It does not load the bot YAML.
+Run each clock with its own output file, use distinct opening sets if desired,
+and verify every pair and any forfeits in the saved JSON before pooling.
+The [neutral referee](../harness/referee.py) and opening fixtures are unchanged.
+For another match director, use identical resources and the agreed rules
+on pondering, books, and local tablebases. Preserve the PGNs and report
+each time class separately.
+
+## Optional later Lichess testing
+
+Only use the following profile when testing a separate bot installation
+after the offline comparison. Use `--lichess` with the smoke test to exercise
+its UCI settings and validate the optional book locally.
 
 1. Copy the correct binary and the adjacent network to
    `engines/machete-064b/` under a dedicated [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot)
    install. Keep the token in the private client configuration.
 2. Apply [competition-064b.yml](../bot/competition-064b.yml) over a clean
    default config. Replace `challenge` and `engine.uci_options` entirely.
-   Set the opponent placeholder to the exact confirmed bot username.
+   For a private test, set the placeholder to the test opponent's username.
    Keep the assigned directory and use `machete` on Unix. Make the binary
    executable if the archive tool dropped its mode. The template defaults
    to casual standard games with one slot, no matchmaking and no resigns.
