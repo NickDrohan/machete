@@ -1,7 +1,7 @@
 [project]
 id = "machete"
 version = "0.6.3"
-mach = "^7"
+mach = "^8.17.1"
 src  = "src"
 work = "out/{target.name}/{profile.name}"
 
@@ -123,8 +123,13 @@ simd = "scalarize"
 
 [dep.std]
 git = "https://github.com/briar-systems/mach-std"
-version = "^10.1"
+version = "^10.20"
+pin = "13b11f4cc8433071f3b7123761e3178fe5376b8f"
 
 [dep.json]
 git = "https://github.com/briar-systems/mach-json"
-version = "^0.1"
+version = "^0.4"
+pin = "34dd7d8dfaf39d7813b910ffbf006edbdf254dea"
+
+
+
