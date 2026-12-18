@@ -758,10 +758,10 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
     val count: i64 = list.count;
     if (count == 0) { ret; }
     val counter: Move = counter_slot(s, ply);
-    val first: Move = s.killers[ply][0];
-    val second: Move = s.killers[ply][1];
-    var one: *i16 = nil;
-    var two: *i16 = nil;
+    val first:   Move = s.killers[ply][0];
+    val second:  Move = s.killers[ply][1];
+    var one:     *i16 = nil;
+    var two:     *i16 = nil;
     if (CONT_HIST != 0) {
         val a: i64 = cont_index(s, ply, 1, 0, 0);
         if (a >= 0) { one = ?CONT[s.thread_id][a]; }
@@ -773,17 +773,17 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
     var i: i64 = 0;
     for (i < count) {
         val m: Move = list.moves[i];
-        if (m == tt_move) { scores[i] = 1000000000; }
+        if (m == tt_move)                                            { scores[i] = 1000000000; }
         or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
-        or (mv.is_capture(m)) { scores[i] = exchange_score(p, m); }
-        or (m == first)   { scores[i] = 700000000; }
-        or (m == second)  { scores[i] = 600000000; }
-        or (m == counter) { scores[i] = 550000000; }
+        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m); }
+        or (m == first)                                              { scores[i] = 700000000; }
+        or (m == second)                                             { scores[i] = 600000000; }
+        or (m == counter)                                            { scores[i] = 550000000; }
         or {
-            val pc: u8 = p.board[mv.from(m)];
-            val to: i64 = mv.to(m);
+            val pc:     u8  = p.board[mv.from(m)];
+            val to:     i64 = mv.to(m);
             val offset: i64 = pc::i64 * 64 + to;
-            var value: i64 = s.history[pc][to];
+            var value:  i64 = s.history[pc][to];
             if (one != nil) { value = value + one[offset]::i64; }
             if (two != nil) { value = value + two[offset]::i64; }
             scores[i] = value;
@@ -2106,20 +2106,20 @@ test move_order_uses_the_right_history_rows {
     reset(?s);
     s.played[0] = mv.make(12, 28, mv.DOUBLE_PUSH);
     s.played[1] = mv.make(52, 36, mv.DOUBLE_PUSH);
-    s.mover[0] = 0;
-    s.mover[1] = 6;
+    s.mover[0]  = 0;
+    s.mover[1]  = 6;
     val m: Move = mv.make(6, 21, mv.QUIET);
     s.history[1][21] = 33;
     val a: i64 = cont_index(?s, 2, 1, 1, 21);
     val b: i64 = cont_index(?s, 2, 2, 1, 21);
     CONT[s.thread_id][a] = 5;
     CONT[s.thread_id][b] = 0 - 17;
-    val old: i64 = CONT_HIST;
+    val old:  i64 = CONT_HIST;
     var list: MoveList;
     list.moves[0] = m;
-    list.count = 1;
+    list.count    = 1;
     var scores: [1]i64;
-    var mode: i64 = 0;
+    var mode:   i64 = 0;
     var failed: i32 = 0;
     for (mode <= 2) {
         CONT_HIST = mode;
@@ -2127,7 +2127,7 @@ test move_order_uses_the_right_history_rows {
         if (scores[0] != quiet_history(?s, 2, 1, 21)) { failed = 2; }
         mode = mode + 1;
     }
-    CONT_HIST = old;
+    CONT_HIST            = old;
     CONT[s.thread_id][a] = 0;
     CONT[s.thread_id][b] = 0;
     score_moves(?s, ?p, ?list, ?scores[0], m, 0);

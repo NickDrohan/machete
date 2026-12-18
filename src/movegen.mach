@@ -461,16 +461,16 @@ test uci_parse_checks_only_matching_candidates {
     var before: Position = p;
     p.hist[0].move = mv.NONE;
     if (parse_uci(?p, "e2e4x") != mv.NONE || parse_uci(?p, "e2") != mv.NONE) { ret 2; }
-    if (p.hist[0].move != mv.NONE) { ret 3; }
-    if (parse_uci(?p, "e2e4") != mv.make(12, 28, mv.DOUBLE_PUSH)) { ret 4; }
-    if (p.ply != 0 || !pos.same(?p, ?before)) { ret 5; }
+    if (p.hist[0].move != mv.NONE)                                           { ret 3; }
+    if (parse_uci(?p, "e2e4") != mv.make(12, 28, mv.DOUBLE_PUSH))            { ret 4; }
+    if (p.ply != 0 || !pos.same(?p, ?before))                                { ret 5; }
     # pinned rook and an en passant that would expose the king
     if (!pos.set_fen(?p, "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1")) { ret 6; }
     before = p;
-    if (parse_uci(?p, "e2d2") != mv.NONE || !pos.same(?p, ?before)) { ret 7; }
-    if (!pos.set_fen(?p, "7k/8/8/r4pPK/8/8/8/8 w - f6 0 1")) { ret 8; }
-    if (parse_uci(?p, "g5f6") != mv.NONE) { ret 9; }
-    if (!pos.set_fen(?p, "7k/P7/8/8/8/8/8/7K w - - 0 1")) { ret 10; }
+    if (parse_uci(?p, "e2d2") != mv.NONE || !pos.same(?p, ?before))            { ret 7; }
+    if (!pos.set_fen(?p, "7k/8/8/r4pPK/8/8/8/8 w - f6 0 1"))                   { ret 8; }
+    if (parse_uci(?p, "g5f6") != mv.NONE)                                      { ret 9; }
+    if (!pos.set_fen(?p, "7k/P7/8/8/8/8/8/7K w - - 0 1"))                      { ret 10; }
     if (parse_uci(?p, "a7a8") != mv.NONE || parse_uci(?p, "a7a8n") == mv.NONE) { ret 11; }
     ret 0;
 }

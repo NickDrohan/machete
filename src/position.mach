@@ -479,7 +479,7 @@ pub fun unmake(p: *Position) {
     p.ep       = u.ep;
     p.halfmove = u.halfmove;
     p.key      = u.key;
-    if (us == BLACK) { p.fullmove = p.fullmove - 1; }
+    if (us == BLACK)   { p.fullmove = p.fullmove - 1; }
     if (p.accs != nil) { p.acc_top = p.acc_top - 1; }
 }
 
@@ -948,7 +948,7 @@ test undo_leaves_discarded_slot_untouched {
     child.ready[0] = 1;
     unmake(?p);
     if (p.acc_top != 0 || p.key != original || compute_key(?p) != original) { ret 2; }
-    if (child.ready[0] != 1) { ret 3; }
+    if (child.ready[0] != 1)                                                { ret 3; }
     make(?p, mv.make(11, 27, mv.DOUBLE_PUSH));
     if (child.ready[0] != 0 || child.count != 2) { ret 4; }
     unmake(?p);
