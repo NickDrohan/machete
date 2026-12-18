@@ -198,14 +198,21 @@ pub fun generate_legal(p: *Position, list: *MoveList) {
 # the legal move spelled `text` in UCI notation, or mv.NONE
 pub fun parse_uci(p: *Position, text: str) Move {
     var list: MoveList;
-    generate_legal(p, ?list);
+    # A position command replays every earlier move. For each token, only
+    # candidates with the requested spelling need a king-safety check.
+    generate(p, ?list, false);
     var spelled: [6]u8;
     var i:       i64 = 0;
     for (i < list.count) {
         mv.to_uci(list.moves[i], ?spelled[0]);
         var j: i64 = 0;
         for (spelled[j] != 0 && spelled[j] == text[j]) { j = j + 1; }
-        if (spelled[j] == 0 && text[j] == 0) { ret list.moves[i]; }
+        if (spelled[j] == 0 && text[j] == 0) {
+            pos.make(p, list.moves[i]);
+            val legal: bool = !pos.left_in_check(p);
+            pos.unmake(p);
+            if (legal) { ret list.moves[i]; }
+        }
         i = i + 1;
     }
     ret mv.NONE;
@@ -445,5 +452,25 @@ test chess960_perft_matches_python_chess {
         if (perft(?p, 3) != want[i])   { ret (20 + i)::i32; }
         i = i + 1;
     }
+    ret 0;
+}
+
+test uci_parse_checks_only_matching_candidates {
+    var p: Position;
+    if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
+    var before: Position = p;
+    p.hist[0].move = mv.NONE;
+    if (parse_uci(?p, "e2e4x") != mv.NONE || parse_uci(?p, "e2") != mv.NONE) { ret 2; }
+    if (p.hist[0].move != mv.NONE)                                           { ret 3; }
+    if (parse_uci(?p, "e2e4") != mv.make(12, 28, mv.DOUBLE_PUSH))            { ret 4; }
+    if (p.ply != 0 || !pos.same(?p, ?before))                                { ret 5; }
+    # pinned rook and an en passant that would expose the king
+    if (!pos.set_fen(?p, "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1")) { ret 6; }
+    before = p;
+    if (parse_uci(?p, "e2d2") != mv.NONE || !pos.same(?p, ?before))            { ret 7; }
+    if (!pos.set_fen(?p, "7k/8/8/r4pPK/8/8/8/8 w - f6 0 1"))                   { ret 8; }
+    if (parse_uci(?p, "g5f6") != mv.NONE)                                      { ret 9; }
+    if (!pos.set_fen(?p, "7k/P7/8/8/8/8/8/7K w - - 0 1"))                      { ret 10; }
+    if (parse_uci(?p, "a7a8") != mv.NONE || parse_uci(?p, "a7a8n") == mv.NONE) { ret 11; }
     ret 0;
 }

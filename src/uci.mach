@@ -9,7 +9,9 @@
 # the position's move history survives across `position` commands and gives the
 # search its repetition detection.
 
+use std.filesystem;
 use std.input;
+use std.io.reader;
 use std.print;
 use std.sync.atomic;
 use std.sync.thread;
@@ -279,6 +281,34 @@ fun load_default_net(exe: str) {
     if (!nn.load(?DEFAULT_NET[0])) { DEFAULT_NET[0] = 0; }
 }
 
+# input.read_line_from requests one byte at a time. Keep unread bytes across
+# UCI commands so a long move history needs only a few pipe reads. The
+# standard line parser still handles CRLF, the length limit and final EOF.
+rec CommandInput {
+    source: reader.Reader;
+    bytes:  [4096]u8;
+    at:     usize;
+    end:    usize;
+}
+
+fun read_command_bytes(ctx: ptr, dst: *u8, n: usize) res[usize, reader.ReadError] {
+    val stream: *CommandInput = (ctx::usize)::*CommandInput;
+    if (n == 0) { ret res[usize, reader.ReadError].ok{0}; }
+    if (stream.at == stream.end) {
+        val got: res[usize, reader.ReadError] = reader.read(?stream.source, ?stream.bytes[0], 4096);
+        if (sel got.err) { ret got; }
+        stream.at  = 0;
+        stream.end = got.ok;
+    }
+    var i: usize = 0;
+    for (i < n && stream.at < stream.end) {
+        dst[i]    = stream.bytes[stream.at];
+        stream.at = stream.at + 1;
+        i         = i + 1;
+    }
+    ret res[usize, reader.ReadError].ok{i};
+}
+
 # loop: speak UCI on stdin/stdout until told to quit
 # ---
 # exe: the executable's path (argv[0]); its folder is searched for machete.nnue
@@ -291,10 +321,17 @@ pub fun loop(exe: str) i64 {
     search.reset(?ENGINE);
     load_default_net(exe);
 
+    var stream: CommandInput;
+    stream.source = filesystem.reader(filesystem.STDIN);
+    stream.at     = 0;
+    stream.end    = 0;
+    var commands: reader.Reader;
+    commands.ctx     = ((?stream)::usize)::ptr;
+    commands.fn_read = read_command_bytes;
     var line: [8192]u8;
     var t:    Tokens;
     for {
-        val read: res[usize, input.InputError] = input.read_line(?line[0], LINE_CAP);
+        val read: res[usize, input.InputError] = input.read_line_from(?commands, ?line[0], LINE_CAP);
         if (sel read.err) {
             # end of input means the GUI is gone; leave as if told to quit
             halt();
@@ -305,7 +342,7 @@ pub fun loop(exe: str) i64 {
         val command: str = t.item[0];
 
         if (str_equals(command, "uci")) {
-            print.println("id name machete 0.6.2");
+            print.println("id name machete 0.6.3");
             print.println("id author Nick Drohan");
             print.printlnf("option name Hash type spin default {} min 1 max {}", tt.DEFAULT_MEGABYTES, tt.MAX_MEGABYTES);
             print.printlnf("option name Threads type spin default 1 min 1 max {}", smp.MAX_THREADS);

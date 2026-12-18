@@ -416,13 +416,26 @@ pub fun make(p: *Position, m: Move) {
     }
 }
 
+# Undo restores the saved key and pops the accumulator. Only restore board
+# state here. The next make resets the child slot before it can be read.
+fun restore_piece(p: *Position, pc: u8, sq: i64) {
+    val b: u64 = bb.bit(sq);
+    p.pieces[pc]        = p.pieces[pc] | b;
+    p.occ[color_of(pc)] = p.occ[color_of(pc)] | b;
+    p.board[sq]         = pc;
+}
+
+fun lift_piece(p: *Position, sq: i64) {
+    val pc: u8  = p.board[sq];
+    val b:  u64 = bb.bit(sq);
+    p.pieces[pc]        = p.pieces[pc] ^ b;
+    p.occ[color_of(pc)] = p.occ[color_of(pc)] ^ b;
+    p.board[sq]         = EMPTY;
+}
+
 # take back the most recent make()
 pub fun unmake(p: *Position) {
     p.ply = p.ply - 1;
-    # throw away whatever this slot held first: the put and remove calls below
-    # then only append to a list that is about to be popped, instead of
-    # patching 512 lanes of an accumulator nobody will read again
-    if (p.accs != nil) { nn.defer(?p.accs[p.acc_top]); }
     val u: *Undo = ?p.hist[p.ply];
     val m: Move  = u.move;
     p.side = p.side ^ 1;
@@ -432,38 +445,41 @@ pub fun unmake(p: *Position) {
     val flag: u32 = mv.flag(m);
 
     if (flag == mv.KING_CASTLE || flag == mv.QUEEN_CASTLE) {
+        # In Chess960 the final squares can overlap either starting square.
         val king: u8 = p.board[castle_king_to(m)];
         val rook: u8 = p.board[castle_rook_to(m)];
-        remove(p, castle_king_to(m));
-        remove(p, castle_rook_to(m));
-        put(p, king, from);
-        put(p, rook, to);
+        lift_piece(p, castle_king_to(m));
+        lift_piece(p, castle_rook_to(m));
+        restore_piece(p, king, from);
+        restore_piece(p, rook, to);
     }
     or (mv.is_promotion(m)) {
-        remove(p, to);
-        put(p, code(us, PAWN), from);
+        lift_piece(p, to);
+        restore_piece(p, code(us, PAWN), from);
     }
     or {
-        shift(p, to, from);
+        val pc:   u8  = p.board[to];
+        val both: u64 = bb.bit(from) | bb.bit(to);
+        p.pieces[pc]  = p.pieces[pc] ^ both;
+        p.occ[us]     = p.occ[us] ^ both;
+        p.board[from] = pc;
+        p.board[to]   = EMPTY;
     }
 
     if (flag == mv.EP_CAPTURE) {
         var victim: i64 = to - 8;
         if (us == BLACK) { victim = to + 8; }
-        put(p, u.captured, victim);
+        restore_piece(p, u.captured, victim);
     }
     or (u.captured != EMPTY) {
-        put(p, u.captured, to);
+        restore_piece(p, u.captured, to);
     }
 
     p.castling = u.castling;
     p.ep       = u.ep;
     p.halfmove = u.halfmove;
     p.key      = u.key;
-    if (us == BLACK) { p.fullmove = p.fullmove - 1; }
-    # last, not first: the put/remove calls above are still patching the
-    # accumulator, and they must land in this move's slot rather than in the
-    # parent's, which has to survive untouched for the next sibling move.
+    if (us == BLACK)   { p.fullmove = p.fullmove - 1; }
     if (p.accs != nil) { p.acc_top = p.acc_top - 1; }
 }
 
@@ -919,5 +935,34 @@ test position_special_moves_unmake_exactly_and_keep_the_key_incremental {
     make(?p, moves[3]);
     if (p.board[56] != code(WHITE, QUEEN) || (p.castling & CASTLE_BQ) != 0) { ret 31; }
     unmake(?p);
+    ret 0;
+}
+
+test undo_leaves_discarded_slot_untouched {
+    var p: Position;
+    if (!set_fen(?p, START_FEN)) { ret 1; }
+    attach(?p, nn.stack(0));
+    val original: u64 = p.key;
+    make(?p, mv.make(12, 28, mv.DOUBLE_PUSH));
+    val child: *nn.Acc = ?p.accs[p.acc_top];
+    child.ready[0] = 1;
+    unmake(?p);
+    if (p.acc_top != 0 || p.key != original || compute_key(?p) != original) { ret 2; }
+    if (child.ready[0] != 1)                                                { ret 3; }
+    make(?p, mv.make(11, 27, mv.DOUBLE_PUSH));
+    if (child.ready[0] != 0 || child.count != 2) { ret 4; }
+    unmake(?p);
+    ret 0;
+}
+
+test chess960_swapping_king_and_rook_undo_with_accumulator {
+    var p: Position;
+    if (!set_fen(?p, "4k3/8/8/8/8/8/8/5KR1 w G - 0 1")) { ret 1; }
+    attach(?p, nn.stack(0));
+    var before: Position = p;
+    make(?p, mv.make(5, 6, mv.KING_CASTLE));
+    if (p.board[5] != code(WHITE, ROOK) || p.board[6] != code(WHITE, KING)) { ret 2; }
+    unmake(?p);
+    if (p.acc_top != 0 || !same(?p, ?before) || p.key != compute_key(?p)) { ret 3; }
     ret 0;
 }
