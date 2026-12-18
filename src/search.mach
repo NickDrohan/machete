@@ -752,20 +752,50 @@ fun capture_score(p: *Position, m: Move) i64 {
 val GOOD_CAPTURE:   i64 = 800000000;
 val LOSING_CAPTURE: i64 = 0 - 50000000;
 
-fun score_move(s: *Search, p: *Position, m: Move, tt_move: Move, ply: i64) i64 {
-    if (m == tt_move)                                            { ret 1000000000; }
-    if (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { ret 900000000; }
-    if (mv.is_capture(m)) {
-        # a capture that survives the recapture sequence is worth trying early;
-        # one that loses material belongs below the quiet moves that might work
-        val gain: i64 = see.evaluate(p, m);
-        if (gain >= 0) { ret GOOD_CAPTURE + gain * 100 + capture_score(p, m); }
-        ret LOSING_CAPTURE + gain;
+# Previous moves select two rows of the continuation table. Those rows,
+# the killers and the counter move are fixed until the first move is tried.
+fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move: Move, ply: i64) {
+    val count: i64 = list.count;
+    if (count == 0) { ret; }
+    val counter: Move = counter_slot(s, ply);
+    val first: Move = s.killers[ply][0];
+    val second: Move = s.killers[ply][1];
+    var one: *i16 = nil;
+    var two: *i16 = nil;
+    if (CONT_HIST != 0) {
+        val a: i64 = cont_index(s, ply, 1, 0, 0);
+        if (a >= 0) { one = ?CONT[s.thread_id][a]; }
+        if (CONT_HIST == 1) {
+            val b: i64 = cont_index(s, ply, 2, 0, 0);
+            if (b >= 0) { two = ?CONT[s.thread_id][b]; }
+        }
     }
-    if (m == s.killers[ply][0])    { ret 700000000; }
-    if (m == s.killers[ply][1])    { ret 600000000; }
-    if (m == counter_slot(s, ply)) { ret 550000000; }
-    ret quiet_history(s, ply, p.board[mv.from(m)], mv.to(m));
+    var i: i64 = 0;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (m == tt_move) { scores[i] = 1000000000; }
+        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
+        or (mv.is_capture(m)) { scores[i] = exchange_score(p, m); }
+        or (m == first)   { scores[i] = 700000000; }
+        or (m == second)  { scores[i] = 600000000; }
+        or (m == counter) { scores[i] = 550000000; }
+        or {
+            val pc: u8 = p.board[mv.from(m)];
+            val to: i64 = mv.to(m);
+            val offset: i64 = pc::i64 * 64 + to;
+            var value: i64 = s.history[pc][to];
+            if (one != nil) { value = value + one[offset]::i64; }
+            if (two != nil) { value = value + two[offset]::i64; }
+            scores[i] = value;
+        }
+        i = i + 1;
+    }
+}
+
+fun exchange_score(p: *Position, m: Move) i64 {
+    val gain: i64 = see.evaluate(p, m);
+    if (gain >= 0) { ret GOOD_CAPTURE + gain * 100 + capture_score(p, m); }
+    ret LOSING_CAPTURE + gain;
 }
 
 # the square the moving piece ends on: the move's own, but a castling king's is on the g- or c-file (a castling move's
@@ -866,11 +896,8 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     var list: MoveList;
     movegen.generate(p, ?list, !in_check);
     var scores: [256]i64;
-    var i:      i64 = 0;
-    for (i < list.count) {
-        scores[i] = score_move(s, p, list.moves[i], tt_move, ply);
-        i         = i + 1;
-    }
+    score_moves(s, p, ?list, ?scores[0], tt_move, ply);
+    var i: i64 = 0;
 
     var best:      i64  = stand;
     var best_move: Move = mv.NONE;
@@ -881,7 +908,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
         pick(?list, ?scores[0], i);
         val m: Move = list.moves[i];
         # losing captures do not improve a quiescence score, and searching them
-        # is most of the work in a noisy position. score_move already ran the
+        # is most of the work in a noisy position. score_moves already ran the
         # exchange for every capture and put the losing ones below
         # LOSING_CAPTURE; only the table's move and promotions were scored
         # without it, so only they are exchanged again here.
@@ -1153,11 +1180,8 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var list: MoveList;
     movegen.generate(p, ?list, false);
     var scores: [256]i64;
-    var i:      i64 = 0;
-    for (i < list.count) {
-        scores[i] = score_move(s, p, list.moves[i], tt_move, ply);
-        i         = i + 1;
-    }
+    score_moves(s, p, ?list, ?scores[0], tt_move, ply);
+    var i: i64 = 0;
 
     var best:      i64  = 0 - INFINITE;
     var best_move: Move = mv.NONE;
@@ -2073,4 +2097,40 @@ test contempt_scores_draws_against_the_engine_only_when_not_weaker {
     CONTEMPT   = c;
     RATING_ADV = r;
     ret 0;
+}
+
+test move_order_uses_the_right_history_rows {
+    var p: Position;
+    if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
+    var s: Search;
+    reset(?s);
+    s.played[0] = mv.make(12, 28, mv.DOUBLE_PUSH);
+    s.played[1] = mv.make(52, 36, mv.DOUBLE_PUSH);
+    s.mover[0] = 0;
+    s.mover[1] = 6;
+    val m: Move = mv.make(6, 21, mv.QUIET);
+    s.history[1][21] = 33;
+    val a: i64 = cont_index(?s, 2, 1, 1, 21);
+    val b: i64 = cont_index(?s, 2, 2, 1, 21);
+    CONT[s.thread_id][a] = 5;
+    CONT[s.thread_id][b] = 0 - 17;
+    val old: i64 = CONT_HIST;
+    var list: MoveList;
+    list.moves[0] = m;
+    list.count = 1;
+    var scores: [1]i64;
+    var mode: i64 = 0;
+    var failed: i32 = 0;
+    for (mode <= 2) {
+        CONT_HIST = mode;
+        score_moves(?s, ?p, ?list, ?scores[0], mv.NONE, 2);
+        if (scores[0] != quiet_history(?s, 2, 1, 21)) { failed = 2; }
+        mode = mode + 1;
+    }
+    CONT_HIST = old;
+    CONT[s.thread_id][a] = 0;
+    CONT[s.thread_id][b] = 0;
+    score_moves(?s, ?p, ?list, ?scores[0], m, 0);
+    if (scores[0] != 1000000000) { ret 3; }
+    ret failed;
 }

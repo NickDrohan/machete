@@ -1,4 +1,4 @@
-machete 0.6.2
+machete 0.6.3
 =============
 
 A UCI chess engine written in Mach (https://github.com/briar-systems/mach),
@@ -39,6 +39,18 @@ Options:
             the king taking its own rook, as Chess960 GUIs expect.
 
 Not supported yet: opening books.
+
+
+What changed since 0.6.2
+------------------------
+A new network, candidate P-200M: candidate H (0.6.2's) fine-tuned on the 200M
+self-play data campaign, 2 epochs on 212.8 million positions an epoch. Its
+held-out loss on H's 3.03 million positions is 0.0124161, against H's 0.0133299.
+At 10,000 nodes a move it scored -44 +/- 24 Elo against H over 852 games (185
+wins, 374 draws, 293 losses; SPRT [0,5] accepted H0 at LLR -3.01). The engine is
+the faster 0.6.2 build that has played on Lichess since 15 December 2026: the
+same search, move for move, about 9% faster. The network file format and width
+are unchanged, so 0.6.2 loads P-200M and 0.6.3 loads H.
 
 
 What changed since 0.6.1
