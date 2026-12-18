@@ -279,7 +279,7 @@ test nnue_incremental_accumulator_matches_fresh_every_move {
     # bookkeeping in make/unmake, not any particular set of numbers.
     var r: rng.Rng = rng.seeded(0xD1B54A32D192ED03);
     var i: i64     = 0;
-    for (i < nn.INPUTS * nn.HIDDEN) {
+    for (i < nn.KING_BUCKETS * nn.INPUTS * nn.HIDDEN) {
         nn.FEATURE_WEIGHTS[i] = (rng.below(?r, 601)::i64 - 300)::i16;
         i                     = i + 1;
     }

@@ -5,12 +5,17 @@
 [![license](https://img.shields.io/github/license/NickDrohan/machete?style=for-the-badge)](LICENSE)
 
 A chess engine in Mach, named for what it does to a variation tree. It speaks UCI, so it plays in any chess GUI and against the models in `llmchess`.
-**Status: playing. Move generation, search and the UCI protocol are done and gated.**
+**[0.6.4b competition build](release/notes-0.6.4b.md)** for the January 2027 Lichess match.
+This branch uses Machete's candidate H network and Mach 7.0.0. Keep the matching
+`machete.nnue` beside the executable. At the UCI prompt, `uci` should report
+`machete 0.6.4b` and a nonempty default for `EvalFile`.
 
 ```bash
 mach dep pull .                       # fetch the pinned standard library
 mach build . --profile release
-out=out/windows-x86_64/release/bin/machete.exe
+out=out/windows-x86_64/release/bin/machete.exe  # Linux x86-64 uses out/linux-x86_64/release/bin/machete
+cp net/machete.nnue "$(dirname "$out")/"
+python bot/preflight-064b.py "$out"   # optional offline check, needs python-chess and PyYAML
 
 $out                                  # UCI mode: speak the protocol on stdin/stdout
 $out smp 8 3000 <fen...>              # search with 8 threads for 3 seconds
@@ -142,11 +147,17 @@ match and is ignored. See the Search section for the cost of that, which is none
 
 ## Portability
 
-The engine cross-compiles from Windows to statically linked ELF binaries for linux-x86_64 and
-linux-aarch64, and a gate builds both. The aarch64 build takes the software path for the bit
-scans. Neither is executed here, so the claim is "it compiles", not "it works".
+The 0.6.4b build was exercised on Linux x86-64 (B064-GATES). Other target
+binaries were cross-compiled. See the [test record](release/notes-0.6.4b.md).
 
 ## Search
+
+On 0.6.4b the style bonus defaults to zero. The option `Repertoire` still
+enables it. The engine checks for draws inside quiescence, distinguishes a
+second occurrence in game history from a search cycle, and preserves mate
+at the fifty-move boundary. It avoids making some prunable quiet moves by
+ruling out check geometrically. A root restricted by `searchmoves` cannot
+store its restricted result as an unrestricted transposition score.
 
 Iterative deepening principal variation search: fail-soft alpha-beta, a 128 MB transposition
 table, null-move pruning, late-move reductions (reduced less at an *improving* node), futility
@@ -523,9 +534,13 @@ Leela's scores through the teachers' own medians (`leela_scale.json`) rather tha
 | `harness/divergence.py` | a narrow change measured where it acts: two builds on the same positions, Stockfish judging every disagreement |
 | `harness/nnue/trainviz.py` | a Tesla coil driven by a training run: GPU load, loss, and arcs shaped by the network's own weights |
 
-## Deliberately not built
+## Playing the competition build
 
-No opening book or endgame tablebases. Gated on windows-x86_64 only.
+[The Lichess profile](bot/competition-064b.yml) is an overlay for a dedicated
+bot account. It ships with a placeholder opponent and optional Polyglot book
+disabled. The engine can use local Syzygy files through `SyzygyPath`.
+[The match notes](release/notes-0.6.4b.md) cover setup, testing, quotas and
+the difference between local measurements and live play.
 
 ## Working on this repository
 

@@ -17,9 +17,11 @@ use std.types.bool.true;
 use std.types.string.str;
 use std.types.string.str_equals;
 
+use machete.attacks;
 use bb: machete.bitboard;
 use machete.clock;
 use machete.eval;
+use machete.magic;
 use mv: machete.move;
 use machete.move.Move;
 use machete.movegen;
@@ -28,6 +30,7 @@ use nn:  machete.nnue;
 use pos: machete.position;
 use machete.position.Position;
 use rep: machete.repertoire;
+use machete.rng;
 use machete.see;
 use machete.syzygy;
 use machete.tt;
@@ -306,7 +309,7 @@ fun draw_value(ply: i64) i64 {
 # (see repertoire.mach) gets up to REPERTOIRE centipawns more - all of it for
 # the system this game aims for, half for the rest - through the same shifted
 # window as Variety's bonus. 0 turns it off.
-pub var REPERTOIRE: i64 = 40;
+pub var REPERTOIRE: i64 = 0;
 
 # root_bonus: the bonus for root move m, called with m already made on p
 fun root_bonus(p: *Position, m: Move) i64 {
@@ -525,29 +528,31 @@ pub fun reset_as(s: *Search, id: i64) {
 # still gives way to what this search finds. Counter moves are kept as they
 # are; killers are by ply and belong to one search.
 pub fun next_search(s: *Search) {
-    s.nodes      = 0;
-    s.tb_hits    = 0;
-    s.thread_id  = 0;
-    s.stop       = 0;
-    s.deadline   = 0;
-    s.soft       = 0;
-    s.soft_start = 0;
-    s.node_limit = 0;
-    s.pondering  = 0;
-    s.best       = mv.NONE;
-    s.ponder     = mv.NONE;
-    s.only_count = 0;
+    s.nodes         = 0;
+    s.tb_hits       = 0;
+    s.thread_id     = 0;
+    s.stop          = 0;
+    s.deadline      = 0;
+    s.soft          = 0;
+    s.soft_start    = 0;
+    s.node_limit    = 0;
+    s.pondering     = 0;
+    s.depth_reached = 0;
+    s.best          = mv.NONE;
+    s.ponder        = mv.NONE;
+    s.only_count    = 0;
     var i: i64 = 0;
     for (i < MAX_PLY) {
-        s.killers[i][0] = mv.NONE;
-        s.killers[i][1] = mv.NONE;
-        s.excluded[i]   = mv.NONE;
-        s.pv_len[i]     = 0;
-        s.played[i]     = mv.NONE;
-        s.mover[i]      = 0;
-        s.evals[i]      = NO_EVAL;
-        s.cut[i]        = 0;
-        i               = i + 1;
+        s.killers[i][0]  = mv.NONE;
+        s.killers[i][1]  = mv.NONE;
+        s.excluded[i]    = mv.NONE;
+        s.pv_len[i]      = 0;
+        s.played[i]      = mv.NONE;
+        s.mover[i]       = 0;
+        s.evals[i]       = NO_EVAL;
+        s.cut[i]         = 0;
+        s.known_check[i] = 0;
+        i                = i + 1;
     }
     var slot: i64 = 0;
     for (slot < CORRECTION_SIZE) {
@@ -729,9 +734,16 @@ fun out_of_time(s: *Search) bool {
 
 # a draw that does not need searching: the fifty-move rule, a repetition, or
 # too little material left to mate with
-fun is_draw(p: *Position) bool {
-    if (p.halfmove >= 100)    { ret true; }
-    if (pos.is_repetition(p)) { ret true; }
+fun is_draw(p: *Position, ply: i64) bool {
+    if (p.halfmove >= 100) {
+        # Mate ends the game before a draw can be claimed. Let the regular
+        # mate scoring path handle a check without a legal reply.
+        if (!pos.in_check(p)) { ret true; }
+        var replies: MoveList;
+        movegen.generate_legal(p, ?replies);
+        ret replies.count != 0;
+    }
+    if (p.halfmove >= 4 && pos.search_repetition(p, ply)) { ret true; }
     ret eval.insufficient_material(p);
 }
 
@@ -854,6 +866,9 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     s.known_check[ply] = 0;
     s.nodes            = s.nodes + 1;
     if (out_of_time(s)) { ret 0; }
+    # A direct handoff from search_node has checked draws already. Recursive
+    # captures, evasions and ProbCut children enter without a check note.
+    if (noted == 0 && ply > 0 && is_draw(p, ply)) { ret draw_value(ply); }
     var alpha: i64 = alpha_in;
 
     # the transposition table, which quiescence used to ignore. Every stored
@@ -966,6 +981,32 @@ fun table_score(score: i64, ply: i64) i64 {
     ret score;
 }
 
+# When quiet moves are being pruned we still need every possible check.
+# Look out from the defending king. A direct check has to land on one
+# of these squares unless the mover itself opens a line. In that case
+# (including discovered checks) it must leave a visible ray. Resolve all
+# such candidates on the board, as well as every castle and promotion.
+rec CheckHints {
+    direct: [6]u64;
+    ray:    u64;
+}
+
+fun check_hints(p: *Position, king: i64, hints: *CheckHints) {
+    val occ: u64 = pos.all(p);
+    hints.direct[pos.PAWN]   = attacks.PAWN[p.side ^ 1][king];
+    hints.direct[pos.KNIGHT] = attacks.KNIGHT[king];
+    hints.direct[pos.BISHOP] = magic.bishop(king, occ);
+    hints.direct[pos.ROOK]   = magic.rook(king, occ);
+    hints.direct[pos.QUEEN]  = hints.direct[pos.BISHOP] | hints.direct[pos.ROOK];
+    hints.direct[pos.KING]   = attacks.KING[king];
+    hints.ray                = hints.direct[pos.QUEEN] & p.occ[p.side];
+}
+
+fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
+    val from: i64 = mv.from(m);
+    ret bb.has(hints.ray, from) || bb.has(hints.direct[pos.kind_of(p.board[from])], mv.to(m));
+}
+
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
     val noted: i64 = s.known_check[ply];
@@ -973,9 +1014,9 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     val cut_node: i64 = s.cut[ply];
     s.cut[ply]    = 0;
     s.pv_len[ply] = 0;
-    if (out_of_time(s))        { ret 0; }
-    if (ply > 0 && is_draw(p)) { ret draw_value(ply); }
-    if (ply >= MAX_PLY - 1)    { ret eval.evaluate(p); }
+    if (out_of_time(s))             { ret 0; }
+    if (ply > 0 && is_draw(p, ply)) { ret draw_value(ply); }
+    if (ply >= MAX_PLY - 1)         { ret eval.evaluate(p); }
 
     val in_check: bool = check_at(p, noted);
     var depth:    i64  = depth_in;
@@ -1010,6 +1051,10 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             if (entry.flag == tt.UPPER && score <= alpha) { ret score; }
         }
     }
+
+    # Keep the previous iteration's ordering when the root has a restricted
+    # move list. Its score cannot be reused by an unrestricted search.
+    if (ply == 0 && s.only_count > 0 && s.depth_reached > 0) { tt_move = s.best; }
 
     # Syzygy tablebases (SyzygyPath): right after a capture or a pawn move, with few enough men and no castling
     # rights, the tables say win, draw or loss outright. A win or loss is a bound (how fast is not known), so it ends
@@ -1201,14 +1246,19 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     # 21.exf3 exf3, then Qg2# - with the queen already on h3, and needed depth
     # 24 to see it, because the rook lift and the bishop offer were pruned and
     # reduced as quiet moves in a position where Black was down material.
-    val attacking: bool = (p.pieces[pos.code(p.side, pos.QUEEN)] & ZONE2[pos.king_square(p, p.side ^ 1)]) != 0;
-    var futile:    bool = false;
+    val their_king: i64  = pos.king_square(p, p.side ^ 1);
+    val attacking:  bool = (p.pieces[pos.code(p.side, pos.QUEEN)] & ZONE2[their_king]) != 0;
+    var futile:     bool = false;
     if (!is_pv && !in_check && !attacking && depth <= 3) {
         val margin: i64 = FUT_BASE + FUT_MUL * depth;
         futile = static_eval + margin <= alpha;
     }
 
-    val pins: u64 = pos.pinned(p, p.side);
+    val pins:  u64  = pos.pinned(p, p.side);
+    var hints: CheckHints;
+    var ready: bool = false;
+    var late:  i64  = 256;
+    if (!is_pv && !in_check && !attacking && depth <= 4) { late = LMP_BASE + depth * depth; }
     i = 0;
     for (i < list.count) {
         pick(?list, ?scores[0], i);
@@ -1217,6 +1267,17 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             i = i + 1;
             cnt;
         }
+        val prune: bool = (futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND);
+        if (prune && mv.flag(m) <= mv.DOUBLE_PUSH) {
+            if (!ready) {
+                check_hints(p, their_king, ?hints);
+                ready = true;
+            }
+            if (!may_check(p, m, ?hints)) {
+                i = i + 1;
+                cnt;
+            }
+        }
         val test: bool = pos.needs_test(p, m, pins, in_check);
         pos.make(p, m);
         if (test && pos.left_in_check(p)) {
@@ -1224,23 +1285,10 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             i = i + 1;
             cnt;
         }
-        # A quiet move that gives check is never prunable: it can be mate, and
-        # that is only knowable after the move. Both prunes below therefore sit
-        # after make - pruning on the move alone lost a mate in two twice, once
-        # for futility and once for late move pruning.
-        # worked out for every move, not only quiet ones: the child needs it
-        # on entry, and takes it from here rather than working it out again
+        # A possible check still needs the actual test. Pass it to the child.
         val gives:    bool = pos.in_check(p);
         val tactical: bool = mv.is_capture(m) || mv.is_promotion(m) || gives;
-        if (futile && legal > 0 && !tactical) {
-            pos.unmake(p);
-            i = i + 1;
-            cnt;
-        }
-        # late move pruning: near the horizon, once enough quiet moves have
-        # failed, the rest almost never rescue the position
-        if (!is_pv && !in_check && !attacking && depth <= 4 && legal > 0 && !tactical
-            && best > 0 - MATE_FOUND && legal > LMP_BASE + depth * depth) {
+        if (prune && !tactical) {
             pos.unmake(p);
             i = i + 1;
             cnt;
@@ -1366,7 +1414,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         if (in_check)            { ret 0 - MATE + ply; }
         ret draw_value(ply);
     }
-    if (excluded != mv.NONE) { ret best; }
+    if (excluded != mv.NONE || (ply == 0 && s.only_count > 0)) { ret best; }
     if (best < tb_floor) {
         best = tb_floor;
         flag = tt.LOWER;
@@ -1614,10 +1662,7 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
     s.best          = mv.NONE;
     s.ponder        = mv.NONE;
     s.depth_reached = 0;
-    s.deadline      = 0;
     s.node_limit    = limits.nodes;
-    s.soft          = 0;
-    s.soft_start    = start;
     var c: i64 = 0;
     for (c < 6) {
         if (c < 5) { s.cut_at[c] = 0; }
@@ -1625,11 +1670,17 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
         c           = c + 1;
     }
     val b: Budget = budget(p, limits);
-    # read after the deadline was cleared, so a ponderhit that lands in between
-    # is seen here rather than overwritten
-    if (b.hard > 0 && limits.infinite == 0 && atomic.load(?s.pondering) == 0) {
-        s.deadline = start + b.hard;
-        s.soft     = b.soft;
+    # next_search cleared these before the worker was launched. For a
+    # ponder search the UCI thread alone owns the clock, even when the
+    # hit arrived before the worker started or while helpers were spawning.
+    if (limits.ponder == 0) {
+        s.deadline   = 0;
+        s.soft       = 0;
+        s.soft_start = start;
+        if (b.hard > 0 && limits.infinite == 0) {
+            s.deadline = start + b.hard;
+            s.soft     = b.soft;
+        }
     }
 
     var max_depth: i64 = limits.depth;
@@ -1743,7 +1794,7 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
                 # aim runs from ponderhit when there was one.
                 # one legal move: nothing to choose, so only enough search to name a reply to ponder on, and the
                 # time goes to the opponent's turn instead (the owner, 2026-11-05: 15 s on a forced move at 20+10)
-                if (root.count == 1 && depth >= ONLY_MOVE_DEPTH) { brk; }
+                if ((root.count == 1 || s.only_count == 1) && depth >= ONLY_MOVE_DEPTH) { brk; }
                 val spent: i64 = clock.now_ms() - atomic.load(?s.soft_start);
                 var aim:   i64 = soft;
                 if (depth >= 4)       { aim = soft * time_scale(stable, drop) / 1000; }
@@ -1761,8 +1812,43 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
     ret s.best;
 }
 
+test quiet_check_filter_preserves_checks {
+    var p:     Position;
+    var r:     rng.Rng = rng.seeded(643);
+    var hints: CheckHints;
+    # A knight leaving the e-file reveals the rook's check on e8.
+    if (!pos.set_fen(?p, "4k3/8/8/8/4N3/8/8/K3R3 w - - 0 1")) { ret 1; }
+    check_hints(?p, 60, ?hints);
+    if (!may_check(?p, movegen.parse_uci(?p, "e4g5"), ?hints)) { ret 2; }
+    var n: i64 = 0;
+    for (n < 800) {
+        if (n % 80 == 0) { pos.set_fen(?p, pos.START_FEN); }
+        var list: MoveList;
+        movegen.generate_legal(?p, ?list);
+        if (list.count == 0) {
+            pos.set_fen(?p, pos.START_FEN);
+            movegen.generate_legal(?p, ?list);
+        }
+        check_hints(?p, pos.king_square(?p, p.side ^ 1), ?hints);
+        var i: i64 = 0;
+        for (i < list.count) {
+            val m: Move = list.moves[i];
+            if (mv.flag(m) <= mv.DOUBLE_PUSH && !may_check(?p, m, ?hints)) {
+                pos.make(?p, m);
+                if (pos.in_check(?p)) { ret 3; }
+                pos.unmake(?p);
+            }
+            i = i + 1;
+        }
+        pos.make(?p, list.moves[rng.below(?r, list.count::u64)::i64]);
+        n = n + 1;
+    }
+    ret 0;
+}
+
 test searchmoves_holds_the_root_to_its_list {
     pos.init();
+    tt.clear();
     var p: Position;
     if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
     var s: Search;
@@ -1775,10 +1861,20 @@ test searchmoves_holds_the_root_to_its_list {
     limits.only[1]    = movegen.parse_uci(?p, "h2h3");
     val best: Move = think(?s, ?p, ?limits);
     if (best != limits.only[0] && best != limits.only[1]) { ret 2; }
+    var entry: tt.Entry;
+    if (tt.probe(p.key, ?entry)) { ret 4; }
     # and a search with no list is free again: from here the engine does not choose either
     limits.only_count = 0;
     val free: Move = think(?s, ?p, ?limits);
     if (free == limits.only[0] || free == limits.only[1]) { ret 3; }
+    limits.only_count = 1;
+    limits.depth      = 10;
+    limits.wtime      = 600000;
+    next_search(?s);
+    if (think(?s, ?p, ?limits) != limits.only[0] || s.depth_reached != ONLY_MOVE_DEPTH) { ret 5; }
+    limits.wtime = 0;
+    next_search(?s);
+    if (think(?s, ?p, ?limits) != limits.only[0] || s.depth_reached != 10) { ret 6; }
     ret 0;
 }
 
@@ -1814,6 +1910,31 @@ test finds_verified_mate_one {
     # exactly one mating move
     if (!finds_move("8/8/5K1k/8/R7/8/8/8 w - - 7 84", 2, "a4h4"))                            { ret 1; }
     if (!finds_move("1n2k1n1/2ppbpp1/4p3/1p6/5P1P/8/1PPPP3/RNBQKBN1 b - - 0 11", 2, "e7h4")) { ret 2; }
+    ret 0;
+}
+
+test a_mating_move_still_wins_at_the_fifty_move_boundary {
+    tt.clear();
+    if (!finds_move("8/8/5K1k/8/R7/8/8/8 w - - 99 84", 2, "a4h4")) { ret 1; }
+    var s: Search;
+    reset(?s);
+    var p: Position;
+    if (!pos.set_fen(?p, "8/8/5K1k/8/7R/8/8/8 b - - 100 84"))   { ret 2; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != 1 - MATE) { ret 3; }
+    # Move the white king away and there is a legal evasion, so Black can claim.
+    if (!pos.set_fen(?p, "8/8/7k/8/7R/8/8/4K3 b - - 100 84"))        { ret 4; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != draw_value(1)) { ret 5; }
+    ret 0;
+}
+
+test a_quiescence_capture_can_leave_a_dead_position {
+    tt.clear();
+    var s: Search;
+    reset(?s);
+    var p: Position;
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/4K1B1 b - - 0 1")) { ret 1; }
+    tt.store(p.key, mv.NONE, 270, 8, tt.EXACT);
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != draw_value(1)) { ret 2; }
     ret 0;
 }
 
@@ -1972,6 +2093,27 @@ test clock_budget {
     limits.wtime     = 25;
     b                = budget(?p, ?limits);
     if (b.soft < 1 || b.hard < b.soft) { ret 7; }
+    ret 0;
+}
+
+test early_ponder_hit_keeps_its_deadline {
+    var p: Position;
+    if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
+    var s: Search;
+    reset(?s);
+    s.quiet = 1;
+    var limits: Limits;
+    limits.ponder = 1;
+    limits.wtime  = 60000;
+    limits.depth  = 1;
+    s.pondering   = 1;
+    var b: Budget = budget(?p, ?limits);
+    ponderhit(?s, ?b, 0);
+    # Simulate a worker that only gets CPU time well after the hit.
+    val deadline: i64 = s.deadline - 250;
+    s.deadline = deadline;
+    think(?s, ?p, ?limits);
+    if (s.deadline != deadline || s.pondering != 0) { ret 2; }
     ret 0;
 }
 

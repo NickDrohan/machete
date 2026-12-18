@@ -10,7 +10,6 @@
 
 use std.types.bool.bool;
 use std.types.bool.false;
-use std.types.bool.true;
 
 use bb:  machete.bitboard;
 use nn:  machete.nnue;
@@ -231,6 +230,12 @@ pub fun evaluate(p: *Position) i64 {
     ret classical(p) + mop_up(p);
 }
 
+# Two bishops obtained by promotion can be confined to the same colour.
+fun both_bishop_colours(bishops: u64) bool {
+    val dark: u64 = 0xAA55AA55AA55AA55;
+    ret (bishops & dark) != 0 && (bishops & ~dark) != 0;
+}
+
 # Mop-up: against a bare king, what wins is driving it to the edge and
 # bringing the other king up, and neither evaluation says so. The network
 # saturates long before a won ending is over - a queen up and a rook up both
@@ -238,7 +243,7 @@ pub fun evaluate(p: *Position) i64 {
 # progress, and played on until the fifty-move rule drew it (80 of 1,884
 # self-play games drawn a rook or more ahead). This adds the gradient, and
 # only there: one side has nothing but its king, the other has a queen or a
-# rook, or a bishop with a second minor piece. Bishop and knight also drive
+# rook, bishops on both colours, or a bishop and a knight. Bishop and knight also drive
 # the king to a corner of the bishop's colour, the only corners that mate.
 fun mop_up(p: *Position) i64 {
     var strong: u8 = pos.WHITE;
@@ -249,7 +254,7 @@ fun mop_up(p: *Position) i64 {
     val heavy:   u64 = p.pieces[pos.code(strong, pos.QUEEN)] | p.pieces[pos.code(strong, pos.ROOK)];
     val bishops: u64 = p.pieces[pos.code(strong, pos.BISHOP)];
     val knights: u64 = p.pieces[pos.code(strong, pos.KNIGHT)];
-    if (heavy == 0 && (bishops == 0 || bb.count(bishops | knights) < 2)) { ret 0; }
+    if (heavy == 0 && (bishops == 0 || (knights == 0 && !both_bishop_colours(bishops)))) { ret 0; }
 
     val loser:  i64 = pos.king_square(p, weak);
     val winner: i64 = pos.king_square(p, strong);
@@ -371,19 +376,16 @@ pub fun classical(p: *Position) i64 {
     ret black - white;
 }
 
-# whether only kings and at most one minor piece per side remain, so no
-# sequence of legal moves can mate
+# Material alone rules out mate with a lone knight or with bishops confined
+# to one colour. An enemy minor can block its own king's escape square.
 pub fun insufficient_material(p: *Position) bool {
     if (p.pieces[pos.code(pos.WHITE, pos.PAWN)] != 0 || p.pieces[pos.code(pos.BLACK, pos.PAWN)] != 0)   { ret false; }
     if (p.pieces[pos.code(pos.WHITE, pos.ROOK)] != 0 || p.pieces[pos.code(pos.BLACK, pos.ROOK)] != 0)   { ret false; }
     if (p.pieces[pos.code(pos.WHITE, pos.QUEEN)] != 0 || p.pieces[pos.code(pos.BLACK, pos.QUEEN)] != 0) { ret false; }
-    var color: u8 = pos.WHITE;
-    for (color < 2) {
-        val minors: i64 = bb.count(p.pieces[pos.code(color, pos.KNIGHT)] | p.pieces[pos.code(color, pos.BISHOP)]);
-        if (minors > 1) { ret false; }
-        color = color + 1;
-    }
-    ret true;
+    val knights: u64 = p.pieces[pos.code(pos.WHITE, pos.KNIGHT)] | p.pieces[pos.code(pos.BLACK, pos.KNIGHT)];
+    val bishops: u64 = p.pieces[pos.code(pos.WHITE, pos.BISHOP)] | p.pieces[pos.code(pos.BLACK, pos.BISHOP)];
+    if (knights != 0) { ret bb.count(knights | bishops) == 1; }
+    ret !both_bishop_colours(bishops);
 }
 
 test start_position_balanced_mirrors_equal {
@@ -428,6 +430,37 @@ test insufficient_material_spotted {
     if (!insufficient_material(?p))                          { ret 2; }
     if (!pos.set_fen(?p, "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")) { ret 3; }
     if (insufficient_material(?p))                           { ret 4; }
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/4K3 w - - 0 1"))   { ret 5; }
+    if (!insufficient_material(?p))                          { ret 6; }
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/4KN2 w - - 0 1"))  { ret 7; }
+    if (!insufficient_material(?p))                          { ret 8; }
+    # Two knights can mate even though they cannot force it.
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/1NN1K3 w - - 0 1")) { ret 9; }
+    if (insufficient_material(?p))                            { ret 10; }
+    ret 0;
+}
+
+test minor_piece_mates_are_live {
+    var p: Position;
+    # Black is mated in all three. The piece on a7 blocks the last escape.
+    if (!pos.set_fen(?p, "k7/nBK5/8/8/8/8/8/8 b - - 1 1"))   { ret 1; }
+    if (insufficient_material(?p))                           { ret 2; }
+    if (!pos.set_fen(?p, "k7/bBK5/8/8/8/8/8/8 b - - 1 1"))   { ret 3; }
+    if (insufficient_material(?p))                           { ret 4; }
+    if (!pos.set_fen(?p, "k7/n1K5/1N6/8/8/8/8/8 b - - 1 1")) { ret 5; }
+    if (insufficient_material(?p))                           { ret 6; }
+    ret 0;
+}
+
+test bishop_colour_matters_across_both_armies {
+    var p: Position;
+    if (!pos.set_fen(?p, "4kb2/8/8/8/8/8/8/4K1B1 w - - 0 1")) { ret 1; }
+    if (!insufficient_material(?p))                           { ret 2; }
+    # A promoted bishop sharing the original's colour gives no mating bonus.
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/1B2KB2 w - - 0 1"))  { ret 3; }
+    if (!insufficient_material(?p) || mop_up(?p) != 0)         { ret 4; }
+    if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/1B2K1B1 w - - 0 1")) { ret 5; }
+    if (insufficient_material(?p) || mop_up(?p) <= 0)          { ret 6; }
     ret 0;
 }
 

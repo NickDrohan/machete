@@ -12,6 +12,24 @@ the risk if it is wrong. **retired** - tested and found false; what replaced it.
 
 ---
 
+## 0.6.4b competition assumptions
+
+- **Measured** (B064-H, B064-CLOCK, B064-FINAL). The final package won
+  217/400 against 0.6.3 P-200M on the 200 paired starting positions at
+  2+0.02. The approximate 95% margin is 19 Elo using the pair as the
+  observation. The match harness's generic 34 Elo margin models game
+  scores differently. The preliminary matches reuse openings from this
+  set, so their results are reported separately.
+- **Measured** (B064-SPEED). The quiet check shortcut preserved the
+  completed search trees as observed through node counts, scores and PVs
+  on the timing suite. The reported 4.9% median gain is against the
+  intermediate control, with four rounds on one host.
+- **Open.** Neither self-play nor 0.6.3's earlier fixed-node comparison
+  establishes an advantage against a new opponent at long clocks. No
+  measured Elo is assigned to the book, tablebases, pondering or the
+  thread count. Clock probes do not measure Lichess network latency.
+  [Protocol and datasets](release/notes-0.6.4b.md).
+
 ## The instrument
 
 ### measured - the SPRT implementation is correct

@@ -1,0 +1,13 @@
+date	id	change	test	against	tc	games	result	elo	margin95	verdict	source
+2026-12-17	B064-H	Network only, 0.6.3 binary both sides, 32 MB, 1 thread, paired balanced_200 first 100	H	P-200M 9a1a299	0.6+0.008	200	57-101-42	+26	37	paired, inconclusive (predicted +30)	../notes-0.6.4b.md
+2026-12-17	B064-CLOCK	0.6.4b vs 0.6.3, 32 MB, 1 thread, paired balanced_200 last 100, Repertoire 0	0.6.4b H	0.6.3 P 9a1a299	2+0.02	200	33-142-25	+14	25	paired, inconclusive (predicted +30)	../notes-0.6.4b.md
+2026-12-17	B064-PREP	Machete H opening preparation, stability at two consecutive depths	0.6.4b	-	8000000nodes	-	-	-	-	90/95 kept, verified with python-chess	../notes-0.6.4b.md
+2026-12-17	B064-FINAL	Full branch including EP, both 1 thread, Hash 32, Repertoire 0, balanced_200 swapped	0.6.4b H 82ce985e	0.6.3 P 9a1a299	2+0.02	400	84-266-50	+30	19	paired, favorable in this test (predicted +15)	../notes-0.6.4b.md
+2026-12-17	B064-TIME	Clock and immediate ponder hit probes with match options	0.6.4b H	clock	60+0,180+2,600+5,1800+0	-	-	-	-	passed, 5 legal replies including immediate ponder hit	../notes-0.6.4b.md
+2026-12-17	B064-BOOK	Regenerate prep with final Linux match binary after EP fix	0.6.4b	-	8000000nodes	-	-	-	-	88/91 kept, verified with python-chess	../notes-0.6.4b.md
+2026-12-17	B064-RED	Demonstrate 3 search failures then 1 EP failure	regression tests	before each fix	release	-	3/79 then 1/83 failed	-	-	reproduced, subsequently fixed	../notes-0.6.4b.md
+2026-12-17	B064-CACHE	TT raw evaluation cache	H, 1 thread, 32 MB	intermediate H control	depth 13, 5 FEN, ABBA	-	-0.56%	-	-	median throughput, discarded, 3 rounds	../notes-0.6.4b.md
+2026-12-17	B064-FAST	quiescence and move shortcuts	H, 1 thread, 32 MB	intermediate H control	depth 13, 5 FEN, ABBA	-	-2.55%	-	-	median throughput, discarded, 3 rounds	../notes-0.6.4b.md
+2026-12-17	B064-BUF	per-ply buffers plus shortcuts	H, 1 thread, 32 MB	intermediate H control	depth 13, 5 FEN, ABBA	-	-2.95%	-	-	median throughput, discarded, 3 rounds	../notes-0.6.4b.md
+2026-12-17	B064-SPEED	quiet check filter	H, 1 thread, 32 MB	intermediate H control	depth 13, 5 FEN, ABBA	-	+4.90%	-	-	median throughput, retained, 4 rounds	../notes-0.6.4b.md
+2026-12-17	B064-GATES	Linux test and five-target build	0.6.4b H	reference fixtures	Mach 7	-	25/25 checks, 83 tests per profile, bench 131342	-	-	pass, scope in notes	../notes-0.6.4b.md

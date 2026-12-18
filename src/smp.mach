@@ -97,6 +97,9 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
     if (count > MAX_THREADS) { count = MAX_THREADS; }
     if (count == 1)          { ret search.think(s, p, limits); }
 
+    # The first search and a change to the LMR options both rebuild the
+    # shared tables. Finish those writes before any helper can read them.
+    search.init_tables();
     search.clear_global_stop();
     var started: i64 = 0;
     active_helpers    = 0;
@@ -155,6 +158,8 @@ test parallel_search_returns_same_mate_single_thread {
     var limits: search.Limits;
     limits.depth = 4;
 
+    # Force the cold-table path even if an earlier test already searched.
+    if (!search.set_tunable("LmrBase", search.LMR_BASE)) { ret 3; }
     val best:    Move = think(?s, ?p, ?limits, 4);
     var spelled: [6]u8;
     mv.to_uci(best, ?spelled[0]);

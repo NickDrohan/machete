@@ -1,5 +1,13 @@
 # machete's changes to lichess-bot
 
+For the January 2027 series, use the [0.6.4b setup](../release/notes-0.6.4b.md)
+and [dedicated profile](competition-064b.yml). Run
+`python bot/preflight-064b.py path/to/machete.exe` offline first. It verifies
+the adjacent network, public UCI settings and the optional book. This check
+uses python-chess and PyYAML. It never reads a bot token or starts a game.
+
+## Historical client patches
+
 Patches against lichess-bot 2026.8.9.2, which machete plays through. Apply from lichess-bot's folder with `patch -p1 < file`.
 
 - `lichess_bot.patch`: a game whose stream ends while the game goes on reconnects, instead of walking away from it; a

@@ -1,0 +1,65 @@
+# Overlay on a clean lichess-bot config for a dedicated match on Windows.
+# Replace challenge and engine.uci_options wholesale. Keep the token local.
+# Put machete.exe and its adjacent H network in the directory below.
+# Remove any inherited EvalFile, go_commands and "Move Overhead" options.
+fake_think_time: false
+move_overhead: 2000
+engine:
+  dir: "./engines/machete-064b/"
+  name: "machete.exe"
+  protocol: "uci"
+  ponder: true
+  uci_options:
+    Threads: 8
+    Hash: 512
+    MoveOverhead: 150
+    Contempt: 0
+    Repertoire: 0
+    Variety: 0
+    PonderCredit: 1
+    # Uncomment for a local directory of 3-5 piece WDL and DTZ files.
+    # SyzygyPath: "E:/chess-data/syzygy/345"
+  polyglot:
+    # Optional for short clocks only. Copy the book next to the executable.
+    enabled: false
+    book:
+      standard:
+        - "engines/machete-064b/machete-064b.bin"
+    selection: "best_move"
+    min_weight: 1
+    max_depth: 5
+  online_moves:
+    chessdb_book:
+      enabled: false
+    lichess_cloud_analysis:
+      enabled: false
+    lichess_opening_explorer:
+      enabled: false
+    online_egtb:
+      enabled: true
+      source: "lichess"
+      min_time: 30
+      max_pieces: 7
+      move_quality: "best"
+  draw_or_resign:
+    resign_enabled: false
+    resign_for_egtb_minus_two: false
+    offer_draw_enabled: false
+    offer_draw_for_egtb_zero: false
+challenge:
+  concurrency: 1
+  games_reserved_for_humans: 0
+  allow_list: ["REPLACE_WITH_CONFIRMED_BOT_NAME"]
+  modes: [casual]
+  min_base: 0
+  max_base: 10800
+  min_increment: 0
+  max_increment: 180
+  accept_bot: true
+  only_bot: true
+  variants: [standard]
+  time_controls: [bullet, blitz, rapid, classical]
+  bullet_requires_increment: false
+  # One game at a time. Use the opponent's exact username above.
+matchmaking:
+  allow_matchmaking: false

@@ -510,15 +510,104 @@ pub fun unmake_null(p: *Position) {
     p.key      = p.hist[p.ply].key;
 }
 
-# whether the current position occurred before since the last irreversible move
-pub fun is_repetition(p: *Position) bool {
-    var i:     i64 = p.ply - 2;
-    val limit: i64 = p.ply - p.halfmove;
+# A double push always sets the EP hash, but it only distinguishes
+# positions for repetition if there was a legal capture. Test the king
+# on the resulting board without touching history or the NNUE stack.
+fun legal_ep(p: *Position, ep: i64) bool {
+    val us:    u8  = code(p.side, PAWN);
+    val them:  u8  = code(p.side ^ 1, PAWN);
+    var pawns: u64 = attacks.PAWN[p.side ^ 1][ep] & p.pieces[us];
+    if (pawns == 0 || p.board[ep] != EMPTY) { ret false; }
+    var victim: i64 = ep - 8;
+    if (p.side == BLACK)                                       { victim = ep + 8; }
+    if (victim < 0 || victim >= 64 || p.board[victim] != them) { ret false; }
+    for (pawns != 0) {
+        val from: i64 = bb.lsb(pawns);
+        lift_piece(p, victim);
+        lift_piece(p, from);
+        restore_piece(p, us, ep);
+        val legal: bool = !in_check(p);
+        lift_piece(p, ep);
+        restore_piece(p, us, from);
+        restore_piece(p, them, victim);
+        if (legal) { ret true; }
+        pawns = pawns & (pawns - 1);
+    }
+    ret false;
+}
+
+# Cut a cycle wholly inside the search. At or before the root a single
+# earlier occurrence is still playable. A null move is not game history.
+pub fun search_repetition(p: *Position, ply: i64) bool {
+    var i:     i64  = p.ply - 2;
+    val limit: i64  = p.ply - p.halfmove;
+    var seen:  bool = false;
     for (i >= 0 && i >= limit) {
-        if (p.hist[i].key == p.key) { ret true; }
+        if (p.hist[i].move == mv.NONE || p.hist[i + 1].move == mv.NONE) { brk; }
+        # Only the oldest reversible position can follow a pawn push.
+        var matches: bool = p.hist[i].key == p.key;
+        if (!matches && (i == limit || i == 0) && p.ep == NO_SQ) {
+            val ep: i64 = p.hist[i].ep;
+            matches = ep != NO_SQ && (p.hist[i].key ^ Z_EP[ep & 7]) == p.key && !legal_ep(p, ep);
+        }
+        if (matches) {
+            if (seen || i > p.ply - ply) { ret true; }
+            seen = true;
+        }
         i = i - 2;
     }
     ret false;
+}
+
+test game_repetition_distinguishes_threefold_from_search_cycles {
+    var p: Position;
+    if (!set_fen(?p, START_FEN)) { ret 1; }
+    var round: i64 = 0;
+    for (round < 2) {
+        make(?p, mv.make(6, 21, mv.QUIET));
+        make(?p, mv.make(62, 45, mv.QUIET));
+        make(?p, mv.make(21, 6, mv.QUIET));
+        make(?p, mv.make(45, 62, mv.QUIET));
+        if (round == 0 && search_repetition(?p, 1)) { ret 2; }
+        if (round == 0 && search_repetition(?p, 4)) { ret 3; }
+        if (round == 0) {
+            make(?p, mv.make(6, 21, mv.QUIET));
+            if (!search_repetition(?p, 5) || search_repetition(?p, 1)) { ret 6; }
+            unmake(?p);
+        }
+        if (round == 1 && !search_repetition(?p, 1)) { ret 4; }
+        round = round + 1;
+    }
+    make_null(?p);
+    make_null(?p);
+    if (search_repetition(?p, 6)) { ret 5; }
+    unmake_null(?p);
+    unmake_null(?p);
+    if (!search_repetition(?p, 1)) { ret 7; }
+    ret 0;
+}
+
+test repetition_only_counts_legal_en_passant_rights {
+    var p:     Position;
+    var which: i64 = 0;
+    for (which < 3) {
+        # No capturer, pinned capturer, legal capture.
+        if (which == 0 && !set_fen(?p, "k5n1/8/8/3p4/8/8/8/4K1N1 w - d6 0 1"))    { ret 1; }
+        if (which == 1 && !set_fen(?p, "k3r1n1/8/8/3pP3/8/8/8/4K1N1 w - d6 0 1")) { ret 2; }
+        if (which == 2 && !set_fen(?p, "k5n1/8/8/3pP3/8/8/8/4K1N1 w - d6 0 1"))   { ret 3; }
+        var j: i64 = 0;
+        for (j < 2) {
+            make(?p, mv.make(6, 21, mv.QUIET));
+            make(?p, mv.make(62, 45, mv.QUIET));
+            make(?p, mv.make(21, 6, mv.QUIET));
+            make(?p, mv.make(45, 62, mv.QUIET));
+            j = j + 1;
+        }
+        if (search_repetition(?p, 1) != (which < 2)) { ret (4 + which)::i32; }
+        if (p.key != compute_key(?p) || p.ply != 8)  { ret 7; }
+        which = which + 1;
+    }
+    ret 0;
 }
 
 # the Zobrist key recomputed from scratch, to check the incremental one

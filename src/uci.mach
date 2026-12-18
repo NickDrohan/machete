@@ -123,6 +123,16 @@ fun halt() {
     atomic.store(?thinking, 0);
 }
 
+# A failed load switches to the hand-written evaluation. In either case
+# finish all readers before replacing the weights and forget the old scores.
+fun set_eval_file(path: str) bool {
+    halt();
+    val loaded: bool = nn.load(path);
+    tt.clear();
+    search.reset(?ENGINE);
+    ret loaded;
+}
+
 fun start_search() {
     halt();
     search.next_search(?ENGINE);
@@ -210,6 +220,14 @@ fun set_position(t: *Tokens) {
     }
 }
 
+# Zero in Limits means the clock was omitted. A GUI reporting zero or
+# negative time left needs the shortest possible search instead.
+fun clock_ms(t: *Tokens, index: i64) i64 {
+    val ms: i64 = token_i64(t, index, 1);
+    if (ms < 1) { ret 1; }
+    ret ms;
+}
+
 # go [depth n] [nodes n] [movetime ms] [wtime ms] [btime ms] [winc ms] [binc ms]
 #    [movestogo n] [infinite] [ponder]
 fun parse_go(t: *Tokens) {
@@ -228,9 +246,9 @@ fun parse_go(t: *Tokens) {
     for (i < t.count) {
         val word: str = t.item[i];
         if (str_equals(word, "depth"))     { LIMITS.depth = token_i64(t, i + 1, 0); }
-        or (str_equals(word, "movetime"))  { LIMITS.movetime = token_i64(t, i + 1, 0); }
-        or (str_equals(word, "wtime"))     { LIMITS.wtime = token_i64(t, i + 1, 0); }
-        or (str_equals(word, "btime"))     { LIMITS.btime = token_i64(t, i + 1, 0); }
+        or (str_equals(word, "movetime"))  { LIMITS.movetime = clock_ms(t, i + 1); }
+        or (str_equals(word, "wtime"))     { LIMITS.wtime = clock_ms(t, i + 1); }
+        or (str_equals(word, "btime"))     { LIMITS.btime = clock_ms(t, i + 1); }
         or (str_equals(word, "winc"))      { LIMITS.winc = token_i64(t, i + 1, 0); }
         or (str_equals(word, "binc"))      { LIMITS.binc = token_i64(t, i + 1, 0); }
         or (str_equals(word, "movestogo")) { LIMITS.movestogo = token_i64(t, i + 1, 0); }
@@ -342,7 +360,7 @@ pub fun loop(exe: str) i64 {
         val command: str = t.item[0];
 
         if (str_equals(command, "uci")) {
-            print.println("id name machete 0.6.3");
+            print.println("id name machete 0.6.4b");
             print.println("id author Nick Drohan");
             print.printlnf("option name Hash type spin default {} min 1 max {}", tt.DEFAULT_MEGABYTES, tt.MAX_MEGABYTES);
             print.printlnf("option name Threads type spin default 1 min 1 max {}", smp.MAX_THREADS);
@@ -433,6 +451,12 @@ pub fun loop(exe: str) i64 {
                 if (wanted > smp.MAX_THREADS) { wanted = smp.MAX_THREADS; }
                 threads = wanted;
             }
+            or (t.count >= 5 && str_equals(t.item[2], "PasserBonus")) {
+                halt();
+                search.set_tunable(t.item[2], token_i64(?t, 4, 0));
+                tt.clear();
+                search.reset(?ENGINE);
+            }
             or (t.count >= 5 && search.set_tunable(t.item[2], token_i64(?t, 4, 0))) {}
             or (t.count >= 5 && str_equals(t.item[2], "SyzygyPath")) {
                 # between searches only: the search reads the tables
@@ -459,7 +483,7 @@ pub fun loop(exe: str) i64 {
             or (t.count >= 5 && str_equals(t.item[2], "EvalFile")) {
                 var path: [256]u8;
                 join_tokens(?t, 4, t.count, ?path[0], 256);
-                if (nn.load(?path[0])) {
+                if (set_eval_file(?path[0])) {
                     print.printlnf("info string network loaded from {}, {} accumulator", ?path[0], nn.avx2_label());
                 }
                 or {
@@ -533,6 +557,39 @@ test go_parses_limits {
     if (LIMITS.movetime != 500) { ret 3; }
     if (LIMITS.infinite != 0)   { ret 4; }
     if (LIMITS.ponder != 0)     { ret 5; }
+    ret 0;
+}
+
+test go_distinguishes_an_expired_clock_from_no_clock {
+    var t: Tokens;
+    t.count   = 5;
+    t.item[0] = "go";
+    t.item[1] = "wtime";
+    t.item[2] = "0";
+    t.item[3] = "btime";
+    t.item[4] = "-3";
+    parse_go(?t);
+    if (LIMITS.wtime != 1 || LIMITS.btime != 1 || LIMITS.movetime != 0) { ret 1; }
+    t.count   = 3;
+    t.item[1] = "movetime";
+    parse_go(?t);
+    if (LIMITS.movetime != 1 || LIMITS.wtime != 0 || LIMITS.btime != 0) { ret 2; }
+    t.item[1] = "depth";
+    t.item[2] = "5";
+    parse_go(?t);
+    if (LIMITS.movetime != 0 || LIMITS.wtime != 0 || LIMITS.btime != 0) { ret 3; }
+    ret 0;
+}
+
+test even_a_failed_eval_file_load_forgets_old_scores {
+    tt.ready();
+    tt.store(12345, mv.NONE, 42, 5, tt.EXACT);
+    var entry: tt.Entry;
+    if (!tt.probe(12345, ?entry)) { ret 1; }
+    ENGINE.history[0][1] = 1024;
+    if (set_eval_file(""))         { ret 2; }
+    if (tt.probe(12345, ?entry))   { ret 3; }
+    if (ENGINE.history[0][1] != 0) { ret 4; }
     ret 0;
 }
 
