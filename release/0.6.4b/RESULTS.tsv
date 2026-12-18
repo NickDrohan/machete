@@ -23,3 +23,4 @@ date	id	change	test	against	tc	games	result	elo	margin95	verdict	source
 2026-12-17	M8-GATES	Linux verification and 5-target cross-build	Full portable Mach 8	Reference fixtures	Mach 8	-	26/26	-	-	passed	performance.md
 2026-12-17	M8-CLOCK	All starts, paired, Hash 128, no ply cap	Mach 8 H	2afa8e2 H	1+0.01	400	49-295-56	-6	17	inconclusive (predicted +15)	performance.md
 2026-12-17	M8-TRACE	Replay on five positions with trace_speed.py	Mach 8 H	2afa8e2 H	depth 13	-	1.178x wall	-	-	65 iterations match	performance.md
+2026-12-17	M8-V063	All starts, paired, Hash 32, 300-ply cap	Mach 8 H	0.6.3 P-200M	2+0.02	400	85-280-35	+44	19	favors full candidate (predicted +30)	performance.md

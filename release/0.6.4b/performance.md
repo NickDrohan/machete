@@ -94,8 +94,10 @@ comparisons, 21 puzzles, the UCI protocol checks, 183 NumPy comparisons,
 four paired kernel searches and 1,305 Syzygy probes passed. The offline
 smoke test loaded H and passed four more mates and five clock probes.
 Both the engine and binpack tool built for all five targets. Only Linux
-x86-64 ran here. Hosted CI, a clean online dependency pull and execution
-on the match host remain unverified.
+x86-64 ran here. The standalone compiler could not fetch dependencies on
+this host. The extracted sources used for these builds matched the Git
+trees of both pinned revisions exactly. Hosted CI and execution on the
+match host remain unverified.
 
 SHA-256 for the new Linux x86-64 executable is
 `91c39742b36581a160e183e3ca9ec10246b401ad17f555a45403a8427e6af4bd`.
@@ -124,3 +126,39 @@ The paired estimate of −6 ± 17 Elo leaves the direction uncertain.
 The result supports neither a claim of increased playing strength over
 Mach 7 nor a conclusion that Mach 8 is weaker. The previous build remains
 available for comparison at the commit linked above.
+
+**M8-V063** compared the full candidate against 0.6.3 with its P-200M
+network. It repeated B064-FINAL at 2+0.02 with 32 MB hash and a 300-ply
+limit. The candidate scored **225/400 (56.25%)** with 85 wins, 280 draws
+and 35 losses. The pair counts were 2/25/103/61/9. The paired estimate
+was **+44 ± 19 Elo** with an approximate 95% score interval of 53.59%
+to 58.91%. The generic harness instead reports ±34 Elo. Five games
+reached the ply limit and counted as draws. This is a comparison of
+the full builds, including the earlier changes to search and the switch
+from P to H. It cannot isolate an Elo contribution from the compiler.
+
+All 800 PGNs were parsed and checked against the opening list, player
+colors and results. The 795 normal games had the recorded outcome under
+the rules with draw claims enabled. The other five satisfied the ply cap.
+There were no time losses or illegal moves. The two experiments reuse
+openings and have different opponents and clocks. Keep them separate.
+Neither measured the January opponent or long-clock performance.
+
+| Game file in the match archive | SHA-256 |
+| --- | --- |
+| `data/speed.pgn` | `a58ad5ebfc06208aa77fc754e3ff8fa5e4e61d271b24e04239994518117f9700` |
+| `data/m8-v063.pgn` | `26dbcd5ffa9c5d72835da086b72ff0e9419d3991513132ae7c4ede12c1d523eb` |
+
+For a repeat of M8-V063, place H by the new executable and 0.6.3's own
+network by that executable. Pick an unused PGN path and job ID.
+
+```bash
+python harness/jobqueue.py submit --team owner --id M8-RETEST \
+  --change "Repeat portable candidate vs 0.6.3" --predicted +30 \
+  --test "Mach 8 H" --against "0.6.3 P-200M" --tc 2+0.02 -- \
+  python -u harness/match.py new/machete v063/machete \
+    --games 400 --tc 2+0.02 --book harness/books/balanced_200.epd \
+    --name-a M8 --name-b P200 --option-a Threads=1 --option-b Threads=1 \
+    --option-a Hash=32 --option-b Hash=32 --option-a Repertoire=0 --option-b Repertoire=0 \
+    --concurrency 8 --max-plies 300 --pgn data/retest-m8.pgn --watch 0
+```
