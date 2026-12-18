@@ -1288,6 +1288,16 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             i = i + 1;
             cnt;
         }
+        var bad_see: bool = false;
+        if (!is_pv && !in_check && !attacking && depth <= 6 && legal > 0
+            && best > 0 - MATE_FOUND && !mv.is_promotion(m)) {
+            if (mv.is_capture(m)) {
+                if (see.evaluate(p, m) < 0 - 20 * depth * depth) { bad_see = true; }
+            }
+            or (!futile && !(depth <= 4 && legal > LMP_BASE + depth * depth)) {
+                if (see.evaluate(p, m) < 0 - 65 * depth) { bad_see = true; }
+            }
+        }
         val test: bool = pos.needs_test(p, m, pins, in_check);
         pos.make(p, m);
         if (test && pos.left_in_check(p)) {
@@ -1302,6 +1312,11 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         # worked out for every move, not only quiet ones: the child needs it
         # on entry, and takes it from here rather than working it out again
         val gives:    bool = pos.in_check(p);
+        if (bad_see && !gives) {
+            pos.unmake(p);
+            i = i + 1;
+            cnt;
+        }
         val tactical: bool = mv.is_capture(m) || mv.is_promotion(m) || gives;
         if (futile && legal > 0 && !tactical) {
             pos.unmake(p);
