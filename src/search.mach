@@ -564,6 +564,11 @@ pub fun next_search(s: *Search) {
         }
         pc = pc + 1;
     }
+    var ci: i64 = 0;
+    for (ci < CAP_HIST_SIZE) {
+        CAP_HIST[s.thread_id][ci] = (CAP_HIST[s.thread_id][ci]::i64 / 2)::i16;
+        ci                        = ci + 1;
+    }
 }
 
 # History with gravity: a cutoff raises a move's score and a quiet move that
@@ -578,8 +583,10 @@ val HISTORY_MAX: i64 = 16384;
 # A move that is good in general and bad after this reply is told apart here, which the plain history cannot do.
 # It is 16-bit, with the same gravity as the plain history, so they stay within +/-HISTORY_MAX. They are too large
 # for a Search (which callers keep on their stacks), so it lives here, one per search thread.
-val CONT_SIZE: i64 = 589824; # (12 * 64) * (12 * 64)
-var CONT:      [33][589824]i16;
+val CONT_SIZE:     i64 = 589824; # (12 * 64) * (12 * 64)
+var CONT:          [33][589824]i16;
+val CAP_HIST_SIZE: i64 = 4608; # 12 * 64 * 6
+var CAP_HIST:      [33][4608]i16;
 
 # a history value after one update: towards +/-HISTORY_MAX by the bonus, and back towards zero by its own size
 fun gravity(current: i64, bonus: i64) i64 {
@@ -624,6 +631,11 @@ fun clear_tables(id: i64) {
     for (i < CONT_SIZE) {
         CONT[id][i] = 0;
         i           = i + 1;
+    }
+    var cj: i64 = 0;
+    for (cj < CAP_HIST_SIZE) {
+        CAP_HIST[id][cj] = 0;
+        cj               = cj + 1;
     }
 }
 
@@ -735,6 +747,20 @@ fun is_draw(p: *Position) bool {
     ret eval.insufficient_material(p);
 }
 
+fun caphist_index(p: *Position, m: Move) i64 {
+    val piece:  u8  = p.board[mv.from(m)];
+    val to:     i64 = mv.to(m);
+    var victim: u8  = pos.PAWN;
+    if (mv.flag(m) != mv.EP_CAPTURE) { victim = pos.kind_of(p.board[to]); }
+    ret (piece::i64 * 64 + to) * 6 + victim::i64;
+}
+
+fun caphist_update(s: *Search, p: *Position, m: Move, depth: i64, good: bool) {
+    val idx:   i64 = caphist_index(p, m);
+    val bonus: i64 = history_bonus(depth, good);
+    CAP_HIST[s.thread_id][idx] = gravity(CAP_HIST[s.thread_id][idx]::i64, bonus)::i16;
+}
+
 # most valuable victim, least valuable attacker
 fun capture_score(p: *Position, m: Move) i64 {
     var victim: u8 = pos.PAWN;
@@ -775,7 +801,7 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
         val m: Move = list.moves[i];
         if (m == tt_move)                                            { scores[i] = 1000000000; }
         or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
-        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m); }
+        or (mv.is_capture(m))                                        { scores[i] = exchange_score(s, p, m); }
         or (m == first)                                              { scores[i] = 700000000; }
         or (m == second)                                             { scores[i] = 600000000; }
         or (m == counter)                                            { scores[i] = 550000000; }
@@ -792,10 +818,11 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
     }
 }
 
-fun exchange_score(p: *Position, m: Move) i64 {
+fun exchange_score(s: *Search, p: *Position, m: Move) i64 {
     val gain: i64 = see.evaluate(p, m);
-    if (gain >= 0) { ret GOOD_CAPTURE + gain * 100 + capture_score(p, m); }
-    ret LOSING_CAPTURE + gain;
+    val hist: i64 = CAP_HIST[s.thread_id][caphist_index(p, m)]::i64;
+    if (gain >= 0) { ret GOOD_CAPTURE + gain * 200 + capture_score(p, m) * 16 + hist; }
+    ret LOSING_CAPTURE + gain * 32 + hist;
 }
 
 # the square the moving piece ends on: the move's own, but a castling king's is on the g- or c-file (a castling move's
@@ -1189,6 +1216,8 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var flag:      u8   = tt.UPPER;
     var quiets:    [64]Move;
     var quiet_n:   i64  = 0;
+    var captures:  [32]Move;
+    var cap_n:     i64  = 0;
 
     # futility: near the horizon, a quiet move that cannot lift a losing
     # position to alpha is not worth a node. captures, promotions and checks
@@ -1251,6 +1280,10 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         if (!mv.is_capture(m) && !mv.is_promotion(m) && quiet_n < 64) {
             quiets[quiet_n] = m;
             quiet_n         = quiet_n + 1;
+        }
+        or (mv.is_capture(m) && cap_n < 32) {
+            captures[cap_n] = m;
+            cap_n           = cap_n + 1;
         }
         var score: i64 = 0;
         # the root's variety bonus (see root_bonus): the child is searched
@@ -1350,6 +1383,14 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                             if (quiets[q] != m) { history_update(s, p, quiets[q], depth, false, ply); }
                             q = q + 1;
                         }
+                    }
+                    or (mv.is_capture(m)) {
+                        caphist_update(s, p, m, depth, true);
+                    }
+                    var c: i64 = 0;
+                    for (c < cap_n) {
+                        if (captures[c] != m) { caphist_update(s, p, captures[c], depth, false); }
+                        c = c + 1;
                     }
                     flag = tt.LOWER;
                     brk;
