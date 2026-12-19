@@ -102,7 +102,7 @@ pub var FUT_BASE: i64 = 115;
 # futility margin per ply
 pub var FUT_MUL: i64 = 99;
 # late move pruning: quiet moves tried before depth^2 more
-pub var LMP_BASE: i64 = 7;
+pub var LMP_BASE: i64 = 4;
 # null move reduction, fixed part
 pub var NMP_BASE: i64 = 2;
 # null move reduction: a ply more per this many of depth
@@ -132,7 +132,7 @@ pub var ASP_WINDOW: i64 = 19;
 # quiescence delta pruning margin
 pub var QS_DELTA: i64 = 203;
 # internal iterative reduction from this depth
-pub var IIR_DEPTH: i64 = 5;
+pub var IIR_DEPTH: i64 = 3;
 # continuation history (see CONT): 0 off, 1 the opponent's last move and this side's previous one, 2 the opponent's
 # last move only (half the table reads)
 pub var CONT_HIST: i64 = 1;
