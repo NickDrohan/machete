@@ -134,6 +134,18 @@ pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
     }
 
     var pawns: u64 = p.pieces[pos.code(us, pos.PAWN)];
+    if (tactical_only) {
+        # Work backwards from targets to candidate origins. Keep every
+        # potential promotion, including a push to an empty square.
+        var targets: u64 = enemy;
+        if (p.ep != pos.NO_SQ) { targets = targets | bb.bit(p.ep); }
+        if (us == pos.WHITE) {
+            pawns = pawns & (bb.RANK_7 | ((targets & ~bb.FILE_H) >> 7) | ((targets & ~bb.FILE_A) >> 9));
+        }
+        or {
+            pawns = pawns & (bb.RANK_2 | ((targets & ~bb.FILE_H) << 9) | ((targets & ~bb.FILE_A) << 7));
+        }
+    }
     for (pawns != 0) {
         val from:     i64  = bb.lsb(pawns);
         val to:       i64  = from + forward;
@@ -472,5 +484,40 @@ test uci_parse_checks_only_matching_candidates {
     if (parse_uci(?p, "g5f6") != mv.NONE)                                      { ret 9; }
     if (!pos.set_fen(?p, "7k/P7/8/8/8/8/8/7K w - - 0 1"))                      { ret 10; }
     if (parse_uci(?p, "a7a8") != mv.NONE || parse_uci(?p, "a7a8n") == mv.NONE) { ret 11; }
+    ret 0;
+}
+
+test tactical_generation_preserves_every_capture_and_promotion_in_order {
+    var r: rng.Rng = rng.seeded(20261222);
+    var p: Position;
+    var n: i64     = 0;
+    for (n < 2000) {
+        if (n == 0) {
+            if (!pos.set_fen(?p, "r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")) { ret 1; }
+        }
+        or (n == 1) {
+            if (!pos.set_fen(?p, "r3k2r/8/8/8/3Pp3/8/1p6/R3K2R b KQkq d3 0 1")) { ret 2; }
+        }
+        or (n % 100 == 0) { pos.set_fen(?p, pos.START_FEN); }
+        var all:      MoveList;
+        var tactical: MoveList;
+        generate(?p, ?all, false);
+        generate(?p, ?tactical, true);
+        var i: i64 = 0;
+        var j: i64 = 0;
+        for (i < all.count) {
+            val m: Move = all.moves[i];
+            if (mv.is_capture(m) || mv.is_promotion(m)) {
+                if (j >= tactical.count || m != tactical.moves[j]) { ret 3; }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        if (j != tactical.count) { ret 4; }
+        generate_legal(?p, ?all);
+        if (all.count == 0) { pos.set_fen(?p, pos.START_FEN); }
+        or                  { pos.make(?p, all.moves[rng.below(?r, all.count::u64)::i64]); }
+        n = n + 1;
+    }
     ret 0;
 }

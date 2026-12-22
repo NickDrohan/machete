@@ -24,3 +24,15 @@ date	id	change	test	against	tc	games	result	elo	margin95	verdict	source
 2026-12-17	M8-CLOCK	All starts, paired, Hash 128, no ply cap	Mach 8 H	2afa8e2 H	1+0.01	400	49-295-56	-6	17	inconclusive (predicted +15)	performance.md
 2026-12-17	M8-TRACE	Replay on five positions with trace_speed.py	Mach 8 H	2afa8e2 H	depth 13	-	1.178x wall	-	-	65 iterations match	performance.md
 2026-12-17	M8-V063	All starts, paired, Hash 32, 300-ply cap	Mach 8 H	0.6.3 P-200M	2+0.02	400	85-280-35	+44	19	favors full candidate (predicted +30)	performance.md
+2026-12-22	C22-RED	Horizon mate, stalemate, zero-overhead clock on control	dc5dc7a	fixed answers	Mach 8	-	3 regressions reproduced	-	-	failed as expected	dec22.md
+2026-12-22	C22-Q	Stand-pat correction only	qcor	dc5dc7a	5000 nodes	400	85-241-74	+10	20	inconclusive (predicted +12)	dec22.md
+2026-12-22	C22-Q15	Stand-pat correction only	qcor	dc5dc7a	15000 nodes	400	74-270-56	+16	20	inconclusive (predicted +10)	dec22.md
+2026-12-22	C22-CF	Checking captures, corrected stand pat, clock, stalemate	corrfix	dc5dc7a	8000 nodes	400	78-248-74	+3	22	inconclusive (predicted +10)	dec22.md
+2026-12-22	C22-SEE	Incremental slider attacks and deferred reply list	qfast	corrfix	depth 12	-	1.023x wall	-	-	192 iterations match	dec22.md
+2026-12-22	C22-T	Standard starts, MoveOverhead 2, no cap	qfast	dc5dc7a	1+0.01	400	42-292-66	-21	18	reject broad change (predicted +8)	dec22.md
+2026-12-22	C22-1000	1000 Machete starts	qfast	dc5dc7a	6000 nodes	2000	501-928-571	-12	10	reject broad change (predicted +8)	dec22.md
+2026-12-22	C22-ORDER	Tactical origins and empty-list return	mate22	narrow22	depth 12	-	1.009x wall	-	-	144 iterations match, speed unresolved	dec22.md
+2026-12-22	C22-LT	Mate-only safeguard, raw stand pat, MoveOverhead 2, no cap	lean22	dc5dc7a	1+0.01	400	49-298-53	-3	16	inconclusive (predicted +3)	dec22.md
+2026-12-22	C22-LEAN	Mate-only safeguard, raw stand pat, 1000 Machete starts	lean22	dc5dc7a	6000 nodes	2000	532-923-545	-2	5	inconclusive (predicted +2), keep control	dec22.md
+2026-12-22	C22-REPLAY	All seven runs, both colors, outcomes and starting sets	6000 PGNs	python-chess	replay	6000	5994 rules, 6 ply cap	-	-	passed	dec22.md
+2026-12-22	C22-GATES	Linux validation and five-target build	lean22	reference fixtures	Mach 8	-	27/27, bench 131390	-	-	passed	dec22.md

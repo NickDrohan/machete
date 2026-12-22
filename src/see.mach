@@ -7,7 +7,7 @@
 # move would rather stop than continue.
 #
 # x-rays matter: removing a rook from the exchange can reveal the queen behind
-# it, so the attacker set is recomputed from sliders after every capture.
+# it. Each removal reveals fresh sliders only along its line of attack.
 
 use std.types.bool.bool;
 
@@ -90,24 +90,33 @@ pub fun evaluate(p: *Position, m: Move) i64 {
     var side:  u8  = p.side ^ 1;
     var depth: i64 = 0;
 
-    for {
-        depth = depth + 1;
-        if (depth >= 31) { brk; }
-        gain[depth] = on_square - gain[depth - 1];
-
+    # The occupancy test skips the six piece-kind probes on the last
+    # exchange. Sliding rays can only open as pieces leave the board.
+    for ((set & p.occ[side]) != 0 && depth < 30) {
         var kind:     u8  = pos.PAWN;
         val attacker: u64 = least_valuable(p, set, side, ?kind);
-        if (attacker == 0) { brk; }
-
-        on_square = VALUE[kind];
-        occ       = occ ^ attacker;
-        # a capture can uncover a slider behind the piece that just left
-        set  = attackers_to(p, to, occ);
+        depth       = depth + 1;
+        gain[depth] = on_square - gain[depth - 1];
+        on_square   = VALUE[kind];
+        occ         = occ ^ attacker;
+        # A knight cannot stand on a ray to the square it attacks.
+        # Pawn recaptures open diagonals, kings and queens either ray.
+        if (kind != pos.KNIGHT) {
+            val queens: u64 = p.pieces[pos.code(pos.WHITE, pos.QUEEN)] | p.pieces[pos.code(pos.BLACK, pos.QUEEN)];
+            if (kind != pos.ROOK) {
+                val diagonal: u64 = queens | p.pieces[pos.code(pos.WHITE, pos.BISHOP)] | p.pieces[pos.code(pos.BLACK, pos.BISHOP)];
+                set = set | (magic.bishop(to, occ) & diagonal);
+            }
+            if (kind != pos.PAWN && kind != pos.BISHOP) {
+                val straight: u64 = queens | p.pieces[pos.code(pos.WHITE, pos.ROOK)] | p.pieces[pos.code(pos.BLACK, pos.ROOK)];
+                set = set | (magic.rook(to, occ) & straight);
+            }
+        }
+        set  = set & occ;
         side = side ^ 1;
     }
 
-    # walk back: at each step the side to move stops if continuing is worse
-    depth = depth - 1;
+    # Walk back, allowing either side to decline the next recapture.
     for (depth > 0) {
         if (gain[depth] > 0 - gain[depth - 1]) { gain[depth - 1] = 0 - gain[depth]; }
         or                                     { gain[depth - 1] = gain[depth - 1]; }
@@ -172,5 +181,69 @@ test winning_captures_separated_from_losing_ones {
     if (!pos.set_fen(?p, "4k3/8/8/8/3p4/8/8/3RK3 w - - 0 1")) { ret 3; }
     val winning: Move = movegen.parse_uci(?p, "d1d4");
     if (!is_winning(?p, winning)) { ret 4; }
+    ret 0;
+}
+
+use machete.movegen.MoveList;
+use machete.rng;
+
+# Test oracle. Recompute all attackers after each removal. The side
+# with the next capture can decline it and lose nothing.
+fun reply_value(p: *Position, to: i64, occ: u64, side: u8, victim: i64) i64 {
+    var kind:     u8  = pos.PAWN;
+    val attacker: u64 = least_valuable(p, attackers_to(p, to, occ), side, ?kind);
+    if (attacker == 0) { ret 0; }
+    val value: i64 = victim - reply_value(p, to, occ ^ attacker, side ^ 1, VALUE[kind]);
+    if (value > 0) { ret value; }
+    ret 0;
+}
+
+fun fresh_exchange(p: *Position, m: Move) i64 {
+    val from:   i64 = mv.from(m);
+    val to:     i64 = mv.to(m);
+    var occ:    u64 = pos.all(p) ^ bb.bit(from);
+    var victim: i64 = to;
+    if (mv.flag(m) == mv.EP_CAPTURE) {
+        victim = to ^ 8;
+        occ    = occ ^ bb.bit(victim);
+    }
+    var take:   i64 = VALUE[pos.kind_of(p.board[victim])];
+    var moving: i64 = VALUE[pos.kind_of(p.board[from])];
+    if (mv.is_promotion(m)) {
+        moving = VALUE[mv.promotion_type(m)];
+        take   = take + moving - VALUE[pos.PAWN];
+    }
+    ret take - reply_value(p, to, occ, p.side ^ 1, moving);
+}
+
+test incremental_rays_agree_with_fresh_attacks {
+    var p:       Position;
+    var r:       rng.Rng = rng.seeded(20261222);
+    var checked: i64     = 0;
+    var n:       i64     = 0;
+    for (n < 2400) {
+        if (n == 0) {
+            if (!pos.set_fen(?p, "r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")) { ret 1; }
+        }
+        or (n % 100 == 0) { pos.set_fen(?p, pos.START_FEN); }
+        var list: MoveList;
+        movegen.generate_legal(?p, ?list);
+        if (list.count == 0) {
+            pos.set_fen(?p, pos.START_FEN);
+            movegen.generate_legal(?p, ?list);
+        }
+        var i: i64 = 0;
+        for (i < list.count) {
+            val m: Move = list.moves[i];
+            if (mv.is_capture(m)) {
+                if (evaluate(?p, m) != fresh_exchange(?p, m)) { ret 2; }
+                checked = checked + 1;
+            }
+            i = i + 1;
+        }
+        pos.make(?p, list.moves[rng.below(?r, list.count::u64)::i64]);
+        n = n + 1;
+    }
+    if (checked < 1000) { ret 3; }
     ret 0;
 }

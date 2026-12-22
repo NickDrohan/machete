@@ -63,6 +63,9 @@ var table_ready: i64 = 0;
 # every square within two king steps of a square: a queen there is close
 # enough to its target king that quiet moves around it can be mating
 var ZONE2: [64]u64;
+# A pawn off its king's rank and diagonals can push without exposing
+# the king. Even a file pin stays blocked by the advancing pawn.
+var SAFE_PUSH: [64]u64;
 
 fun log2_f64(x: f64) f64 {
     var m:      f64 = x;
@@ -341,18 +344,21 @@ pub fun init_tables() {
     }
     var sq: i64 = 0;
     for (sq < 64) {
-        var mask: u64 = 0;
-        var to:   i64 = 0;
+        var mask:   u64 = 0;
+        var pushes: u64 = 0;
+        var to:     i64 = 0;
         for (to < 64) {
             var df: i64 = (to % 8) - (sq % 8);
             var dr: i64 = (to / 8) - (sq / 8);
-            if (df < 0)             { df = 0 - df; }
-            if (dr < 0)             { dr = 0 - dr; }
-            if (df <= 2 && dr <= 2) { mask = mask | ((1::u64) << (to::u64)); }
+            if (df < 0)              { df = 0 - df; }
+            if (dr < 0)              { dr = 0 - dr; }
+            if (df <= 2 && dr <= 2)  { mask = mask | ((1::u64) << (to::u64)); }
+            if (dr != 0 && df != dr) { pushes = pushes | bb.bit(to); }
             to = to + 1;
         }
-        ZONE2[sq] = mask;
-        sq        = sq + 1;
+        SAFE_PUSH[sq] = pushes;
+        ZONE2[sq]     = mask;
+        sq            = sq + 1;
     }
     table_ready = 1;
 }
@@ -861,6 +867,42 @@ fun check_at(p: *Position, noted: i64) bool {
     ret pos.in_check(p);
 }
 
+# The caller has ruled out check. A safe pawn push or a legal king
+# step proves the position live. Only a trapped king needs the full
+# move generator. Vacating its square cannot uncover a slider attacking
+# the destination because that slider would already be giving check.
+fun stalemate(p: *Position) bool {
+    val us:    u8  = p.side;
+    val king:  i64 = pos.king_square(p, us);
+    val empty: u64 = ~pos.all(p);
+    var push:  u64 = empty >> 8;
+    if (us == pos.BLACK)                                                  { push = empty << 8; }
+    if ((push & SAFE_PUSH[king] & p.pieces[pos.code(us, pos.PAWN)]) != 0) { ret false; }
+    var steps: u64 = attacks.KING[king] & ~p.occ[us];
+    for (steps != 0) {
+        if (!pos.attacked(p, bb.lsb(steps), us ^ 1)) { ret false; }
+        steps = steps & (steps - 1);
+    }
+    if (p.occ[us] == bb.bit(king)) { ret true; }
+    ret no_legal_reply(p);
+}
+
+# Also used in check, so every reply must leave the king safe.
+fun no_legal_reply(p: *Position) bool {
+    var list: MoveList;
+    movegen.generate(p, ?list, false);
+    var i: i64 = 0;
+    for (i < list.count) {
+        val m: Move = list.moves[i];
+        pos.make(p, m);
+        val ok: bool = !pos.left_in_check(p);
+        pos.unmake(p);
+        if (ok) { ret false; }
+        i = i + 1;
+    }
+    ret true;
+}
+
 fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val noted: i64 = s.known_check[ply];
     s.known_check[ply] = 0;
@@ -898,6 +940,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val in_check: bool = check_at(p, noted);
     var stand:    i64  = 0 - INFINITE;
     if (!in_check) {
+        if (stalemate(p)) { ret draw_value(ply); }
         # standing pat: the side to move is not obliged to capture
         stand = eval.evaluate(p);
         if (stand >= beta) {
@@ -910,6 +953,15 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
 
     var list: MoveList;
     movegen.generate(p, ?list, !in_check);
+    if (list.count == 0) {
+        if (in_check) { ret 0 - MATE + ply; }
+        if (!protected) {
+            var bound: u8 = tt.UPPER;
+            if (stand > alpha_in) { bound = tt.EXACT; }
+            tt.store(p.key, mv.NONE, table_score(stand, ply), 0, bound);
+        }
+        ret stand;
+    }
     var scores: [256]i64;
     score_moves(s, p, ?list, ?scores[0], tt_move, ply);
     var i: i64 = 0;
@@ -917,35 +969,44 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     var best:      i64  = stand;
     var best_move: Move = mv.NONE;
     var legal:     i64  = 0;
+    var hints:     CheckHints;
+    var hinted:    bool = false;
     val pins:      u64  = pos.pinned(p, p.side);
     i = 0;
     for (i < list.count) {
         pick(?list, ?scores[0], i);
         val m: Move = list.moves[i];
-        # losing captures do not improve a quiescence score, and searching them
-        # is most of the work in a noisy position. score_moves already ran the
-        # exchange for every capture and put the losing ones below
-        # LOSING_CAPTURE; only the table's move and promotions were scored
-        # without it, so only they are exchanged again here.
+        # Exchange and delta estimates can miss a mating capture. In
+        # particular a pinned defender may never be able to recapture.
+        var skip: bool = false;
         if (!in_check && mv.is_capture(m)) {
-            var losing: bool = scores[i] < LOSING_CAPTURE;
-            if (m == tt_move || mv.is_promotion(m)) { losing = see.evaluate(p, m) < 0; }
-            if (losing) {
-                i = i + 1;
-                cnt;
+            skip = scores[i] < LOSING_CAPTURE;
+            if (m == tt_move || mv.is_promotion(m)) { skip = see.evaluate(p, m) < 0; }
+            if (!skip && !mv.is_promotion(m) && mv.flag(m) != mv.EP_CAPTURE) {
+                val gain: i64 = see.piece_value(pos.kind_of(p.board[mv.to(m)]));
+                skip = stand + gain + QS_DELTA < alpha;
             }
-        }
-        # delta pruning: even winning this piece outright would not reach alpha
-        if (!in_check && !mv.is_promotion(m) && p.board[mv.to(m)] != pos.EMPTY) {
-            val gain: i64 = see.piece_value(pos.kind_of(p.board[mv.to(m)]));
-            if (stand + gain + QS_DELTA < alpha) {
-                i = i + 1;
-                cnt;
+            if (skip && mv.flag(m) == mv.CAPTURE) {
+                if (!hinted) {
+                    check_hints(p, pos.king_square(p, p.side ^ 1), ?hints);
+                    hinted = true;
+                }
+                if (!may_check(p, m, ?hints)) {
+                    i = i + 1;
+                    cnt;
+                }
             }
         }
         val test: bool = pos.needs_test(p, m, pins, in_check);
         pos.make(p, m);
         if (test && pos.left_in_check(p)) {
+            pos.unmake(p);
+            i = i + 1;
+            cnt;
+        }
+        # Keep an otherwise pruned move only if it mates. A full
+        # evasion search on every speculative check costs too much.
+        if (skip && (!pos.in_check(p) || !no_legal_reply(p))) {
             pos.unmake(p);
             i = i + 1;
             cnt;
@@ -1105,6 +1166,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         s.evals[ply] = NO_EVAL;
     }
     or {
+        if (stalemate(p)) { ret draw_value(ply); }
         raw_eval     = eval.evaluate(p);
         static_eval  = corrected(s, p, raw_eval);
         s.evals[ply] = static_eval;
@@ -1553,9 +1615,10 @@ pub fun budget(p: *Position, limits: *Limits) Budget {
     # 16 would fail a_long_sudden_death_game_keeps_its_clock (out of time at
     # move 115 spending the whole aim); 20 lasts to 134 there, 171 spending
     # the 70% of it a search really spends.
-    if (increment < MOVE_OVERHEAD * 2 && limits.movestogo <= 0) { moves = SUDDEN_MOVES; }
+    val real_increment: bool = increment > 0 && increment >= MOVE_OVERHEAD * 2;
+    if (!real_increment && limits.movestogo <= 0) { moves = SUDDEN_MOVES; }
     var spare: i64 = remaining;
-    if (increment < MOVE_OVERHEAD * 2) {
+    if (!real_increment) {
         var reserve: i64 = MOVE_OVERHEAD * RESERVE_MOVES;
         if (reserve > remaining / 3) { reserve = remaining / 3; }
         spare = remaining - reserve;
@@ -1565,7 +1628,7 @@ pub fun budget(p: *Position, limits: *Limits) Budget {
     # with a real increment, twice that: the bot's games ended with 24-52% of the clock unused, and 200% beat
     # 100% by +11 +/- 15 over 2,000 games at 30+0.3 (AIM-200-100, -100b). Not in sudden death, where it was
     # never measured with lichess's lag and twice a twentieth is a tenth: a_long_sudden_death_game_keeps_its_clock.
-    if (increment >= MOVE_OVERHEAD * 2) { b.soft = b.soft * 2; }
+    if (real_increment) { b.soft = b.soft * 2; }
     # an ending of few men gets ENDGAME_TIME percent of the aim (the owner,
     # 2026-10-22: rook and pawn endings need a much deeper search)
     if (bb.count(p.occ[0] | p.occ[1]) <= ENDGAME_MEN) { b.soft = b.soft * ENDGAME_TIME / 100; }
@@ -1812,7 +1875,8 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
     ret s.best;
 }
 
-test quiet_check_filter_preserves_checks {
+test check_filter_preserves_quiet_and_capture_checks {
+    init_tables();
     var p:     Position;
     var r:     rng.Rng = rng.seeded(643);
     var hints: CheckHints;
@@ -1825,6 +1889,7 @@ test quiet_check_filter_preserves_checks {
         if (n % 80 == 0) { pos.set_fen(?p, pos.START_FEN); }
         var list: MoveList;
         movegen.generate_legal(?p, ?list);
+        if (!pos.in_check(?p) && stalemate(?p) != (list.count == 0)) { ret 4; }
         if (list.count == 0) {
             pos.set_fen(?p, pos.START_FEN);
             movegen.generate_legal(?p, ?list);
@@ -1833,7 +1898,7 @@ test quiet_check_filter_preserves_checks {
         var i: i64 = 0;
         for (i < list.count) {
             val m: Move = list.moves[i];
-            if (mv.flag(m) <= mv.DOUBLE_PUSH && !may_check(?p, m, ?hints)) {
+            if ((mv.flag(m) <= mv.DOUBLE_PUSH || mv.flag(m) == mv.CAPTURE) && !may_check(?p, m, ?hints)) {
                 pos.make(?p, m);
                 if (pos.in_check(?p)) { ret 3; }
                 pos.unmake(?p);
@@ -2275,4 +2340,48 @@ test move_order_uses_the_right_history_rows {
     score_moves(?s, ?p, ?list, ?scores[0], m, 0);
     if (scores[0] != 1000000000) { ret 3; }
     ret failed;
+}
+
+test stalemate_at_the_capture_horizon {
+    init_tables();
+    tt.clear();
+    var s: Search;
+    reset(?s);
+    var p: Position;
+    if (!pos.set_fen(?p, "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))          { ret 1; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != draw_value(1)) { ret 2; }
+    # A blocked pawn does not change the result. Test before a stand-pat cutoff.
+    if (!pos.set_fen(?p, "7k/5Q2/6K1/8/8/7p/7P/8 b - - 0 1")) { ret 3; }
+    if (quiesce(?s, ?p, -2001, -2000, 1) != draw_value(1))    { ret 4; }
+    # With the blocker gone the same pawn can advance.
+    if (!pos.set_fen(?p, "7k/5Q2/6K1/8/8/7p/8/8 b - - 0 1")) { ret 5; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) >= 0)     { ret 6; }
+    ret 0;
+}
+
+test a_pinned_recapturer_cannot_conceal_a_mating_capture {
+    tt.clear();
+    var s: Search;
+    reset(?s);
+    var p: Position;
+    # Qxg7 mate. The knight on h5 is pinned to the king by Rh1.
+    if (!pos.set_fen(?p, "7k/6p1/8/7n/8/8/1B4Q1/K6R w - - 0 1")) { ret 1; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != MATE - 2)  { ret 2; }
+    ret 0;
+}
+
+test zero_overhead_does_not_invent_an_increment {
+    var p: Position;
+    if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
+    var limits: Limits;
+    limits.wtime = 60000;
+    val saved: i64 = MOVE_OVERHEAD;
+    MOVE_OVERHEAD = 0;
+    val sudden: Budget = budget(?p, ?limits);
+    limits.winc = 1000;
+    val adding: Budget = budget(?p, ?limits);
+    MOVE_OVERHEAD = saved;
+    if (sudden.soft != 3000 || sudden.hard != 15000) { ret 2; }
+    if (adding.soft != 6300 || adding.hard != 15000) { ret 3; }
+    ret 0;
 }

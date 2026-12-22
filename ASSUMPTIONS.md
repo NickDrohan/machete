@@ -14,6 +14,18 @@ the risk if it is wrong. **retired** - tested and found false; what replaced it.
 
 ## 0.6.4b competition assumptions
 
+- **Retired** (C22-Q, C22-Q15, C22-CF, C22-T, C22-1000). The early
+  fixed-node scores did not justify extending quiescence to all
+  checking captures with a corrected stand-pat score. The combination
+  lost at 1+0.01 and on a second set of 1,000 starts. The individual
+  contributions remain uncertain. The candidate keeps raw stand pat
+  and checks pruned captures for immediate mate.
+- **Open** (C22-LT, C22-LEAN). The narrower candidate scored 198/400 against the
+  December 17 build at 1+0.01. At 6,000 nodes it scored
+  993.5/2,000 on the other starts. Neither comparison established a gain.
+  The [December 22 report](release/0.6.4b/dec22.md) describes both
+  versions and the differences between the two opening sets.
+
 - **Measured** (M8-COMBO, M8-CHECK, M8-FALLBACK). The portable Mach 8
   build completed identical fixed-depth traces in less time on this Linux
   host. The repeat with 24 starts gave 12.8% higher throughput by wall
