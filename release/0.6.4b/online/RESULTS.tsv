@@ -1,0 +1,9 @@
+date	id	change	test	against	tc	games	result	elo	margin95	verdict	source
+2026-12-22	ON-SMOKE	5 entrants per-game reloading and update check	Pulse	m8f H	650	20	23 updates	-	-	reload check passed, excluded	README.md
+2026-12-22	ON-RR	Four independently activated NNUE heads plus immutable H. 20 double round robins	Pulse1,2,4,8	0.6.4b H	3000	400	224 decisive, 176 draws	-	-	Pulse1 87/160, nonstationary	league.pgn
+2026-12-22	ON-V-Pulse1	Frozen final Pulse1 versus H, 200 independent color pairs	Pulse1	Frozen	6000	400	87-215-98	-9.56	21.25	paired 95% [-30.84, 11.66], predicted 0	validation/Pulse1.pgn
+2026-12-22	ON-V-Pulse2	Frozen final Pulse2 versus H, 200 independent color pairs	Pulse2	Frozen	6000	400	79-242-79	0.0	20.93	paired 95% [-20.93, 20.93], predicted 0	validation/Pulse2.pgn
+2026-12-22	ON-V-Pulse4	Frozen final Pulse4 versus H, 200 independent color pairs	Pulse4	Frozen	6000	400	74-223-103	-25.23	21.79	paired 95% [-47.12, -3.55], predicted 0	validation/Pulse4.pgn
+2026-12-22	ON-V-Pulse8	Frozen final Pulse8 versus H, 200 independent color pairs	Pulse8	Frozen	6000	400	51-208-141	-79.53	22.59	paired 95% [-102.46, -57.27], predicted 0	validation/Pulse8.pgn
+2026-12-22	ON-D-Pulse1	Frozen final Pulse1 versus H, 200 fresh color pairs at double budget	Pulse1	Frozen	12000	400	86-200-114	-24.36	20.90	paired 95% [-45.34, -3.55], predicted 0	deep/Pulse1.pgn
+2026-12-22	ON-D-Pulse2	Frozen final Pulse2 versus H, 200 fresh color pairs at double budget	Pulse2	Frozen	12000	400	107-185-108	-0.87	19.55	paired 95% [-20.43, 18.68], predicted 0	deep/Pulse2.pgn
