@@ -7,11 +7,13 @@ work = "out/{target.name}/{profile.name}"
 
 [target.windows-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "windows"
 abi  = "win64"
 
 [target.linux-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "linux"
 abi  = "sysv64"
 
@@ -22,6 +24,7 @@ abi  = "aapcs64"
 
 [target.darwin-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "darwin"
 abi  = "sysv64"
 
@@ -71,6 +74,15 @@ need = []
 kind = "bin"
 entry = "tools/records.mach"
 out = "{project.work}/bin/records{artifact.suffix}"
+targets = ["*"]
+link = ["kernel32"]
+need = []
+
+# times engine builds against each other on the same tree (src/tools/speed.mach)
+[artifact.speed]
+kind = "bin"
+entry = "tools/speed.mach"
+out = "{project.work}/bin/speed{artifact.suffix}"
 targets = ["*"]
 link = ["kernel32"]
 need = []
