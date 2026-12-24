@@ -209,13 +209,14 @@ fun load_scale(path: str) bool {
     var state: fixed.FixedState;
     val made:  err[A.Error] = fixed.make(?a, ?state, ?JSON_MEM[0], 1048576);
     if (sel made.err) { ret false; }
-    val parsed: res[jvalue.Value, jerror.JsonError] = jparse.parse(?JSON_IN[0], got.ok, ?a);
+    val parsed: res[jvalue.Document, jerror.JsonError] = jparse.parse(?JSON_IN[0], got.ok, ?a);
     if (sel parsed.err) { ret false; }
-    var root: jvalue.Value = parsed.ok;
+    var doc:  jvalue.Document = parsed.ok;
+    val root: *jvalue.Value   = jvalue.document_root(?doc);
 
-    val leela: opt[*jvalue.Value] = jvalue.value_find(?root, "leela");
+    val leela: opt[*jvalue.Value] = jvalue.value_find(root, "leela", 5);
     if (!sel leela.some) { ret false; }
-    val teachers: opt[*jvalue.Value] = jvalue.value_find(?root, "teachers");
+    val teachers: opt[*jvalue.Value] = jvalue.value_find(root, "teachers", 8);
     if (!sel teachers.some) { ret false; }
     val count: usize = jvalue.value_count(leela.some);
     if (count != jvalue.value_count(teachers.some)) { ret false; }
