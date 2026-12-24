@@ -47,7 +47,7 @@ val REC:       i64 = 70;
 val NODES_15K: i64 = 15000;
 val CLAMP:     i64 = 10000;
 val CLOSE:     i64 = 200;
-val DATA_CAP:  i64 = 67108864; # 958,698 records: a farm chunk is 250,000
+val DATA_CAP:  i64 = 67108864;  # 958,698 records: a farm chunk is 250,000
 val BLOCK:     i64 = 64;
 
 # farm_relabel.py's nodes_for(cp) for |cp| 0..199: int(round(200000 * 0.3 ** (|cp| / 200)))
@@ -92,7 +92,7 @@ var THREADS: [32]thread.Thread;
 var ENGINE:  str  = nil;
 var RELABEL: bool = false;
 var DONE:    i64  = 0;
-var NEXT:    i64  = 0; # the first record no worker has taken
+var NEXT:    i64  = 0;  # the first record no worker has taken
 var TOTAL:   i64  = 0;
 
 fun usage() i64 {

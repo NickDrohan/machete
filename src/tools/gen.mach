@@ -55,7 +55,7 @@ val EXIT_FAIL:  i64 = 2;
 
 # gen.py's constants
 val CLAMP:                i64 = 10000;
-val VARIETY_PER_MILLE:    u64 = 50; # VARIETY_CHANCE 0.05
+val VARIETY_PER_MILLE:    u64 = 50;  # VARIETY_CHANCE 0.05
 val VARIETY_MARGIN:       i64 = 50;
 val VARIETY_LINES:        i64 = 4;
 val ENDGAME_PIECES:       i64 = 5;
@@ -106,7 +106,7 @@ var WORKERS:    [32]Worker;
 var THREADS:    [32]thread.Thread;
 var HEAP:       A.Allocator;
 var BOOK:       *u8  = nil;
-var LINES:      *i64 = nil; # the start of each book line in BOOK
+var LINES:      *i64 = nil;  # the start of each book line in BOOK
 var NLINES:     i64  = 0;
 var ENGINE:     str  = nil;
 var ENGINE_DIR: [1024]u8;
@@ -420,7 +420,7 @@ fun play_game(w: *Worker) i64 {
             var label: i64 = score;
             if (ending) { label = ending_label(?report); }
             binpack.write_record(?w.p, label, 0, ?w.rows[w.nrows * 70]);
-            w.rows[w.nrows * 70 + 69] = 0; # the engine: gen.py's worker index % teachers, one teacher here
+            w.rows[w.nrows * 70 + 69] = 0;  # the engine: gen.py's worker index % teachers, one teacher here
             w.turns[w.nrows]          = w.p.side;
             w.nrows                   = w.nrows + 1;
         }
@@ -482,7 +482,7 @@ fun variety(w: *Worker, fallback: Move) Move {
         k                  = k + 1;
     }
     for (uci.read_line(?w.engine)) {
-        if (w.engine.line[0] == 'b') { brk; } # bestmove
+        if (w.engine.line[0] == 'b') { brk; }  # bestmove
         k = 0;
         for (k < VARIETY_LINES) {
             uci.take_info(?w.engine.line[0], ?lines[k], k + 1);

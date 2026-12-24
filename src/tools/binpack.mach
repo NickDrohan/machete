@@ -40,8 +40,8 @@ use machete.move.Move;
 use pos: machete.position;
 use machete.position.Position;
 
-val CHUNK_CAP:  i64 = 16777216; # binpack's suggested chunk is 1 MiB; this allows 16
-val OUT_CAP:    i64 = 4194240; # records batched per write: a multiple of 70 bytes
+val CHUNK_CAP:  i64 = 16777216;  # binpack's suggested chunk is 1 MiB; this allows 16
+val OUT_CAP:    i64 = 4194240;   # records batched per write: a multiple of 70 bytes
 val EXIT_USAGE: i64 = 1;
 val EXIT_FAIL:  i64 = 2;
 

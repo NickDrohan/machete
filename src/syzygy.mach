@@ -244,16 +244,16 @@ fun init_indices() {
 
 # one compressed block stream (de Man's "pairs"): offsets are into the table's bytes
 rec Pairs {
-    constant:    i64; # the value when idx_bits is 0 (the whole table is one value)
+    constant:    i64;  # the value when idx_bits is 0 (the whole table is one value)
     idx_bits:    i64;
     block_size:  i64;
     min_len:     i64;
     index_table: i64;
     size_table:  i64;
     data:        i64;
-    offset:      i64; # the u16 symbol offsets, by code length from min_len
+    offset:      i64;  # the u16 symbol offsets, by code length from min_len
     sym_pat:     i64;
-    sym_len:     i64; # into SYM_LEN
+    sym_len:     i64;  # into SYM_LEN
     base:        [64]u64;
 }
 

@@ -94,8 +94,8 @@ pub val KING_BUCKETS: i64 = 3;
 # included, so 2-5 pieces use layer 0 and 30-32 use layer 7.
 pub val BUCKETS: i64 = 8;
 
-val QA:     i64 = 255; # a clipped-relu output of 1.0
-val QB:     i64 = 64; # an output weight of 1.0
+val QA:     i64 = 255;  # a clipped-relu output of 1.0
+val QB:     i64 = 64;   # an output weight of 1.0
 val HEADER: i64 = 32;
 
 # how many centipawns a network output of 1.0 is worth. Unlike QA and QB this
