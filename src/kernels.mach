@@ -47,6 +47,49 @@ pub fun detect_avx2() bool {
     }
 }
 
+# whether this CPU runs AVX-512F + AVX-512BW + AVX-512VL + AVX-512VNNI and its OS saves the zmm/opmask state:
+# cpuid leaf 7 EBX bits 16,30,31, ECX bit 11, leaf 1 ECX bit 27 (OSXSAVE), XCR0 bits 1,2,5,6,7 (0xE6)
+pub fun detect_avx512_vnni() bool {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        var l7b:  u64  = 0;
+        var l7c:  u64  = 0;
+        var l1c:  u64  = 0;
+        var xcr0: u64  = 0;
+        val pb:   *u64 = ?l7b;
+        val pc:   *u64 = ?l7c;
+        val p1:   *u64 = ?l1c;
+        val px:   *u64 = ?xcr0;
+        asm x86-64 {
+            mov r8, {pb}
+            mov r9, {pc}
+            mov r10, {p1}
+            push rbx
+            mov eax, 7
+            xor ecx, ecx
+            cpuid
+            mov [r8], rbx
+            mov [r9], rcx
+            mov eax, 1
+            xor ecx, ecx
+            cpuid
+            mov [r10], rcx
+            pop rbx
+        }
+        if (((l1c >> 27) & 1) == 0) { ret false; }
+        asm x86-64,xsave,osxsave {
+            mov r8, {px}
+            xor ecx, ecx
+            xgetbv
+            mov [r8], rax
+        }
+        val need_b: u64 = 0xC0010000;
+        ret (l7b & need_b) == need_b && ((l7c >> 11) & 1) == 1 && (xcr0 & 0xE6) == 0xE6;
+    }
+    $or {
+        ret false;
+    }
+}
+
 # Format 3 (CReLU) SSE2: compact 2x-unrolled loop
 pub fun accumulate_sse2(values: *i16, weights: *i16, out: *i32) {
     $if ($mach.build.arch == $mach.arch.x86_64) {
@@ -298,6 +341,230 @@ pub fun carry_add_sub_sub_avx2(to: *i16, from: *i16, add: *i16, sub: *i16, sub2:
             add r10, 128
             cmp r10, 4096
             jb 1b
+            vzeroupper
+        }
+    }
+}
+
+# AVX-512BW column/carry/copy kernels: 8 ZMMs = 512 bytes / iter, 8 iters = 4,096 bytes
+pub fun add_column_avx512(into: *i16, row: *i16) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl {
+            mov rdx, {into}
+            mov rcx, {row}
+            xor r8, r8
+        1:
+            vmovdqu16 zmm0, [rdx + r8]
+            vpaddw zmm0, zmm0, [rcx + r8]
+            vmovdqu16 [rdx + r8], zmm0
+            vmovdqu16 zmm1, [rdx + r8 + 64]
+            vpaddw zmm1, zmm1, [rcx + r8 + 64]
+            vmovdqu16 [rdx + r8 + 64], zmm1
+            vmovdqu16 zmm2, [rdx + r8 + 128]
+            vpaddw zmm2, zmm2, [rcx + r8 + 128]
+            vmovdqu16 [rdx + r8 + 128], zmm2
+            vmovdqu16 zmm3, [rdx + r8 + 192]
+            vpaddw zmm3, zmm3, [rcx + r8 + 192]
+            vmovdqu16 [rdx + r8 + 192], zmm3
+            vmovdqu16 zmm4, [rdx + r8 + 256]
+            vpaddw zmm4, zmm4, [rcx + r8 + 256]
+            vmovdqu16 [rdx + r8 + 256], zmm4
+            vmovdqu16 zmm5, [rdx + r8 + 320]
+            vpaddw zmm5, zmm5, [rcx + r8 + 320]
+            vmovdqu16 [rdx + r8 + 320], zmm5
+            vmovdqu16 zmm6, [rdx + r8 + 384]
+            vpaddw zmm6, zmm6, [rcx + r8 + 384]
+            vmovdqu16 [rdx + r8 + 384], zmm6
+            vmovdqu16 zmm7, [rdx + r8 + 448]
+            vpaddw zmm7, zmm7, [rcx + r8 + 448]
+            vmovdqu16 [rdx + r8 + 448], zmm7
+            add r8, 512
+            cmp r8, 4096
+            jb 1b
+            vzeroupper
+        }
+    }
+}
+
+pub fun sub_column_avx512(into: *i16, row: *i16) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl {
+            mov rdx, {into}
+            mov rcx, {row}
+            xor r8, r8
+        1:
+            vmovdqu16 zmm0, [rdx + r8]
+            vpsubw zmm0, zmm0, [rcx + r8]
+            vmovdqu16 [rdx + r8], zmm0
+            vmovdqu16 zmm1, [rdx + r8 + 64]
+            vpsubw zmm1, zmm1, [rcx + r8 + 64]
+            vmovdqu16 [rdx + r8 + 64], zmm1
+            vmovdqu16 zmm2, [rdx + r8 + 128]
+            vpsubw zmm2, zmm2, [rcx + r8 + 128]
+            vmovdqu16 [rdx + r8 + 128], zmm2
+            vmovdqu16 zmm3, [rdx + r8 + 192]
+            vpsubw zmm3, zmm3, [rcx + r8 + 192]
+            vmovdqu16 [rdx + r8 + 192], zmm3
+            vmovdqu16 zmm4, [rdx + r8 + 256]
+            vpsubw zmm4, zmm4, [rcx + r8 + 256]
+            vmovdqu16 [rdx + r8 + 256], zmm4
+            vmovdqu16 zmm5, [rdx + r8 + 320]
+            vpsubw zmm5, zmm5, [rcx + r8 + 320]
+            vmovdqu16 [rdx + r8 + 320], zmm5
+            vmovdqu16 zmm6, [rdx + r8 + 384]
+            vpsubw zmm6, zmm6, [rcx + r8 + 384]
+            vmovdqu16 [rdx + r8 + 384], zmm6
+            vmovdqu16 zmm7, [rdx + r8 + 448]
+            vpsubw zmm7, zmm7, [rcx + r8 + 448]
+            vmovdqu16 [rdx + r8 + 448], zmm7
+            add r8, 512
+            cmp r8, 4096
+            jb 1b
+            vzeroupper
+        }
+    }
+}
+
+pub fun copy_half_avx512(to: *i16, from: *i16) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl {
+            mov rdx, {to}
+            mov rcx, {from}
+            xor r8, r8
+        1:
+            vmovdqu16 zmm0, [rcx + r8]
+            vmovdqu16 zmm1, [rcx + r8 + 64]
+            vmovdqu16 zmm2, [rcx + r8 + 128]
+            vmovdqu16 zmm3, [rcx + r8 + 192]
+            vmovdqu16 zmm4, [rcx + r8 + 256]
+            vmovdqu16 zmm5, [rcx + r8 + 320]
+            vmovdqu16 zmm6, [rcx + r8 + 384]
+            vmovdqu16 zmm7, [rcx + r8 + 448]
+            vmovdqu16 [rdx + r8], zmm0
+            vmovdqu16 [rdx + r8 + 64], zmm1
+            vmovdqu16 [rdx + r8 + 128], zmm2
+            vmovdqu16 [rdx + r8 + 192], zmm3
+            vmovdqu16 [rdx + r8 + 256], zmm4
+            vmovdqu16 [rdx + r8 + 320], zmm5
+            vmovdqu16 [rdx + r8 + 384], zmm6
+            vmovdqu16 [rdx + r8 + 448], zmm7
+            add r8, 512
+            cmp r8, 4096
+            jb 1b
+            vzeroupper
+        }
+    }
+}
+
+pub fun carry_add_sub_avx512(to: *i16, from: *i16, add: *i16, sub: *i16) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl {
+            mov rdx, {to}
+            mov rcx, {from}
+            mov rax, {add}
+            mov r8, {sub}
+            mov r9d, 8
+        1:
+            vmovdqu16 zmm0, [rcx]
+            vpaddw zmm0, zmm0, [rax]
+            vpsubw zmm0, zmm0, [r8]
+            vmovdqu16 zmm1, [rcx + 64]
+            vpaddw zmm1, zmm1, [rax + 64]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vmovdqu16 zmm2, [rcx + 128]
+            vpaddw zmm2, zmm2, [rax + 128]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vmovdqu16 zmm3, [rcx + 192]
+            vpaddw zmm3, zmm3, [rax + 192]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vmovdqu16 zmm4, [rcx + 256]
+            vpaddw zmm4, zmm4, [rax + 256]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vmovdqu16 zmm5, [rcx + 320]
+            vpaddw zmm5, zmm5, [rax + 320]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vmovdqu16 zmm6, [rcx + 384]
+            vpaddw zmm6, zmm6, [rax + 384]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vmovdqu16 zmm7, [rcx + 448]
+            vpaddw zmm7, zmm7, [rax + 448]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vmovdqu16 [rdx], zmm0
+            vmovdqu16 [rdx + 64], zmm1
+            vmovdqu16 [rdx + 128], zmm2
+            vmovdqu16 [rdx + 192], zmm3
+            vmovdqu16 [rdx + 256], zmm4
+            vmovdqu16 [rdx + 320], zmm5
+            vmovdqu16 [rdx + 384], zmm6
+            vmovdqu16 [rdx + 448], zmm7
+            add rdx, 512
+            add rcx, 512
+            add rax, 512
+            add r8, 512
+            dec r9d
+            jnz 1b
+            vzeroupper
+        }
+    }
+}
+
+pub fun carry_add_sub_sub_avx512(to: *i16, from: *i16, add: *i16, sub: *i16, sub2: *i16) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl {
+            mov rdx, {to}
+            mov rcx, {from}
+            mov rax, {add}
+            mov r8, {sub}
+            mov r9, {sub2}
+            mov r10d, 8
+        1:
+            vmovdqu16 zmm0, [rcx]
+            vpaddw zmm0, zmm0, [rax]
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm0, zmm0, [r9]
+            vmovdqu16 zmm1, [rcx + 64]
+            vpaddw zmm1, zmm1, [rax + 64]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm1, zmm1, [r9 + 64]
+            vmovdqu16 zmm2, [rcx + 128]
+            vpaddw zmm2, zmm2, [rax + 128]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm2, zmm2, [r9 + 128]
+            vmovdqu16 zmm3, [rcx + 192]
+            vpaddw zmm3, zmm3, [rax + 192]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm3, zmm3, [r9 + 192]
+            vmovdqu16 zmm4, [rcx + 256]
+            vpaddw zmm4, zmm4, [rax + 256]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm4, zmm4, [r9 + 256]
+            vmovdqu16 zmm5, [rcx + 320]
+            vpaddw zmm5, zmm5, [rax + 320]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm5, zmm5, [r9 + 320]
+            vmovdqu16 zmm6, [rcx + 384]
+            vpaddw zmm6, zmm6, [rax + 384]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm6, zmm6, [r9 + 384]
+            vmovdqu16 zmm7, [rcx + 448]
+            vpaddw zmm7, zmm7, [rax + 448]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm7, zmm7, [r9 + 448]
+            vmovdqu16 [rdx], zmm0
+            vmovdqu16 [rdx + 64], zmm1
+            vmovdqu16 [rdx + 128], zmm2
+            vmovdqu16 [rdx + 192], zmm3
+            vmovdqu16 [rdx + 256], zmm4
+            vmovdqu16 [rdx + 320], zmm5
+            vmovdqu16 [rdx + 384], zmm6
+            vmovdqu16 [rdx + 448], zmm7
+            add rdx, 512
+            add rcx, 512
+            add rax, 512
+            add r8, 512
+            add r9, 512
+            dec r10d
+            jnz 1b
             vzeroupper
         }
     }
