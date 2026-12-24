@@ -110,6 +110,28 @@ fun starts(line: *u8, w: str) bool {
     ret line[i] == ' ' || line[i] == 0;
 }
 
+# Bound UCI paths and options before copying them into command buffers.
+fun valid_arg(text: *u8) bool {
+    var i: i64 = 0;
+    for (text[i] != 0) {
+        if (i >= 255 || text[i] == 10 || text[i] == 13) { ret false; }
+        i = i + 1;
+    }
+    ret i > 0;
+}
+
+fun network_ready(g: *uci.Engine) bool {
+    if (!uci.send(g, "isready")) { ret false; }
+    var loaded: bool = false;
+    for (uci.read_line(g)) {
+        val line: *u8 = ?g.line[0];
+        if (starts(line, "info string could not read"))       { ret false; }
+        if (starts(line, "info string network loaded from")) { loaded = true; }
+        if (starts(line, "readyok"))                         { ret loaded; }
+    }
+    ret false;
+}
+
 # fold a line into the trace word by word, leaving out the words time and nps and the number after each; the nodes
 # word's number is also kept
 fun fold(trace: u64, line: *u8, nodes: *i64) u64 {
@@ -164,6 +186,7 @@ fun one(e: i64, fen: str, limit: *u8, ns: *i64, trace: *u64, nodes: *i64) bool {
     if (!uci.send(g, limit)) { ret false; }
     for (uci.read_line(g)) {
         val line: *u8 = ?g.line[0];
+        if (starts(line, "info string unintended classical fallback")) { ret false; }
         if (starts(line, "bestmove")) {
             @ns    = now_ns() - from;
             @trace = fold(h, line, nodes);
@@ -248,7 +271,12 @@ fun main(argc: i64, argv: **u8) i64 {
             i            = i + 1;
         }
     }
-    if (COUNT < 1) { ret usage(); }
+    if (COUNT < 1 || !valid_arg(argv[1]) || rounds < 1 || nodes < 1 || hash < 1 || threads < 1 || threads > 32) { ret usage(); }
+    var opt: i64 = 0;
+    for (opt < NOPT) {
+        if (!valid_arg(OPTIONS[opt])) { ret usage(); }
+        opt = opt + 1;
+    }
     var e: i64 = 0;
     for (e < COUNT) {
         val g: *uci.Engine = ?ENGINES[e];
@@ -259,7 +287,11 @@ fun main(argc: i64, argv: **u8) i64 {
         var cmd: [600]u8;
         var n:   i64 = cat(?cmd[0], 0, "setoption name EvalFile value ");
         n = cat(?cmd[0], n, argv[1]);
-        if (!uci.send(g, ?cmd[0])) { ret EXIT_FAIL; }
+        if (!uci.send(g, ?cmd[0]) || !network_ready(g)) {
+            print.eprintlnf("{} did not confirm network load", NAMES[e]);
+            uci.stop(g);
+            ret EXIT_FAIL;
+        }
         var k: i64 = 0;
         for (k < NOPT) {
             n = cat(?cmd[0], 0, "setoption name ");
