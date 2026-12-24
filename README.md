@@ -1,5 +1,9 @@
 # Machete 0.7.1-rc.3 · Titan
 
+**[Next contributor round](harness/titan/ROUND24.md)** · [Fresh 16+0.16 games and sustained speed tests](harness/titan/fresh-results/README.md)
+
+RC3 scored 10 wins, 34 draws and 4 losses on 24 fresh opening pairs. The post-RC3 integration at ca4a984 gained about 1% on timed replays on both hosts. P14 remains faster on that workload. Use the Git revision to identify integration builds.
+
 This integration branch combines [Claude's search work](harness/titan/SPEED.md) with Gemini's dual-perspective kernels, move generation and quiescence changes. [RC2](harness/titan/rc2/README.md) improved throughput by 37.0% over 0.7.0 on an Intel Mac mini. At 8+0.08 it scored 24 wins, 97 draws and 7 losses against P14 across two hosts.
 
 RC3 gained another 1.36% over RC2 on identical Mac searches. It reached 97.37% of P14's fixed-budget throughput on the Mac and 98.21% on the Windows laptop. [Timing samples, paired games and separate RC3 screen](harness/titan/clock24/README.md).

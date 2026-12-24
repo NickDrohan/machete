@@ -1,0 +1,139 @@
+{
+  "wdl": [
+    10,
+    34,
+    4
+  ],
+  "score": 0.5625,
+  "ci": [
+    0.4895833333333333,
+    0.625
+  ],
+  "base": 16000,
+  "inc": 160,
+  "hash": 64,
+  "book": "771cd6a00fd622e9a3bcd7cbc21ae4c227fee7d8f51d90ef88fdd4411ac09725",
+  "networks": {
+    "TitanMerge": "dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328",
+    "P14": "5d58d1a2b54609a5a2a01a7b1798377dfaaa8b5735bbce2e1ae5a684eda5063e"
+  },
+  "hosts": {
+    "mac": {
+      "games": 24,
+      "wdl": [
+        4,
+        17,
+        3
+      ],
+      "score": 0.5208333333333334,
+      "ci": [
+        0.3958333333333333,
+        0.625
+      ],
+      "flags": {},
+      "termination": {
+        "CHECKMATE": 7,
+        "FIFTY_MOVES": 2,
+        "THREEFOLD_REPETITION": 15
+      },
+      "telemetry": {
+        "P14": {
+          "calls": 1539,
+          "depth": 24739,
+          "mean_depth": 16.074723846653672,
+          "ms": 577130.1579010006,
+          "no_info": 0,
+          "nodes": 682757942,
+          "reported_nps": 1183022
+        },
+        "TitanMerge": {
+          "calls": 1539,
+          "depth": 24763,
+          "mean_depth": 16.090318388564004,
+          "ms": 570477.6910040001,
+          "no_info": 0,
+          "nodes": 638673947,
+          "reported_nps": 1119542
+        }
+      },
+      "paired": {
+        "31000": 0.5,
+        "31001": 0.75,
+        "31002": 0.5,
+        "31003": 0.75,
+        "31004": 0.5,
+        "31005": 0.5,
+        "31006": 0.75,
+        "31007": 0.25,
+        "31008": 0.0,
+        "31009": 0.5,
+        "31010": 0.5,
+        "31011": 0.75
+      },
+      "identity": "922730dc708ba3a6e27bdc01f55993600caff539988e88a38b6564bdea392781",
+      "engines": {
+        "TitanMerge": "00daae61a201d9018cf4f6d7305566c5c21f996b7d708ff9eb07b98609d22cff",
+        "P14": "7b0ddca9fa41b094bd7609a68805951abf8799af92fc89274476c669c29a8add"
+      },
+      "workers": 3
+    },
+    "laptop": {
+      "games": 24,
+      "wdl": [
+        6,
+        17,
+        1
+      ],
+      "score": 0.6041666666666666,
+      "ci": [
+        0.5416666666666666,
+        0.6666666666666666
+      ],
+      "flags": {},
+      "termination": {
+        "CHECKMATE": 7,
+        "THREEFOLD_REPETITION": 17
+      },
+      "telemetry": {
+        "P14": {
+          "calls": 1548,
+          "depth": 24172,
+          "mean_depth": 15.61498708010336,
+          "ms": 582216.9706,
+          "no_info": 0,
+          "nodes": 675913977,
+          "reported_nps": 1160931
+        },
+        "TitanMerge": {
+          "calls": 1550,
+          "depth": 24239,
+          "mean_depth": 15.638064516129033,
+          "ms": 584722.9342,
+          "no_info": 0,
+          "nodes": 644193492,
+          "reported_nps": 1101707
+        }
+      },
+      "paired": {
+        "31200": 0.75,
+        "31201": 0.5,
+        "31202": 0.5,
+        "31203": 0.75,
+        "31204": 0.5,
+        "31205": 0.75,
+        "31206": 0.75,
+        "31207": 0.5,
+        "31208": 0.5,
+        "31209": 0.75,
+        "31210": 0.5,
+        "31211": 0.5
+      },
+      "identity": "3f0b49d044bd8f8489c0142b0a89183f694a67d1a8bbdee7f7d529d0eb010254",
+      "engines": {
+        "TitanMerge": "728540be5d05b7928376915f964d6f676dabeb73f7a7a37a553f8bf538d8a55e",
+        "P14": "eb994ec52fd4e13bd4918cef0ecea8c8b8fae57c978b184000491ac38680256b"
+      },
+      "workers": 3
+    }
+  }
+}
