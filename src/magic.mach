@@ -23,17 +23,24 @@ use machete.rng;
 # 102400 rook entries plus 5248 bishop entries, the standard sizes
 pub val TABLE_SIZE: i64 = 107648;
 
+# Packed 32-byte magic entry: single cache-line fetch per slider lookup
+rec Magic {
+    mask:  u64;
+    magic: u64;
+    table: *u64;
+    shift: u64;
+}
+
+#[align(64)]
 var TABLE: [107648]u64;
 
-var ROOK_MASK:   [64]u64;
-var ROOK_MAGIC:  [64]u64;
-var ROOK_SHIFT:  [64]u64;
-var ROOK_OFFSET: [64]i64;
+#[align(64)]
+var ROOK_DATA:   [64]Magic;
+#[align(64)]
+var BISHOP_DATA: [64]Magic;
 
-var BISHOP_MASK:   [64]u64;
-var BISHOP_MAGIC:  [64]u64;
-var BISHOP_SHIFT:  [64]u64;
-var BISHOP_OFFSET: [64]i64;
+var ROOK_MASK:   [64]u64;
+var BISHOP_MASK: [64]u64;
 
 # The constants the search below found, embedded so a normal run does no
 # searching at all: startup then only fills the tables. Regenerate with
@@ -294,14 +301,16 @@ fun install(sq: i64, rook: bool, offset: i64, r: *rng.Rng) i64 {
             i                                                      = i + 1;
         }
         if (rook) {
-            ROOK_MAGIC[sq]  = magic;
-            ROOK_SHIFT[sq]  = shift;
-            ROOK_OFFSET[sq] = offset;
+            ROOK_DATA[sq].mask  = mask;
+            ROOK_DATA[sq].magic = magic;
+            ROOK_DATA[sq].table = ?TABLE[offset];
+            ROOK_DATA[sq].shift = shift;
         }
         or {
-            BISHOP_MAGIC[sq]  = magic;
-            BISHOP_SHIFT[sq]  = shift;
-            BISHOP_OFFSET[sq] = offset;
+            BISHOP_DATA[sq].mask  = mask;
+            BISHOP_DATA[sq].magic = magic;
+            BISHOP_DATA[sq].table = ?TABLE[offset];
+            BISHOP_DATA[sq].shift = shift;
         }
         ret count;
     }
@@ -335,16 +344,21 @@ pub fun init() {
     ready = 1;
 }
 
+#[inline("always")]
 pub fun rook(sq: i64, occ: u64) u64 {
-    val index: i64 = (((occ & ROOK_MASK[sq]) * ROOK_MAGIC[sq]) >> ROOK_SHIFT[sq])::i64;
-    ret TABLE[ROOK_OFFSET[sq] + index];
+    val m:     *Magic = ?ROOK_DATA[sq];
+    val index: i64    = (((occ & m.mask) * m.magic) >> m.shift)::i64;
+    ret m.table[index];
 }
 
+#[inline("always")]
 pub fun bishop(sq: i64, occ: u64) u64 {
-    val index: i64 = (((occ & BISHOP_MASK[sq]) * BISHOP_MAGIC[sq]) >> BISHOP_SHIFT[sq])::i64;
-    ret TABLE[BISHOP_OFFSET[sq] + index];
+    val m:     *Magic = ?BISHOP_DATA[sq];
+    val index: i64    = (((occ & m.mask) * m.magic) >> m.shift)::i64;
+    ret m.table[index];
 }
 
+#[inline("always")]
 pub fun queen(sq: i64, occ: u64) u64 {
     ret rook(sq, occ) | bishop(sq, occ);
 }
@@ -357,14 +371,14 @@ pub fun print_found() {
     print.println("val ROOK_MAGIC_CONST: [64]u64 = [64]u64{");
     var sq: i64 = 0;
     for (sq < 64) {
-        print.printlnf("    0x{:016x},", ROOK_MAGIC[sq]);
+        print.printlnf("    0x{:016x},", ROOK_DATA[sq].magic);
         sq = sq + 1;
     }
     print.println("};");
     print.println("val BISHOP_MAGIC_CONST: [64]u64 = [64]u64{");
     sq = 0;
     for (sq < 64) {
-        print.printlnf("    0x{:016x},", BISHOP_MAGIC[sq]);
+        print.printlnf("    0x{:016x},", BISHOP_DATA[sq].magic);
         sq = sq + 1;
     }
     print.println("};");

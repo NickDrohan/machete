@@ -220,6 +220,7 @@ fun side_score(p: *Position, color: u8, phase: i64) i64 {
 
 # Raw score for a witnessed post-book position. Both views and all output
 # parameters belong to this node's expert, including during quiescence.
+#[cold]
 pub fun turn_score(p: *Position, bank: i64) i64 {
     val men: i64 = bb.count(p.occ[0] | p.occ[1]);
     nn.materialise_bank(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, bank);
@@ -227,28 +228,32 @@ pub fun turn_score(p: *Position, bank: i64) i64 {
         p.castling, pos.ep_input(p), p.halfmove);
 }
 
-# centipawns from the side to move's point of view
-#
-# with a network loaded and an accumulator attached this is the network's
-# answer; otherwise it is the hand-written one below. the two disagree by
-# design, so nothing may compare scores across the boundary.
-pub fun evaluate(p: *Position) i64 {
-    if (nn.loaded && p.accs != nil) {
-        if (nn.timed) {
-            val bank: i64 = pos.turn_bank(p);
-            if (bank < 0) { ret classical(p) + mop_up(p); }
-            ret turn_score(p, bank) + mop_up(p) + passers(p);
-        }
-        var output: i64 = 0;
-        if (!nn.kept_output(p.key, ?output)) {
-            val men: i64 = bb.count(p.occ[0] | p.occ[1]);
-            output = nn.evaluate(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, p.side);
-            nn.keep_output(p.key, output);
-        }
-        ret output + mop_up(p) + passers(p);
-    }
+#[cold]
+fun evaluate_fallback(p: *Position) i64 {
     if (nn.loaded) { print.println("info string unintended classical fallback"); }
     ret classical(p) + mop_up(p);
+}
+
+#[cold]
+fun evaluate_timed(p: *Position) i64 {
+    val bank: i64 = pos.turn_bank(p);
+    if (bank < 0) { ret classical(p) + mop_up(p); }
+    ret turn_score(p, bank) + mop_up(p) + passers(p);
+}
+
+# centipawns from the side to move's point of view
+pub fun evaluate(p: *Position) i64 {
+    if (!nn.loaded || p.accs == nil) { ret evaluate_fallback(p); }
+    if (nn.timed)                    { ret evaluate_timed(p); }
+    var output: i64 = 0;
+    if (!nn.kept_output(p.key, ?output)) {
+        val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+        output = nn.evaluate(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, p.side);
+        nn.keep_output(p.key, output);
+    }
+    if (p.occ[0] == p.pieces[5] || p.occ[1] == p.pieces[11]) { output = output + mop_up(p); }
+    if (PASSER_BONUS != 0)                                    { output = output + passers(p); }
+    ret output;
 }
 
 # Two bishops obtained by promotion can be confined to the same colour.
@@ -266,6 +271,7 @@ fun both_bishop_colours(bishops: u64) bool {
 # only there: one side has nothing but its king, the other has a queen or a
 # rook, bishops on both colours, or a bishop and a knight. Bishop and knight also drive
 # the king to a corner of the bishop's colour, the only corners that mate.
+#[cold]
 fun mop_up(p: *Position) i64 {
     var strong: u8 = pos.WHITE;
     if (bare(p, pos.WHITE))  { strong = pos.BLACK; }
@@ -308,6 +314,7 @@ fun mop_up(p: *Position) i64 {
 pub var PASSER_BONUS: i64    = 0;
 val     PASSER_NET:   [8]i64 = [8]i64{0, 0, 0, 0, 5, 25, 40, 0};
 
+#[cold]
 fun passers(p: *Position) i64 {
     if (PASSER_BONUS == 0)                                                                          { ret 0; }
     if ((p.pieces[pos.code(pos.WHITE, pos.QUEEN)] | p.pieces[pos.code(pos.BLACK, pos.QUEEN)]) != 0) { ret 0; }
@@ -388,6 +395,7 @@ fun min_i64(a: i64, b: i64) i64 {
 }
 
 # material, piece-square tables and a few pawn terms
+#[cold]
 pub fun classical(p: *Position) i64 {
     init();
     val phase: i64 = phase_of(p);
@@ -399,10 +407,14 @@ pub fun classical(p: *Position) i64 {
 
 # Material alone rules out mate with a lone knight or with bishops confined
 # to one colour. An enemy minor can block its own king's escape square.
+#[inline("always")]
 pub fun insufficient_material(p: *Position) bool {
-    if (p.pieces[pos.code(pos.WHITE, pos.PAWN)] != 0 || p.pieces[pos.code(pos.BLACK, pos.PAWN)] != 0)   { ret false; }
-    if (p.pieces[pos.code(pos.WHITE, pos.ROOK)] != 0 || p.pieces[pos.code(pos.BLACK, pos.ROOK)] != 0)   { ret false; }
-    if (p.pieces[pos.code(pos.WHITE, pos.QUEEN)] != 0 || p.pieces[pos.code(pos.BLACK, pos.QUEEN)] != 0) { ret false; }
+    if ((p.pieces[0] | p.pieces[6] | p.pieces[3] | p.pieces[9] | p.pieces[4] | p.pieces[10]) != 0) { ret false; }
+    ret insufficient_minors(p);
+}
+
+#[cold]
+fun insufficient_minors(p: *Position) bool {
     val knights: u64 = p.pieces[pos.code(pos.WHITE, pos.KNIGHT)] | p.pieces[pos.code(pos.BLACK, pos.KNIGHT)];
     val bishops: u64 = p.pieces[pos.code(pos.WHITE, pos.BISHOP)] | p.pieces[pos.code(pos.BLACK, pos.BISHOP)];
     if (knights != 0) { ret bb.count(knights | bishops) == 1; }

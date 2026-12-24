@@ -300,6 +300,7 @@ pub var RATING_ADV: i64 = 0;
 
 # draw_value: a draw's score for the side to move at this ply; the engine's
 # own side moves at even plies
+#[inline("always")]
 fun draw_value(ply: i64) i64 {
     if (CONTEMPT <= 0 || RATING_ADV < 0) { ret 0; }
     if (ply % 2 == 0)                    { ret 0 - CONTEMPT; }
@@ -604,6 +605,7 @@ fun history_bonus(depth: i64, good: bool) i64 {
 
 # where in CONT the move (piece to square) sits as a follow-up to the move played `back` plies above ply, or -1
 # when there is no such move (the root, or a null move)
+#[inline("always")]
 fun cont_index(s: *Search, ply: i64, back: i64, piece: u8, to: i64) i64 {
     if (ply < back) { ret 0 - 1; }
     val prev: Move = s.played[ply - back];
@@ -646,6 +648,7 @@ val CORRECTION_LIMIT: i64 = 64;
 
 # the slot for this position's pawns, from a multiplicative hash of the two
 # pawn bitboards: nothing to keep in step through make and unmake
+#[inline("always")]
 fun correction_slot(p: *Position) i64 {
     val white: u64 = p.pieces[pos.code(pos.WHITE, pos.PAWN)];
     val black: u64 = p.pieces[pos.code(pos.BLACK, pos.PAWN)];
@@ -694,6 +697,7 @@ fun history_update(s: *Search, p: *Position, m: Move, depth: i64, good: bool, pl
 }
 
 # the counter-move slot for whatever the opponent just played
+#[inline("always")]
 fun counter_slot(s: *Search, ply: i64) Move {
     if (ply == 0) { ret mv.NONE; }
     val prev: Move = s.played[ply - 1];
@@ -713,18 +717,12 @@ pub fun clear_global_stop() {
     atomic.store(?GLOBAL_STOP, 0);
 }
 
-fun out_of_time(s: *Search) bool {
-    if (s.stop != 0) { ret true; }
+#[cold]
+fun out_of_time_slow(s: *Search) bool {
     if ((s.nodes & 1023) == 0 && atomic.load(?GLOBAL_STOP) != 0) {
         s.stop = 1;
         ret true;
     }
-    # checked on every node, so the count stops exactly where it was asked to
-    if (s.node_limit != 0 && s.nodes >= s.node_limit) {
-        s.stop = 1;
-        ret true;
-    }
-    # the clock is read every 2048 nodes; reading it per node costs more than it saves
     if ((s.nodes & 2047) != 0) { ret false; }
     # atomic because ponderhit sets it from the UCI thread mid-search
     val deadline: i64 = atomic.load(?s.deadline);
@@ -733,6 +731,18 @@ fun out_of_time(s: *Search) bool {
         s.stop = 1;
         ret true;
     }
+    ret false;
+}
+
+#[inline("always")]
+fun out_of_time(s: *Search) bool {
+    if (s.stop != 0) { ret true; }
+    # checked on every node, so the count stops exactly where it was asked to
+    if (s.node_limit != 0 && s.nodes >= s.node_limit) {
+        s.stop = 1;
+        ret true;
+    }
+    if ((s.nodes & 1023) == 0) { ret out_of_time_slow(s); }
     ret false;
 }
 
@@ -788,9 +798,8 @@ fun pawn_root(s: *Search, p: *Position, root: *MoveList) {
 # In a non-check position the king's origin cannot shield a destination
 # from a slider without itself being attacked. A capture on the target
 # also cannot obstruct any ray ending there.
-fun stranded_king(p: *Position) bool {
-    val us: u64 = p.occ[p.side];
-    if ((us & (us - 1)) != 0) { ret false; }
+#[cold]
+fun stranded_king_slow(p: *Position, us: u64) bool {
     var steps: u64 = attacks.KING[bb.lsb(us)];
     for (steps != 0) {
         if (!pos.attacked(p, bb.lsb(steps), p.side ^ 1)) { ret false; }
@@ -799,22 +808,34 @@ fun stranded_king(p: *Position) bool {
     ret true;
 }
 
+#[inline("always")]
+fun stranded_king(p: *Position) bool {
+    val us: u64 = p.occ[p.side];
+    if ((us & (us - 1)) != 0) { ret false; }
+    ret stranded_king_slow(p, us);
+}
+
+#[cold]
+fun is_draw_fifty(p: *Position) bool {
+    if (!pos.in_check(p)) { ret true; }
+    var replies: MoveList;
+    movegen.generate_legal(p, ?replies);
+    ret replies.count != 0;
+}
+
 # A claim, a search cycle, a drawn pawn ending or insufficient material.
+#[inline("always")]
 fun is_draw(p: *Position, ply: i64) bool {
-    if (p.halfmove >= 100) {
-        # Mate ends the game before a draw can be claimed. Let the regular
-        # mate scoring path handle a check without a legal reply.
-        if (!pos.in_check(p)) { ret true; }
-        var replies: MoveList;
-        movegen.generate_legal(p, ?replies);
-        ret replies.count != 0;
+    if (p.halfmove >= 4) {
+        if (p.halfmove >= 100)            { ret is_draw_fifty(p); }
+        if (pos.search_repetition(p, ply)) { ret true; }
     }
-    if (p.halfmove >= 4 && pos.search_repetition(p, ply))   { ret true; }
     if (bb.count(pos.all(p)) == 3 && pawn_distance(p) == 0) { ret true; }
     ret eval.insufficient_material(p);
 }
 
 # most valuable victim, least valuable attacker
+#[inline("always")]
 fun capture_score(p: *Position, m: Move) i64 {
     var victim: u8 = pos.PAWN;
     if (mv.flag(m) != mv.EP_CAPTURE) { victim = pos.kind_of(p.board[mv.to(m)]); }
@@ -833,6 +854,10 @@ val LOSING_CAPTURE: i64 = 0 - 50000000;
 
 # Previous moves select two rows of the continuation table. Those rows,
 # the killers and the counter move are fixed until the first move is tried.
+#[param("s", "ref")]
+#[param("p", "ref")]
+#[param("list", "ref")]
+#[param("scores", "apart")]
 fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move: Move, ply: i64) {
     val count: i64 = list.count;
     if (count == 0) { ret; }
@@ -877,6 +902,34 @@ fun exchange_score(p: *Position, m: Move) i64 {
     ret LOSING_CAPTURE + gain;
 }
 
+#[cold]
+fun score_quiet_one(s: *Search, p: *Position, m: Move, ply: i64) i32 {
+    if (m == s.killers[ply][0])    { ret 700000000; }
+    if (m == s.killers[ply][1])    { ret 600000000; }
+    if (m == counter_slot(s, ply)) { ret 550000000; }
+    ret quiet_history(s, ply, p.board[mv.from(m)], mv.to(m))::i32;
+}
+
+# Specialized scorer for non-check quiescence (captures and promotions only):
+# avoids loading killers, counter move, and continuation history pointers on
+# the 99.9%+ of quiesce moves that are captures or queen promotions.
+#[param("s", "ref")]
+#[param("p", "ref")]
+#[param("list", "ref")]
+#[param("scores", "apart")]
+fun score_qmoves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move: Move, ply: i64) {
+    val count: i64 = list.count;
+    var i:     i64 = 0;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (m == tt_move)                                            { scores[i] = 1000000000; }
+        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
+        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m)::i32; }
+        or                                                           { scores[i] = score_quiet_one(s, p, m, ply); }
+        i = i + 1;
+    }
+}
+
 # the square the moving piece ends on: the move's own, but a castling king's is on the g- or c-file (a castling move's
 # `to` is its rook's square)
 fun landing(m: Move) i64 {
@@ -907,6 +960,7 @@ rec Frame {
 #[align(64)]
 var FRAMES: [nn.STACK_COUNT * MAX_PLY]Frame;
 
+#[inline("always")]
 fun frame(s: *Search, ply: i64) *Frame {
     ret ?FRAMES[s.thread_id * MAX_PLY + ply];
 }
@@ -915,6 +969,8 @@ fun frame(s: *Search, ply: i64) *Frame {
 # The count and the best score so far are held in locals: mach 6.5 reloads
 # both from memory every iteration though nothing in the loop stores, and
 # holding them here is 3.9% of the whole engine's speed (SPEED-PICK).
+#[param("list", "mut")]
+#[param("scores", "apart")]
 fun pick(list: *MoveList, scores: *i32, index: i64) {
     var best:  i64 = index;
     var top:   i32 = scores[index];
@@ -940,6 +996,7 @@ fun pick(list: *MoveList, scores: *i32, index: i64) {
 
 # whether the side to move is in check: the parent's note when it left one
 # (Search.known_check), worked out here otherwise
+#[inline("always")]
 fun check_at(p: *Position, noted: i64) bool {
     if (noted != 0) { ret noted == 2; }
     ret pos.in_check(p);
@@ -1001,59 +1058,66 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val list:   *MoveList = ?own.list;
     val scores: *i32      = ?own.scores[0];
     movegen.generate(p, list, !in_check);
-    score_moves(s, p, list, scores, tt_move, ply);
-    var i: i64 = 0;
 
     var best:      i64  = stand;
     var best_move: Move = mv.NONE;
     var legal:     i64  = 0;
-    val pins:      u64  = pos.pinned(p, p.side);
-    i = 0;
-    for (i < list.count) {
-        pick(list, scores, i);
-        val m: Move = list.moves[i];
-        # losing captures do not improve a quiescence score, and searching them
-        # is most of the work in a noisy position. score_moves already ran the
-        # exchange for every capture and put the losing ones below
-        # LOSING_CAPTURE; only the table's move and promotions were scored
-        # without it, so only they are exchanged again here.
-        if (!in_check && mv.is_capture(m)) {
-            var losing: bool = scores[i]::i64 < LOSING_CAPTURE;
-            if (m == tt_move || mv.is_promotion(m)) { losing = see.evaluate(p, m) < 0; }
-            if (losing) {
+    if (list.count > 0) {
+        if (!in_check) { score_qmoves(s, p, list, scores, tt_move, ply); }
+        or             { score_moves(s, p, list, scores, tt_move, ply); }
+        var pins:       u64  = 0;
+        var pins_ready: bool = in_check;
+        var i:          i64  = 0;
+        for (i < list.count) {
+            pick(list, scores, i);
+            val m: Move = list.moves[i];
+            # losing captures do not improve a quiescence score, and searching them
+            # is most of the work in a noisy position. score_moves already ran the
+            # exchange for every capture and put the losing ones below
+            # LOSING_CAPTURE; only the table's move and promotions were scored
+            # without it, so only they are exchanged again here.
+            if (!in_check && mv.is_capture(m)) {
+                var losing: bool = scores[i]::i64 < LOSING_CAPTURE;
+                if (m == tt_move || mv.is_promotion(m)) { losing = !see.is_winning(p, m); }
+                if (losing) {
+                    i = i + 1;
+                    cnt;
+                }
+            }
+            # delta pruning: even winning this piece outright would not reach alpha
+            if (!in_check && !mv.is_promotion(m) && p.board[mv.to(m)] != pos.EMPTY) {
+                val gain: i64 = see.piece_value(pos.kind_of(p.board[mv.to(m)]));
+                if (stand + gain + QS_DELTA < alpha) {
+                    i = i + 1;
+                    cnt;
+                }
+            }
+            if (!pins_ready) {
+                pins       = pos.pinned(p, p.side);
+                pins_ready = true;
+            }
+            val test: bool = pos.needs_test(p, m, pins, in_check);
+            pos.make(p, m);
+            if (test && pos.left_in_check(p)) {
+                pos.unmake(p);
                 i = i + 1;
                 cnt;
             }
-        }
-        # delta pruning: even winning this piece outright would not reach alpha
-        if (!in_check && !mv.is_promotion(m) && p.board[mv.to(m)] != pos.EMPTY) {
-            val gain: i64 = see.piece_value(pos.kind_of(p.board[mv.to(m)]));
-            if (stand + gain + QS_DELTA < alpha) {
-                i = i + 1;
-                cnt;
-            }
-        }
-        val test: bool = pos.needs_test(p, m, pins, in_check);
-        pos.make(p, m);
-        if (test && pos.left_in_check(p)) {
+            legal = legal + 1;
+            val score: i64 = 0 - quiesce(s, p, 0 - beta, 0 - alpha, ply + 1);
             pos.unmake(p);
-            i = i + 1;
-            cnt;
-        }
-        legal = legal + 1;
-        val score: i64 = 0 - quiesce(s, p, 0 - beta, 0 - alpha, ply + 1);
-        pos.unmake(p);
-        if (s.stop != 0) { ret 0; }
-        if (score > best) {
-            best      = score;
-            best_move = m;
-            if (score > alpha) { alpha = score; }
-            if (alpha >= beta) {
-                if (!protected) { tt.store(pos.search_key(p), m, table_score(best, ply), 0, tt.LOWER); }
-                ret best;
+            if (s.stop != 0) { ret 0; }
+            if (score > best) {
+                best      = score;
+                best_move = m;
+                if (score > alpha) { alpha = score; }
+                if (alpha >= beta) {
+                    if (!protected) { tt.store(pos.search_key(p), m, table_score(best, ply), 0, tt.LOWER); }
+                    ret best;
+                }
             }
+            i = i + 1;
         }
-        i = i + 1;
     }
     if (in_check && legal == 0) { ret 0 - MATE + ply; }
     if (!protected) {
@@ -1065,6 +1129,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
 }
 
 # a score as the table holds it: mates counted from the root, not from here
+#[inline("always")]
 fun table_score(score: i64, ply: i64) i64 {
     if (score > MATE_FOUND)     { ret score + ply; }
     if (score < 0 - MATE_FOUND) { ret score - ply; }
@@ -1275,7 +1340,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         for (c < caps.count) {
             val m: Move = caps.moves[c];
             c = c + 1;
-            if (see.evaluate(p, m) < 0) { cnt; }
+            if (!see.is_winning(p, m)) { cnt; }
             val test: bool = pos.needs_test(p, m, cap_pins, false);
             pos.make(p, m);
             if (test && pos.left_in_check(p)) {
@@ -1538,6 +1603,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
 }
 
 # whether the side has anything but pawns, for the null-move zugzwang guard
+#[inline("always")]
 fun has_pieces(p: *Position, color: u8) bool {
     ret (p.pieces[pos.code(color, pos.KNIGHT)] | p.pieces[pos.code(color, pos.BISHOP)]
         | p.pieces[pos.code(color, pos.ROOK)] | p.pieces[pos.code(color, pos.QUEEN)]) != 0;

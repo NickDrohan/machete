@@ -25,31 +25,38 @@ pub val EP_CAPTURE:    u32 = 5;
 pub val PROMO:         u32 = 8;
 pub val PROMO_CAPTURE: u32 = 12;
 
+#[inline("always")]
 pub fun make(from: i64, to: i64, flag: u32) Move {
     ret from::u32 | (to::u32 << 6) | (flag << 12);
 }
 
+#[inline("always")]
 pub fun from(m: Move) i64 {
     ret (m & 63)::i64;
 }
 
+#[inline("always")]
 pub fun to(m: Move) i64 {
     ret ((m >> 6) & 63)::i64;
 }
 
+#[inline("always")]
 pub fun flag(m: Move) u32 {
     ret (m >> 12) & 15;
 }
 
+#[inline("always")]
 pub fun is_capture(m: Move) bool {
     ret (flag(m) & 4) != 0;
 }
 
+#[inline("always")]
 pub fun is_promotion(m: Move) bool {
     ret (flag(m) & 8) != 0;
 }
 
 # piece type a promotion creates: 1 knight, 2 bishop, 3 rook, 4 queen
+#[inline("always")]
 pub fun promotion_type(m: Move) u8 {
     ret ((flag(m) & 3) + 1)::u8;
 }

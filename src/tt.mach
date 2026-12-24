@@ -128,11 +128,13 @@ pub fun new_search() {
 
 # move in the low 32 bits, then score (16, biased), depth (8), flag (2) and
 # the generation that wrote it (6)
+#[inline("always")]
 fun pack(move: Move, score: i64, depth: i64, flag: u8) u64 {
     val biased: u64 = (score + 32768)::u64 & 0xFFFF;
     ret move::u64 | (biased << 32) | ((depth::u64 & 0xFF) << 48) | ((flag::u64 & 3) << 56) | (GENERATION << 58);
 }
 
+#[inline("always")]
 fun unpack(data: u64, out: *Entry) {
     out.move  = (data & 0xFFFFFFFF)::u32;
     out.score = ((data >> 32) & 0xFFFF)::i64 - 32768;
@@ -142,6 +144,7 @@ fun unpack(data: u64, out: *Entry) {
 
 # how much an entry is worth keeping: its depth, less four per search since
 # it was written; an empty slot is worth nothing at all
+#[inline("always")]
 fun worth(e: *Slot) i64 {
     val data: u64 = e.data;
     if (data == 0 && e.guard == 0) { ret 0 - 1000; }
@@ -169,11 +172,13 @@ pub fun clear() {
 }
 
 # the first slot of the bucket a key belongs to
+#[inline("always")]
 fun bucket(key: u64) i64 {
     ret (key & (BUCKETS - 1)::u64)::i64 * WAYS;
 }
 
 # the line a key's bucket is on, for make to ask for as soon as it knows the key (position.make)
+#[inline("always")]
 pub fun line(key: u64) *u8 {
     if (TABLE == nil) { ret nil; }
     ret (?TABLE[bucket(key)])::*u8;
@@ -181,11 +186,12 @@ pub fun line(key: u64) *u8 {
 
 # copy the entry for key into out; false when this position is not stored, or
 # when its slot was caught mid-write by another thread
+#[param("out", "apart")]
 pub fun probe(key: u64, out: *Entry) bool {
-    val first: i64 = bucket(key);
-    var way:   i64 = 0;
+    val base: *Slot = ?TABLE[bucket(key)];
+    var way:  i64   = 0;
     for (way < WAYS) {
-        val e:    *Slot = ?TABLE[first + way];
+        val e:    *Slot = ?base[way];
         val data: u64   = e.data;
         if ((e.guard ^ data) == key) {
             out.key = key;
@@ -200,28 +206,28 @@ pub fun probe(key: u64, out: *Entry) bool {
 # the position's own slot keeps the deeper search unless this one is exact;
 # a position new to the bucket takes the slot worth least
 pub fun store(key: u64, move: Move, score: i64, depth: i64, flag: u8) {
-    val first:  i64 = bucket(key);
-    var victim: i64 = first;
-    var least:  i64 = 1000000;
-    var way:    i64 = 0;
+    val base:   *Slot = ?TABLE[bucket(key)];
+    var victim: *Slot = base;
+    var least:  i64   = 1000000;
+    var way:    i64   = 0;
     for (way < WAYS) {
-        val e:       *Slot = ?TABLE[first + way];
+        val e:       *Slot = ?base[way];
         val current: u64   = e.data;
         if ((e.guard ^ current) == key) {
             if (flag != EXACT && depth < ((current >> 48) & 0xFF)::i64) { ret; }
-            victim = first + way;
+            victim = e;
             brk;
         }
         val value: i64 = worth(e);
         if (value < least) {
             least  = value;
-            victim = first + way;
+            victim = e;
         }
         way = way + 1;
     }
     val data: u64 = pack(move, score, depth, flag);
-    TABLE[victim].data  = data;
-    TABLE[victim].guard = key ^ data;
+    victim.data  = data;
+    victim.guard = key ^ data;
 }
 
 test stores_probes_prefers_depth {

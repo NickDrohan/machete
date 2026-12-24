@@ -99,6 +99,10 @@ pub var Z_EP:     [8]u64;
 # the squares strictly between two squares on one rank, file or diagonal,
 # and nothing for two squares on no common line
 var BETWEEN: [64][64]u64;
+#[align(64)]
+pub var ROOK_RAYS:   [64]u64;
+#[align(64)]
+pub var BISHOP_RAYS: [64]u64;
 
 var ready: i64 = 0;
 
@@ -120,13 +124,17 @@ pub fun init() {
     kpk.init();
     var from: i64 = 0;
     for (from < 64) {
+        val r_ray: u64 = magic.rook(from, 0);
+        val b_ray: u64 = magic.bishop(from, 0);
+        ROOK_RAYS[from]   = r_ray;
+        BISHOP_RAYS[from] = b_ray;
         var to: i64 = 0;
         for (to < 64) {
             BETWEEN[from][to] = 0;
-            if (from != to && (magic.rook(from, 0) & bb.bit(to)) != 0) {
+            if (from != to && (r_ray & bb.bit(to)) != 0) {
                 BETWEEN[from][to] = magic.rook(from, bb.bit(to)) & magic.rook(to, bb.bit(from));
             }
-            or (from != to && (magic.bishop(from, 0) & bb.bit(to)) != 0) {
+            or (from != to && (b_ray & bb.bit(to)) != 0) {
                 BETWEEN[from][to] = magic.bishop(from, bb.bit(to)) & magic.bishop(to, bb.bit(from));
             }
             to = to + 1;
@@ -156,6 +164,7 @@ pub fun init() {
     ready = 1;
 }
 
+#[inline("always")]
 pub fun code(color: u8, kind: u8) u8 {
     ret color * 6 + kind;
 }
@@ -168,22 +177,27 @@ pub fun code(color: u8, kind: u8) u8 {
 val COLOR_OF: [16]u8 = [16]u8{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2};
 val KIND_OF:  [16]u8 = [16]u8{0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3};
 
+#[inline("always")]
 pub fun color_of(pc: u8) u8 {
     ret COLOR_OF[pc::i64];
 }
 
+#[inline("always")]
 pub fun kind_of(pc: u8) u8 {
     ret KIND_OF[pc::i64];
 }
 
+#[inline("always")]
 pub fun all(p: *Position) u64 {
     ret p.occ[0] | p.occ[1];
 }
 
+#[inline("always")]
 pub fun king_square(p: *Position, color: u8) i64 {
     ret bb.lsb(p.pieces[code(color, KING)]);
 }
 
+#[inline("always")]
 fun put(p: *Position, pc: u8, sq: i64) {
     val b: u64 = bb.bit(sq);
     p.pieces[pc]        = p.pieces[pc] | b;
@@ -193,6 +207,7 @@ fun put(p: *Position, pc: u8, sq: i64) {
     if (p.accs != nil) { nn.record_change(?p.accs[p.acc_top], pc, sq, 1); }
 }
 
+#[inline("always")]
 fun remove(p: *Position, sq: i64) {
     val pc: u8  = p.board[sq];
     val b:  u64 = bb.bit(sq);
@@ -205,6 +220,7 @@ fun remove(p: *Position, sq: i64) {
 
 # Any captured piece is already gone, and castles and promotions
 # take separate paths. Both occupancy bits therefore change together.
+#[inline("always")]
 fun shift(p: *Position, from: i64, to: i64) {
     val pc:   u8  = p.board[from];
     val both: u64 = bb.bit(from) | bb.bit(to);
@@ -225,14 +241,14 @@ pub fun attacked(p: *Position, sq: i64, by: u8) bool {
     if ((attacks.PAWN[by ^ 1][sq] & p.pieces[code(by, PAWN)]) != 0) { ret true; }
     if ((attacks.KNIGHT[sq] & p.pieces[code(by, KNIGHT)]) != 0)     { ret true; }
     if ((attacks.KING[sq] & p.pieces[code(by, KING)]) != 0)         { ret true; }
-    val occ:      u64 = all(p);
     val diagonal: u64 = p.pieces[code(by, BISHOP)] | p.pieces[code(by, QUEEN)];
-    if (diagonal != 0 && (magic.bishop(sq, occ) & diagonal) != 0) { ret true; }
+    if ((BISHOP_RAYS[sq] & diagonal) != 0 && (magic.bishop(sq, all(p)) & diagonal) != 0) { ret true; }
     val straight: u64 = p.pieces[code(by, ROOK)] | p.pieces[code(by, QUEEN)];
-    if (straight != 0 && (magic.rook(sq, occ) & straight) != 0) { ret true; }
+    if ((ROOK_RAYS[sq] & straight) != 0 && (magic.rook(sq, all(p)) & straight) != 0) { ret true; }
     ret false;
 }
 
+#[inline("always")]
 pub fun in_check(p: *Position) bool {
     ret attacked(p, king_square(p, p.side), p.side ^ 1);
 }
@@ -243,8 +259,8 @@ pub fun pinned(p: *Position, color: u8) u64 {
     val them:    u8  = color ^ 1;
     val occ:     u64 = all(p);
     val queen:   u64 = p.pieces[code(them, QUEEN)];
-    var snipers: u64 = (magic.rook(king, 0) & (p.pieces[code(them, ROOK)] | queen))
-        | (magic.bishop(king, 0) & (p.pieces[code(them, BISHOP)] | queen));
+    var snipers: u64 = (ROOK_RAYS[king] & (p.pieces[code(them, ROOK)] | queen))
+        | (BISHOP_RAYS[king] & (p.pieces[code(them, BISHOP)] | queen));
     var result: u64 = 0;
     for (snipers != 0) {
         val sniper: i64 = bb.lsb(snipers);
@@ -262,6 +278,7 @@ pub fun pinned(p: *Position, color: u8) u64 {
 # a move by a piece that is not the king, not pinned (`pins`, from pinned())
 # and not capturing en passant - which removes a second piece from the board -
 # never can: nothing it vacates was shielding the king.
+#[inline("always")]
 pub fun needs_test(p: *Position, m: Move, pins: u64, in_check: bool) bool {
     if (in_check) { ret true; }
     val from: i64 = mv.from(m);
@@ -271,6 +288,7 @@ pub fun needs_test(p: *Position, m: Move, pins: u64, in_check: bool) bool {
 }
 
 # whether the side that just moved left its own king attacked
+#[inline("always")]
 pub fun left_in_check(p: *Position) bool {
     val mover: u8 = p.side ^ 1;
     ret attacked(p, king_square(p, mover), p.side);
@@ -329,11 +347,13 @@ fun castling_letter(p: *Position, r: i64) u8 {
 }
 
 # where a castling move puts the king and the rook: the g- or c-file and the f- or d-file of the king's rank
+#[inline("always")]
 pub fun castle_king_to(m: Move) i64 {
     if (mv.flag(m) == mv.KING_CASTLE) { ret (mv.from(m) & 56) + 6; }
     ret (mv.from(m) & 56) + 2;
 }
 
+#[inline("always")]
 pub fun castle_rook_to(m: Move) i64 {
     if (mv.flag(m) == mv.KING_CASTLE) { ret (mv.from(m) & 56) + 5; }
     ret (mv.from(m) & 56) + 3;
@@ -342,6 +362,7 @@ pub fun castle_rook_to(m: Move) i64 {
 # Ask for the two cache lines the next node reads first, its table bucket and its kept evaluation, as soon as its key
 # is known: each is a miss nearly every time, and there is a move's work to do before either is read. A hint: it
 # changes no result and a bad address is no fault (tt.line is nil before there is a table).
+#[inline("always")]
 fun prefetch(key: u64) {
     $if ($mach.build.arch == $mach.arch.x86_64) {
         val bucket: *u8 = tt.line(key);
@@ -377,12 +398,15 @@ pub fun make(p: *Position, m: Move) {
     val flag: u32 = mv.flag(m);
     val pc:   u8  = p.board[from];
 
-    # nn.LAYERS: the layer a side reads through belongs to the board, and only
-    # these moves can change it (men and queens for three, four or eight layers, pawns too for six)
-    var before: i64  = 0;
-    val watch:  bool = p.accs != nil && !nn.timed && nn.LAYERS != 0 && (mv.is_capture(m) != 0 || flag == mv.EP_CAPTURE || mv.is_promotion(m) != 0 || (nn.LAYERS == 6 && kind_of(pc) == PAWN));
+    # nn.LAYERS: only captures and queen promotions can change phase(men, queens)
+    var before:     i64  = 0;
+    var men_before: i64  = 0;
+    val is_cap:     bool = mv.is_capture(m);
+    val is_promo:   bool = mv.is_promotion(m);
+    val watch:      bool = p.accs != nil && !nn.timed && (is_cap || (is_promo && mv.promotion_type(m) == QUEEN));
     if (watch) {
-        before = layer(p, 0);
+        men_before = bb.count(p.occ[0] | p.occ[1]);
+        before     = nn.phase(men_before, (p.pieces[4] | p.pieces[10]) != 0);
     }
 
     p.halfmove = p.halfmove + 1;
@@ -429,9 +453,11 @@ pub fun make(p: *Position, m: Move) {
         p.key = p.key ^ Z_EP[p.ep & 7];
     }
 
-    p.key      = p.key ^ Z_CASTLE[p.castling];
-    p.castling = p.castling & p.keep[from] & p.keep[to];
-    p.key      = p.key ^ Z_CASTLE[p.castling];
+    val new_castle: u8 = p.castling & p.keep[from] & p.keep[to];
+    if (new_castle != p.castling) {
+        p.key      = p.key ^ Z_CASTLE[p.castling] ^ Z_CASTLE[new_castle];
+        p.castling = new_castle;
+    }
 
     p.side = p.side ^ 1;
     p.key  = p.key ^ Z_SIDE;
@@ -449,14 +475,18 @@ pub fun make(p: *Position, m: Move) {
     if (p.accs != nil && kind_of(pc) == KING && nn.orient(us::i64, from) != nn.orient(us::i64, king_to)) {
         nn.mark_refresh(?p.accs[p.acc_top], us::i64);
     }
-    if (watch && layer(p, 0) != before) {
-        nn.mark_refresh(?p.accs[p.acc_top], 0);
-        nn.mark_refresh(?p.accs[p.acc_top], 1);
+    if (watch) {
+        val men_after: i64 = men_before - is_cap::i64;
+        if (nn.phase(men_after, (p.pieces[4] | p.pieces[10]) != 0) != before) {
+            nn.mark_refresh(?p.accs[p.acc_top], 0);
+            nn.mark_refresh(?p.accs[p.acc_top], 1);
+        }
     }
 }
 
 # Undo restores the saved key and pops the accumulator. Only restore board
 # state here. The next make resets the child slot before it can be read.
+#[inline("always")]
 fun restore_piece(p: *Position, pc: u8, sq: i64) {
     val b: u64 = bb.bit(sq);
     p.pieces[pc]        = p.pieces[pc] | b;
@@ -464,6 +494,7 @@ fun restore_piece(p: *Position, pc: u8, sq: i64) {
     p.board[sq]         = pc;
 }
 
+#[inline("always")]
 fun lift_piece(p: *Position, sq: i64) {
     val pc: u8  = p.board[sq];
     val b:  u64 = bb.bit(sq);
@@ -595,8 +626,14 @@ pub fun turn_bank(p: *Position) i64 {
 
 # Same board, different distance to a boundary: even two positions in
 # the same bank can have different child values. Keep repetition on p.key.
+#[inline("always")]
 pub fun search_key(p: *Position) u64 {
     if (!nn.timed) { ret p.key; }
+    ret search_key_timed(p);
+}
+
+#[cold]
+fun search_key_timed(p: *Position) u64 {
     var age: i64 = p.turn_age;
     if (age > 256) { age = 256; }
     var z: u64 = (age + 2)::u64 + (p.halfmove::u64 << 9) + 0x9E3779B97F4A7C15;
