@@ -1103,14 +1103,6 @@ fun check_at(p: *Position, noted: i64) bool {
     ret pos.in_check(p);
 }
 
-# whether a tactical move could still bring a side that stands at `stand` up to alpha, with a margin
-#[inline("always")]
-fun delta_keeps(p: *Position, m: Move, stand: i64, alpha: i64) bool {
-    val victim: u8 = p.board[mv.to(m)];
-    if (mv.is_promotion(m) || victim == pos.EMPTY) { ret true; }
-    ret stand + see.piece_value(pos.kind_of(victim)) + QS_DELTA >= alpha;
-}
-
 #[align(64)]
 fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val noted: i64 = s.known_check[ply];
@@ -1172,36 +1164,14 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     var best:      i64  = stand;
     var best_move: Move = mv.NONE;
     var legal:     i64  = 0;
-    # A capture whose victim cannot lift this side to alpha will not be played (delta pruning, below). With none left
-    # the node is done, and with one left there is nothing to put in order: one look at whether it loses material does
-    # for an exchange worked out for every capture on the board.
-    var ordered: bool = true;
-    if (!in_check && list.count > 0) {
-        var live: i64 = 0;
-        var last: i64 = 0;
-        var k:    i64 = 0;
-        for (k < list.count) {
-            if (delta_keeps(p, list.moves[k], stand, alpha)) {
-                live = live + 1;
-                last = k;
-            }
-            k = k + 1;
-        }
-        if (live == 0) { list.count = 0; }
-        or (live == 1) {
-            list.moves[0] = list.moves[last];
-            list.count    = 1;
-            ordered       = false;
-        }
-    }
     if (list.count > 0) {
-        if (in_check) { score_moves(s, p, list, scores, tt_move, ply); }
-        or (ordered)  { score_qmoves(s, p, list, scores, tt_move, ply); }
+        if (!in_check) { score_qmoves(s, p, list, scores, tt_move, ply); }
+        or             { score_moves(s, p, list, scores, tt_move, ply); }
         var pins:       u64  = 0;
         var pins_ready: bool = in_check;
         var i:          i64  = 0;
         for (i < list.count) {
-            if (ordered) { pick(list, scores, i); }
+            pick(list, scores, i);
             val m: Move = list.moves[i];
             # losing captures do not improve a quiescence score, and searching them
             # is most of the work in a noisy position. score_moves already ran the
@@ -1209,18 +1179,20 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
             # LOSING_CAPTURE; only the table's move and promotions were scored
             # without it, so only they are exchanged again here.
             if (!in_check && mv.is_capture(m)) {
-                var losing: bool = false;
-                if (!ordered || m == tt_move || mv.is_promotion(m)) { losing = !see.is_winning(p, m); }
-                or                                                  { losing = score_of(scores[i]) < LOSING_CAPTURE; }
+                var losing: bool = score_of(scores[i]) < LOSING_CAPTURE;
+                if (m == tt_move || mv.is_promotion(m)) { losing = !see.is_winning(p, m); }
                 if (losing) {
                     i = i + 1;
                     cnt;
                 }
             }
             # delta pruning: even winning this piece outright would not reach alpha
-            if (!in_check && !delta_keeps(p, m, stand, alpha)) {
-                i = i + 1;
-                cnt;
+            if (!in_check && !mv.is_promotion(m) && p.board[mv.to(m)] != pos.EMPTY) {
+                val gain: i64 = see.piece_value(pos.kind_of(p.board[mv.to(m)]));
+                if (stand + gain + QS_DELTA < alpha) {
+                    i = i + 1;
+                    cnt;
+                }
             }
             if (!pins_ready) {
                 pins       = pos.pinned(p, p.side);
@@ -1290,6 +1262,50 @@ fun check_hints(p: *Position, king: i64, hints: *CheckHints) {
 fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
     val from: i64 = mv.from(m);
     ret bb.has(hints.ray, from) || bb.has(hints.direct[pos.kind_of(p.board[from])], mv.to(m));
+}
+
+# Pruning that has begun at a node goes on to its end, and skips every quiet move that cannot give check. Take all of
+# those out of the list at once, from `from` on, where picking them one by one to skip them was half of all picks. Moves
+# with equal scores are picked in an order the earlier picks' swaps decide, and those moved among the ones taken out: so
+# with two equal scores left, or too many moves to compare, the list is not touched and false returned.
+#[param("p", "ref")]
+#[param("list", "mut")]
+#[param("scores", "apart")]
+#[param("hints", "ref")]
+fun drop_pruned(p: *Position, list: *MoveList, scores: *i32, from: i64, hints: *CheckHints) bool {
+    var kept:  [12]i32;
+    var n:     i64 = 0;
+    val count: i64 = list.count;
+    var i:     i64 = from;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (mv.flag(m) > mv.DOUBLE_PUSH || may_check(p, m, hints)) {
+            if (n == 12) { ret false; }
+            val v: i32 = scores[i] >> 8;
+            var k: i64 = 0;
+            for (k < n) {
+                if (kept[k] == v) { ret false; }
+                k = k + 1;
+            }
+            kept[n] = v;
+            n       = n + 1;
+        }
+        i = i + 1;
+    }
+    var to: i64 = from;
+    i = from;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (mv.flag(m) > mv.DOUBLE_PUSH || may_check(p, m, hints)) {
+            list.moves[to] = m;
+            scores[to]     = scores[i] + (i - to)::i32;
+            to             = to + 1;
+        }
+        i = i + 1;
+    }
+    list.count = to;
+    end_scores(scores, to);
+    ret true;
 }
 
 #[align(64)]
@@ -1549,29 +1565,32 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         futile = static_eval + margin <= alpha;
     }
 
-    val pins:  u64  = pos.pinned(p, p.side);
+    val pins:  u64 = pos.pinned(p, p.side);
     var hints: CheckHints;
-    var ready: bool = false;
-    var late:  i64  = 256;
+    # 0 before pruning begins, 1 when the moves it would skip are gone, 2 when each has to be looked at (drop_pruned)
+    var pruning: i64 = 0;
+    var late:    i64 = 256;
     if (!is_pv && !in_check && !attacking && depth <= 4) { late = LMP_BASE + depth * depth; }
     i = 0;
     for (i < list.count) {
+        val prune: bool = (futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND);
+        if (prune && pruning == 0) {
+            check_hints(p, their_king, ?hints);
+            pruning = 2;
+            if (drop_pruned(p, list, scores, i, ?hints)) {
+                pruning = 1;
+                if (i >= list.count) { brk; }
+            }
+        }
         pick(list, scores, i);
         val m: Move = list.moves[i];
         if (m == excluded || (ply == 0 && s.only_count > 0 && !root_may_play(s, m))) {
             i = i + 1;
             cnt;
         }
-        val prune: bool = (futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND);
-        if (prune && mv.flag(m) <= mv.DOUBLE_PUSH) {
-            if (!ready) {
-                check_hints(p, their_king, ?hints);
-                ready = true;
-            }
-            if (!may_check(p, m, ?hints)) {
-                i = i + 1;
-                cnt;
-            }
+        if (pruning == 2 && mv.flag(m) <= mv.DOUBLE_PUSH && !may_check(p, m, ?hints)) {
+            i = i + 1;
+            cnt;
         }
         val test: bool = pos.needs_test(p, m, pins, in_check);
         pos.make(p, m);

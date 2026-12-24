@@ -1,8 +1,10 @@
 # Search, move generation and position code, 24 December 2026
 
-Six commits on 917a793 (the engine is the same at afb2d5e). **Sustained throughput rises 5.1% and every search tree is the same.** On the timed sequences Titan goes from 87.0% to 91.4% of P14. The network, its kernels and the version are untouched.
+Six commits on 917a793. **Sustained throughput rises 5.1% and every search tree is the same.** On the timed sequences Titan goes from 87.0% to 91.4% of P14. The network, its kernels and the version are untouched.
 
-| Measure, i5-8500B, one thread, 64 MiB hash | Baseline | This branch | Change |
+**What is merged.** While these were being finished, integration took a snapshot of the first five (up to `make`, c5ae7e4) with Gemini's kernels. That branch, 6d26a4e, is **6.6% faster than 917a793 (+6.0 to +7.2%) and at 93.1% of P14** ([run](raw/sustained-merged.json)), with the same trees on the same 842 searches. What was left of this work, the last commit and the removal of a shortcut the snapshot still has (`drop_pruned`), was measured again on top of it: −0.20% ± 0.16 ([three at once](raw/merged-3.json)), +0.57% ± 0.07 ([two at once](raw/merged-1.json)), and with the shortcut kept +0.02% ± 0.08 ([run](raw/merged-2.json)). That is no gain, so no further engine change is proposed. The rest of this page is about the six commits on 917a793, as they stood at b87d06a.
+
+| Measure, i5-8500B, one thread, 64 MiB hash | Baseline | Six commits | Change |
 |---|---:|---:|---:|
 | [sustained.py](../sustained.py), [first run](raw/sustained-1.json) | 1,148,426 nodes/s | 1,208,440 nodes/s | **+5.23%** (+4.90 to +5.58) |
 | the same, [second run](raw/sustained-2.json) | 1,144,923 nodes/s | 1,201,308 nodes/s | **+4.92%** (+4.40 to +5.45) |
@@ -42,7 +44,7 @@ Each was built and timed on the Mac, and every one searched the same tree. Pleas
 | One branch for each piece kind in the exchange's search for the cheapest attacker | −0.4% |
 | Two target squares a turn in move generation | −0.38% ± 0.08 ([36 rounds](raw/loo2.json)) |
 | Everything a node keeps by ply in one record on one line | 0 ([left out: +0.24% ± 0.24](raw/loo1.json)) |
-| Take all the quiet moves pruning will skip out of the list in one pass | +0.2%, noise, for 45 lines |
+| Take all the quiet moves pruning will skip out of the list in one pass (`drop_pruned`, in integration) | +0.2%, noise, for 45 lines |
 | Two or four remembered boards for each king zone | −1.3 / −1.0% |
 
 Notes for the owners of other parts:
@@ -85,6 +87,7 @@ python hot.py show ./candidate out.pcs machete.position.make
 | Binary (darwin-x86_64, release, Mach 8.24.3) | SHA-256 |
 |---|---|
 | Baseline, 917a793 | `02dc585727cbe731fa0a9d796c07fb4f990fca70b4067c88f0a492e23a0ee065` |
-| This branch | `e1a402983bad85fbbdb83bb888b2ed928f291ea0c51ae79fb14bbe5297b6ba1b` |
+| The six commits, b87d06a | `e1a402983bad85fbbdb83bb888b2ed928f291ea0c51ae79fb14bbe5297b6ba1b` |
 | Baseline with the final node count | `3f0aba9c71ac1a67e7cd5a45feb79793baeb41559339eaa61036f04f597c5a68` |
-| This branch with the final node count | `d376fc9e79ed4ed55f8b9b9726e8fd312a2ef6f2165b5acc36b1e19e2cb483c0` |
+| Integration, 6d26a4e | `7650fd6837e3a7911ccf259ebadb7cd4de90330269e9e3ee2fcdc36b973d2d2b` |
+| The six commits with the final node count | `d376fc9e79ed4ed55f8b9b9726e8fd312a2ef6f2165b5acc36b1e19e2cb483c0` |
