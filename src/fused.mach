@@ -1582,21 +1582,21 @@ pub fun capture_score_avx512(to: *i16, from: *i16, add: *i16, sub: *i16, sub2: *
 }
 
 pub rec RefreshPairCtx {
-    kept0: *i16;  # 0
-    to0:   *i16;  # 8
-    adds0: **i16; # 16
-    na0:   i64;   # 24
-    subs0: **i16; # 32
-    ns0:   i64;   # 40
-    w0:    *i16;  # 48
-    kept1: *i16;  # 56
-    to1:   *i16;  # 64
-    adds1: **i16; # 72
-    na1:   i64;   # 80
-    subs1: **i16; # 88
-    ns1:   i64;   # 96
-    w1:    *i16;  # 104
-} # 112 bytes (<= 128 B BulkMemory limit)
+    kept0: *i16;   # 0
+    to0:   *i16;   # 8
+    adds0: **i16;  # 16
+    na0:   i64;    # 24
+    subs0: **i16;  # 32
+    ns0:   i64;    # 40
+    w0:    *i16;   # 48
+    kept1: *i16;   # 56
+    to1:   *i16;   # 64
+    adds1: **i16;  # 72
+    na1:   i64;    # 80
+    subs1: **i16;  # 88
+    ns1:   i64;    # 96
+    w1:    *i16;   # 104
+}  # 112 bytes (<= 128 B BulkMemory limit)
 
 # Both halves already materialised -> one call, one reduction, one vzeroupper (AVX2).
 #[align(64)]

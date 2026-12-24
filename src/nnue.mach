@@ -155,7 +155,7 @@ pub rec Acc {
     square:  [CHANGES]i64;
     plus:    [CHANGES]i64;
     # Offset the next ply's two 4 KiB vectors by one more cache line.
-    pad:     [8]u64;
+    pad: [8]u64;
 }
 
 # set when a move reports more changes than CHANGES allows, which the ceiling
@@ -508,9 +508,9 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
 
     # Fast path: both halves already materialised (e.g. null moves) -> single pair readout.
     if (a.ready[0] != 0 && a.ready[1] != 0) {
-        val w0: *i16 = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
-        val w1: *i16 = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
-        var total: i64 = 0;
+        val w0:    *i16 = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
+        val w1:    *i16 = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+        var total: i64  = 0;
         if (AVX512) { total = fused.score_pair_avx512(?a.v[0][0], w0, ?a.v[1][0], w1); }
         or          { total = fused.score_pair_avx2(?a.v[0][0], w0, ?a.v[1][0], w1); }
         ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
@@ -980,10 +980,10 @@ fun collect_refresh_pair_same(k0: *Cached, k1: *Cached, o0: i64, o1: i64, pieces
     var ns1:   i64  = 0;
     var m:     u64  = mask;
     for (m != 0) {
-        val pc:   i64  = bb.lsb(m);
-        val now:  u64  = pieces[pc];
-        val old0: u64  = k0.pieces[pc];
-        val old1: u64  = k1.pieces[pc];
+        val pc:   i64 = bb.lsb(m);
+        val now:  u64 = pieces[pc];
+        val old0: u64 = k0.pieces[pc];
+        val old1: u64 = k1.pieces[pc];
         k0.pieces[pc] = now;
         k1.pieces[pc] = now;
         val row0: *i16 = ?bank0[pc * 64 * HIDDEN];
@@ -1082,7 +1082,7 @@ fun collect_refresh_from_mask(kept: *Cached, side: i64, o: i64, pieces: *u64, ma
         var pc_row: i64 = pc;
         if (side == 1) { pc_row = SWAPPED[pc]; }
         val row_base: *i16 = ?bank_base[pc_row * 64 * HIDDEN];
-        var add_b: u64 = now & ~old;
+        var add_b:    u64  = now & ~old;
         for (add_b != 0) {
             val sq: i64 = bb.lsb(add_b);
             added[inserts] = ?row_base[(sq ^ sq_flip) * HIDDEN];
@@ -1262,12 +1262,12 @@ pub fun reset(a: *Acc, white_king: i64, black_king: i64) {
 # both. Integer arithmetic is exact at either width, so the results are bit
 # for bit the same (tests below hold each kernel to its portable loop).
 # Set by load from kernels.detect_avx2.
-pub var AVX2: bool = false;
+pub var AVX2:   bool = false;
 pub var AVX512: bool = false;
 
 # the UCI option Avx2: false keeps the SSE2 kernels on a CPU that has AVX2,
 # so the two can be timed in one binary on one search tree
-pub var ALLOW_AVX2: bool = true;
+pub var ALLOW_AVX2:   bool = true;
 pub var ALLOW_AVX512: bool = true;
 
 pub fun allow_avx2(on: bool) {
@@ -2140,4 +2140,608 @@ test titan_cached_siblings_and_aliased_fused_carries {
     AVX2 = previous;
     forget();
     ret failure;
+}
+
+test avx512_kernels_match_the_sse2_loops {
+    if (!kernels.detect_avx512_vnni()) { ret 0; }
+    var r:     rng.Rng = rng.seeded(2026122401);
+    var from:  [HIDDEN]i16;
+    var add:   [HIDDEN]i16;
+    var sub:   [HIDDEN]i16;
+    var sub2:  [HIDDEN]i16;
+    var got:   [HIDDEN]i16;
+    var want:  [HIDDEN]i16;
+    var round: i64     = 0;
+    for (round < 80) {
+        var i: i64 = 0;
+        for (i < HIDDEN) {
+            from[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            add[i]  = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            sub[i]  = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            sub2[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            got[i]  = 0;
+            i       = i + 1;
+        }
+        kernels.copy_half_avx512(?got[0], ?from[0]);
+        i = 0;
+        for (i < HIDDEN) {
+            if (got[i] != from[i]) { ret 1; }
+            want[i] = from[i] + add[i];
+            i       = i + 1;
+        }
+        kernels.add_column_avx512(?got[0], ?add[0]);
+        i = 0;
+        for (i < HIDDEN) {
+            if (got[i] != want[i]) { ret 2; }
+            want[i] = want[i] - sub[i];
+            i       = i + 1;
+        }
+        kernels.sub_column_avx512(?got[0], ?sub[0]);
+        i = 0;
+        for (i < HIDDEN) {
+            if (got[i] != want[i]) { ret 3; }
+            i = i + 1;
+        }
+        kernels.carry_add_sub_avx512(?got[0], ?from[0], ?add[0], ?sub[0]);
+        i = 0;
+        for (i < HIDDEN) {
+            if (got[i] != want[i]) { ret 4; }
+            want[i] = want[i] - sub2[i];
+            i       = i + 1;
+        }
+        kernels.carry_add_sub_sub_avx512(?got[0], ?from[0], ?add[0], ?sub[0], ?sub2[0]);
+        i = 0;
+        for (i < HIDDEN) {
+            if (got[i] != want[i]) { ret 5; }
+            i = i + 1;
+        }
+        round = round + 1;
+    }
+    ret 0;
+}
+
+test fused_avx512_and_pair_sweeps_match_portable {
+    if (!kernels.detect_avx2()) { ret 0; }
+    val has512: bool    = kernels.detect_avx512_vnni();
+    var r:      rng.Rng = rng.seeded(2026122402);
+    var fr0:    [HIDDEN]i16;
+    var fr1:    [HIDDEN]i16;
+    var to0:    [HIDDEN]i16;
+    var to1:    [HIDDEN]i16;
+    var w0:     [HIDDEN]i16;
+    var w1:     [HIDDEN]i16;
+    var rows:   [6][HIDDEN]i16;
+    var want0:  [HIDDEN]i16;
+    var want1:  [HIDDEN]i16;
+    val edges:  [12]i16 = [12]i16{-32768, -1, 0, 1, 15, 16, 127, 128, 254, 255, 256, 32767};
+    var round:  i64     = 0;
+    for (round < 60) {
+        var i: i64 = 0;
+        for (i < HIDDEN) {
+            if (round == 0) {
+                fr0[i] = edges[i % 12];
+                fr1[i] = edges[(i + 5) % 12];
+            }
+            or (round % 2 == 0) {
+                fr0[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+                fr1[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            }
+            or {
+                fr0[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+                fr1[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+            }
+            w0[i] = (rng.below(?r, 1015)::i64 - 507)::i16;
+            w1[i] = (rng.below(?r, 1015)::i64 - 507)::i16;
+            var k: i64 = 0;
+            for (k < 6) {
+                rows[k][i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+                k          = k + 1;
+            }
+            want0[i] = fr0[i] + rows[0][i] - rows[1][i];
+            want1[i] = fr1[i] + rows[3][i] - rows[4][i];
+            i        = i + 1;
+        }
+        val sc0: i64 = screlu_portable(?fr0[0], ?w0[0]);
+        val sc1: i64 = screlu_portable(?fr1[0], ?w1[0]);
+        if (fused.score_pair_avx2(?fr0[0], ?w0[0], ?fr1[0], ?w1[0]) != sc0 + sc1) { ret 1; }
+        if (has512) {
+            if (fused.score_avx512(?fr0[0], ?w0[0]) != sc0)                             { ret 2; }
+            if (fused.score_pair_avx512(?fr0[0], ?w0[0], ?fr1[0], ?w1[0]) != sc0 + sc1) { ret 3; }
+            val step0: i64 = screlu_portable(?want0[0], ?w0[0]);
+            val step1: i64 = screlu_portable(?want1[0], ?w1[0]);
+            if (fused.step_score_avx512(?to0[0], ?fr0[0], ?rows[0][0], ?rows[1][0], ?w0[0]) != step0) { ret 4; }
+            i = 0;
+            for (i < HIDDEN) {
+                if (to0[i] != want0[i]) { ret 5; }
+                i = i + 1;
+            }
+            var dctx: fused.DualStepCtx = fused.DualStepCtx{
+                to0: ?to0[0],
+                fr0: ?fr0[0],
+                a0:  ?rows[0][0],
+                s0:  ?rows[1][0],
+                s0b: ?rows[2][0],
+                w0:  ?w0[0],
+                to1: ?to1[0],
+                fr1: ?fr1[0],
+                a1:  ?rows[3][0],
+                s1:  ?rows[4][0],
+                s1b: ?rows[5][0],
+                w1:  ?w1[0]
+            };
+            if (fused.step_score_pair_avx512(?dctx) != step0 + step1) { ret 6; }
+            i = 0;
+            for (i < HIDDEN) {
+                if (to0[i] != want0[i] || to1[i] != want1[i]) { ret 7; }
+                want0[i] = want0[i] - rows[2][i];
+                want1[i] = want1[i] - rows[5][i];
+                i        = i + 1;
+            }
+            val cap0: i64 = screlu_portable(?want0[0], ?w0[0]);
+            val cap1: i64 = screlu_portable(?want1[0], ?w1[0]);
+            if (fused.capture_score_avx512(?to0[0], ?fr0[0], ?rows[0][0], ?rows[1][0], ?rows[2][0], ?w0[0]) != cap0) {
+                ret 8;
+            }
+            if (fused.capture_score_pair_avx512(?dctx) != cap0 + cap1) { ret 9; }
+            i = 0;
+            for (i < HIDDEN) {
+                if (to0[i] != want0[i] || to1[i] != want1[i]) { ret 10; }
+                i = i + 1;
+            }
+        }
+        round = round + 1;
+    }
+    ret 0;
+}
+
+test fused_refresh_pair_and_only_kernels_match_portable {
+    if (!kernels.detect_avx2()) { ret 0; }
+    val has512: bool    = kernels.detect_avx512_vnni();
+    var r:      rng.Rng = rng.seeded(2026122403);
+    var base0:  [HIDDEN]i16;
+    var base1:  [HIDDEN]i16;
+    var kept0:  [HIDDEN]i16;
+    var kept1:  [HIDDEN]i16;
+    var to0:    [HIDDEN]i16;
+    var to1:    [HIDDEN]i16;
+    var w0:     [HIDDEN]i16;
+    var w1:     [HIDDEN]i16;
+    var want0:  [HIDDEN]i16;
+    var want1:  [HIDDEN]i16;
+    var pool:   [10][HIDDEN]i16;
+    var adds0:  [5]*i16;
+    var subs0:  [5]*i16;
+    var adds1:  [5]*i16;
+    var subs1:  [5]*i16;
+    var i:      i64     = 0;
+    for (i < HIDDEN) {
+        base0[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+        base1[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+        w0[i]    = (rng.below(?r, 1015)::i64 - 507)::i16;
+        w1[i]    = (rng.below(?r, 1015)::i64 - 507)::i16;
+        var k: i64 = 0;
+        for (k < 10) {
+            pool[k][i] = (rng.below(?r, 301)::i64 - 150)::i16;
+            k          = k + 1;
+        }
+        i = i + 1;
+    }
+    var k: i64 = 0;
+    for (k < 5) {
+        adds0[k] = ?pool[k][0];
+        subs0[k] = ?pool[5 + k][0];
+        adds1[k] = ?pool[(k + 2) % 5][0];
+        subs1[k] = ?pool[5 + ((k + 3) % 5)][0];
+        k        = k + 1;
+    }
+    var na: i64 = 0;
+    for (na <= 5) {
+        var ns: i64 = 0;
+        for (ns <= 5) {
+            val na1: i64 = (na + 2) % 6;
+            val ns1: i64 = (ns + 3) % 6;
+            i = 0;
+            for (i < HIDDEN) {
+                var v0: i16 = base0[i];
+                var v1: i16 = base1[i];
+                var a:  i64 = 0;
+                for (a < na) {
+                    v0 = v0 + adds0[a][i];
+                    a  = a + 1;
+                }
+                a = 0;
+                for (a < ns) {
+                    v0 = v0 - subs0[a][i];
+                    a  = a + 1;
+                }
+                a = 0;
+                for (a < na1) {
+                    v1 = v1 + adds1[a][i];
+                    a  = a + 1;
+                }
+                a = 0;
+                for (a < ns1) {
+                    v1 = v1 - subs1[a][i];
+                    a  = a + 1;
+                }
+                want0[i] = v0;
+                want1[i] = v1;
+                i        = i + 1;
+            }
+            val exp0: i64 = screlu_portable(?want0[0], ?w0[0]);
+            val exp1: i64 = screlu_portable(?want1[0], ?w1[0]);
+
+            # Single-half refresh_score_avx2 + refresh_only_avx2
+            i = 0;
+            for (i < HIDDEN) {
+                kept0[i] = base0[i];
+                to0[i]   = 0;
+                i        = i + 1;
+            }
+            if (fused.refresh_score_avx2(?kept0[0], ?to0[0], ?adds0[0], na, ?subs0[0], ns, ?w0[0]) != exp0) { ret 1; }
+            i = 0;
+            for (i < HIDDEN) {
+                if (kept0[i] != want0[i] || to0[i] != want0[i]) { ret 2; }
+                i = i + 1;
+            }
+
+            i = 0;
+            for (i < HIDDEN) {
+                kept0[i] = base0[i];
+                to0[i]   = 0;
+                i        = i + 1;
+            }
+            fused.refresh_only_avx2(?kept0[0], ?to0[0], ?adds0[0], na, ?subs0[0], ns);
+            i = 0;
+            for (i < HIDDEN) {
+                if (kept0[i] != want0[i] || to0[i] != want0[i]) { ret 3; }
+                i = i + 1;
+            }
+
+            # Dual-half refresh_score_pair_avx2 + refresh_only_pair_avx2
+            var rctx: fused.RefreshPairCtx = fused.RefreshPairCtx{
+                kept0: ?kept0[0],
+                to0:   ?to0[0],
+                adds0: ?adds0[0],
+                na0:   na,
+                subs0: ?subs0[0],
+                ns0:   ns,
+                w0:    ?w0[0],
+                kept1: ?kept1[0],
+                to1:   ?to1[0],
+                adds1: ?adds1[0],
+                na1:   na1,
+                subs1: ?subs1[0],
+                ns1:   ns1,
+                w1:    ?w1[0]
+            };
+            i = 0;
+            for (i < HIDDEN) {
+                kept0[i] = base0[i];
+                kept1[i] = base1[i];
+                to0[i]   = 0;
+                to1[i]   = 0;
+                i        = i + 1;
+            }
+            if (fused.refresh_score_pair_avx2(?rctx) != exp0 + exp1) { ret 4; }
+            i = 0;
+            for (i < HIDDEN) {
+                if (kept0[i] != want0[i] || to0[i] != want0[i] || kept1[i] != want1[i] || to1[i] != want1[i]) { ret 5; }
+                i = i + 1;
+            }
+            i = 0;
+            for (i < HIDDEN) {
+                kept0[i] = base0[i];
+                kept1[i] = base1[i];
+                to0[i]   = 0;
+                to1[i]   = 0;
+                i        = i + 1;
+            }
+            fused.refresh_only_pair_avx2(?rctx);
+            i = 0;
+            for (i < HIDDEN) {
+                if (kept0[i] != want0[i] || to0[i] != want0[i] || kept1[i] != want1[i] || to1[i] != want1[i]) { ret 6; }
+                i = i + 1;
+            }
+
+            if (has512) {
+                i = 0;
+                for (i < HIDDEN) {
+                    kept0[i] = base0[i];
+                    to0[i]   = 0;
+                    i        = i + 1;
+                }
+                if (fused.refresh_score_avx512(?kept0[0], ?to0[0], ?adds0[0], na, ?subs0[0], ns, ?w0[0]) != exp0) {
+                    ret 7;
+                }
+                i = 0;
+                for (i < HIDDEN) {
+                    if (kept0[i] != want0[i] || to0[i] != want0[i]) { ret 8; }
+                    i = i + 1;
+                }
+
+                i = 0;
+                for (i < HIDDEN) {
+                    kept0[i] = base0[i];
+                    to0[i]   = 0;
+                    i        = i + 1;
+                }
+                fused.refresh_only_avx512(?kept0[0], ?to0[0], ?adds0[0], na, ?subs0[0], ns);
+                i = 0;
+                for (i < HIDDEN) {
+                    if (kept0[i] != want0[i] || to0[i] != want0[i]) { ret 9; }
+                    i = i + 1;
+                }
+
+                i = 0;
+                for (i < HIDDEN) {
+                    kept0[i] = base0[i];
+                    kept1[i] = base1[i];
+                    to0[i]   = 0;
+                    to1[i]   = 0;
+                    i        = i + 1;
+                }
+                if (fused.refresh_score_pair_avx512(?rctx) != exp0 + exp1) { ret 10; }
+                i = 0;
+                for (i < HIDDEN) {
+                    if (kept0[i] != want0[i] || to0[i] != want0[i] || kept1[i] != want1[i] || to1[i] != want1[i]) {
+                        ret 11;
+                    }
+                    i = i + 1;
+                }
+
+                i = 0;
+                for (i < HIDDEN) {
+                    kept0[i] = base0[i];
+                    kept1[i] = base1[i];
+                    to0[i]   = 0;
+                    to1[i]   = 0;
+                    i        = i + 1;
+                }
+                fused.refresh_only_pair_avx512(?rctx);
+                i = 0;
+                for (i < HIDDEN) {
+                    if (kept0[i] != want0[i] || to0[i] != want0[i] || kept1[i] != want1[i] || to1[i] != want1[i]) {
+                        ret 12;
+                    }
+                    i = i + 1;
+                }
+            }
+            ns = ns + 1;
+        }
+        na = na + 1;
+    }
+    ret 0;
+}
+
+test diff_masks_match_scalar_bitboards {
+    var r:   rng.Rng = rng.seeded(2026122404);
+    var p:   [12]u64;
+    var kp0: [12]u64;
+    var kp1: [12]u64;
+    var t:   i64     = 0;
+    for (t < 300) {
+        var exp0: u64 = 0;
+        var exp1: u64 = 0;
+        var i:    i64 = 0;
+        for (i < 12) {
+            val base: u64 = rng.next(?r);
+            p[i] = base;
+            if (t == 0) {
+                kp0[i] = base;
+                kp1[i] = base;
+            }
+            or (t == 1) {
+                # Single MSB bit difference (tests neg CF on 0x8000000000000000)
+                kp0[i] = base ^ (1::u64 << 63);
+                kp1[i] = base ^ 1::u64;
+            }
+            or {
+                if (rng.below(?r, 3) == 0) { kp0[i] = base ^ (1::u64 << rng.below(?r, 64)); }
+                or                         { kp0[i] = base; }
+                if (rng.below(?r, 3) == 0) { kp1[i] = base ^ (1::u64 << rng.below(?r, 64)); }
+                or                         { kp1[i] = base; }
+            }
+            if (p[i] != kp0[i]) { exp0 = exp0 | (1::u64 << i::u64); }
+            if (p[i] != kp1[i]) { exp1 = exp1 | (1::u64 << i::u64); }
+            i = i + 1;
+        }
+        val both: u64 = fused.diff_pair_masks(?p[0], ?kp0[0], ?kp1[0]);
+        if ((both & 0xFFF) != exp0 || ((both >> 16) & 0xFFF) != exp1) { ret 1; }
+        if (fused.diff_one_mask(?p[0], ?kp0[0]) != exp0)              { ret 2; }
+        if (fused.diff_one_mask(?p[0], ?kp1[0]) != exp1)              { ret 3; }
+        t = t + 1;
+    }
+    ret 0;
+}
+
+# Verify unready-parent repair (both dual-half and single-half) across SSE2, AVX2, and AVX-512:
+# quiet, capture, and castling siblings under an unready refreshed parent must match from_scratch()
+# bit-for-bit and materialise parent.ready for subsequent siblings.
+fun verify_parent_repair_mode(use_avx2: bool, use_avx512: bool) i32 {
+    val saved_a2:   bool = AVX2;
+    val saved_a512: bool = AVX512;
+    AVX2   = use_avx2;
+    AVX512 = use_avx512;
+    forget();
+
+    # Parent position (8 pieces, no queens -> phase 7): White Ke1(4), Ra1(0), Rh1(7), Pa2(8), Pd4(27);
+    # Black Ke8(60), Pe5(36), Pc7(50).
+    var pboard:  [64]u8;
+    var ppieces: [12]u64;
+    var sq:      i64 = 0;
+    for (sq < 64) {
+        pboard[sq] = 12;
+        sq         = sq + 1;
+    }
+    pboard[4]  = 5;
+    pboard[0]  = 3;
+    pboard[7]  = 3;
+    pboard[8]  = 0;
+    pboard[27] = 0;
+    pboard[60] = 11;
+    pboard[36] = 6;
+    pboard[50] = 6;
+    sq         = 0;
+    for (sq < 64) {
+        if (pboard[sq] < 12) { ppieces[pboard[sq]::i64] = ppieces[pboard[sq]::i64] | bb.bit(sq); }
+        sq = sq + 1;
+    }
+
+    val accs: *Acc = stack(0);
+    # Case A: both halves unready at accs[0] (root barrier -> dual parent repair on first sibling)
+    defer(?accs[0]);
+    mark_refresh(?accs[0], 0);
+    mark_refresh(?accs[0], 1);
+
+    # Sibling 1: quiet move Pa2-a3 (8 -> 16)
+    var b1: [64]u8  = pboard;
+    var p1: [12]u64 = ppieces;
+    b1[8]  = 12;
+    b1[16] = 0;
+    p1[0]  = p1[0] ^ bb.bit(8) ^ bb.bit(16);
+    defer(?accs[1]);
+    record_change(?accs[1], 0, 8, 0);
+    record_change(?accs[1], 0, 16, 1);
+    val got1: i64 = evaluate(accs, 1, ?b1[0], ?p1[0], 8, 1);
+    val exp1: i64 = from_scratch(?b1[0], ?p1[0], 8, 1);
+    if (got1 != exp1) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 1;
+    }
+    if (use_avx2 && (accs[0].ready[0] == 0 || accs[0].ready[1] == 0)) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 2;
+    }
+
+    # Sibling 2: capture Pd4xe5 (remove bp@36, remove wp@27, put wp@36; men 8->7 still phase 7)
+    var b2: [64]u8  = pboard;
+    var p2: [12]u64 = ppieces;
+    b2[36] = 0;
+    b2[27] = 12;
+    p2[6]  = p2[6] ^ bb.bit(36);
+    p2[0]  = p2[0] ^ bb.bit(27) ^ bb.bit(36);
+    defer(?accs[1]);
+    record_change(?accs[1], 6, 36, 0);
+    record_change(?accs[1], 0, 27, 0);
+    record_change(?accs[1], 0, 36, 1);
+    val got2: i64 = evaluate(accs, 1, ?b2[0], ?p2[0], 7, 1);
+    val exp2: i64 = from_scratch(?b2[0], ?p2[0], 7, 1);
+    if (got2 != exp2) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 3;
+    }
+
+    # Case B: single-half unready parent (only side 0 refreshed at accs[0], side 1 ready)
+    accs[0].ready[0]   = 0;
+    accs[0].refresh[0] = 1;
+    # Sibling 3: quiet move Ra1-b1 (0 -> 1) triggers single-half repair_and_step_one on side 0
+    var b3: [64]u8  = pboard;
+    var p3: [12]u64 = ppieces;
+    b3[0] = 12;
+    b3[1] = 3;
+    p3[3] = p3[3] ^ bb.bit(0) ^ bb.bit(1);
+    defer(?accs[1]);
+    record_change(?accs[1], 3, 0, 0);
+    record_change(?accs[1], 3, 1, 1);
+    val got3: i64 = evaluate(accs, 1, ?b3[0], ?p3[0], 8, 1);
+    val exp3: i64 = from_scratch(?b3[0], ?p3[0], 8, 1);
+    if (got3 != exp3) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 4;
+    }
+    if (use_avx2 && accs[0].ready[0] == 0) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 5;
+    }
+
+    # Sibling 4: queenside castling (count == 4: remove K@4, R@0, put K@2, R@3; orient(0,4)=1 -> orient(0,2)=4)
+    accs[0].ready[0]   = 0;
+    accs[0].ready[1]   = 0;
+    accs[0].refresh[0] = 1;
+    accs[0].refresh[1] = 1;
+    var b4: [64]u8  = pboard;
+    var p4: [12]u64 = ppieces;
+    b4[4] = 12;
+    b4[0] = 12;
+    b4[2] = 5;
+    b4[3] = 3;
+    p4[5] = p4[5] ^ bb.bit(4) ^ bb.bit(2);
+    p4[3] = p4[3] ^ bb.bit(0) ^ bb.bit(3);
+    defer(?accs[1]);
+    record_change(?accs[1], 5, 4, 0);
+    record_change(?accs[1], 3, 0, 0);
+    record_change(?accs[1], 5, 2, 1);
+    record_change(?accs[1], 3, 3, 1);
+    mark_refresh(?accs[1], 0);
+    val got4: i64 = evaluate(accs, 1, ?b4[0], ?p4[0], 8, 1);
+    val exp4: i64 = from_scratch(?b4[0], ?p4[0], 8, 1);
+    if (got4 != exp4) {
+        AVX2   = saved_a2;
+        AVX512 = saved_a512;
+        ret 6;
+    }
+
+    AVX2   = saved_a2;
+    AVX512 = saved_a512;
+    ret 0;
+}
+
+test parent_repair_barrier_breaking_matches_from_scratch {
+    val was_loaded: bool = loaded;
+    val was_screlu: bool = SCRELU;
+    val was_timed:  bool = timed;
+    val was_scale:  i64  = SCALE;
+    # Populate only the banks used by phase 7 (layers 7 => banks 112..127) + output bucket 1
+    var r: rng.Rng = rng.seeded(0x71A2F9C35E11B847);
+    var i: i64     = 0;
+    for (i < HIDDEN) {
+        FEATURE_BIAS[i] = (rng.below(?r, 201)::i64 - 100)::i16;
+        i               = i + 1;
+    }
+    var bank: i64 = 112;
+    for (bank < 128) {
+        i = 0;
+        for (i < INPUTS * HIDDEN) {
+            FEATURE_WEIGHTS[bank * INPUTS * HIDDEN + i] = (rng.below(?r, 129)::i64 - 64)::i16;
+            i                                           = i + 1;
+        }
+        bank = bank + 1;
+    }
+    i = 0;
+    for (i < BUCKETS * 2 * HIDDEN) {
+        OUTPUT_WEIGHTS[i] = (rng.below(?r, 513)::i64 - 256)::i16;
+        i                 = i + 1;
+    }
+    i = 0;
+    for (i < BUCKETS) {
+        OUTPUT_BIAS[i] = (rng.below(?r, 1001)::i64 - 500)::i32;
+        i              = i + 1;
+    }
+    SCRELU = true;
+    loaded = true;
+    timed  = false;
+    SCALE  = 150;
+
+    var fail: i32 = verify_parent_repair_mode(false, false);
+    if (fail == 0 && kernels.detect_avx2()) {
+        fail = verify_parent_repair_mode(true, false);
+        if (fail != 0) { fail = fail + 20; }
+    }
+    if (fail == 0 && kernels.detect_avx512_vnni()) {
+        fail = verify_parent_repair_mode(true, true);
+        if (fail != 0) { fail = fail + 40; }
+    }
+
+    loaded = was_loaded;
+    SCRELU = was_screlu;
+    timed  = was_timed;
+    SCALE  = was_scale;
+    forget();
+    ret fail;
 }
