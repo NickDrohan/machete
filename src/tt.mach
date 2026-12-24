@@ -58,17 +58,25 @@ pub rec Entry {
     flag:  u8;
 }
 
-# A slot holds two words: everything but the key packed into one, and the key
-# xor that word. A reader recovers the key by xoring them back, so an entry
-# half-written by another thread fails to match and is simply ignored. This is
-# the standard lockless-hashing trick, and it is what lets several threads
-# share the table with no atomics on the common path.
-rec Slot {
-    guard: u64;
-    data:  u64;
+# A bucket is one cache line: four slots, and one evaluation kept for whatever position of the bucket was evaluated last.
+#
+# A slot holds everything but the key packed into 48 bits, `low` and `high`, and `guard`, the key xor those bits. A
+# reader recovers the 48 bits by xoring the key back and compares them with the ones stored, so an entry half-written by
+# another thread fails to match and is simply ignored. This is the standard lockless-hashing trick, and it is what lets
+# several threads share the table with no atomics on the common path.
+#
+# `kept` is the network's output for one position (kept_output). It is here, and not in a table of its own as it first
+# was, because every node reads both: one line to fetch, and one address to translate, where there were two. In a table
+# of any size the translation alone is a trip to memory, and a prefetch waits for it: with the table at 64 MB a tenth of
+# the engine's time went on it.
+rec Bucket {
+    guard: [4]u64;
+    low:   [4]u32;
+    high:  [4]u16;
+    kept:  u64;
 }
 
-var TABLE: *Slot = nil;
+var TABLE: *Bucket = nil;
 
 # the operating system's pages, which come zeroed: a new table is empty
 var PAGES:       allocator.Allocator;
@@ -96,14 +104,14 @@ pub fun resize(megabytes: i64) i64 {
     }
     # the old table goes first: holding both at once is twice the memory
     if (TABLE != nil) {
-        val freed: err[allocator.Error] = allocator.deallocate[Slot](?PAGES, TABLE, ENTRIES::usize);
+        val freed: err[allocator.Error] = allocator.deallocate[Bucket](?PAGES, TABLE, BUCKETS::usize);
         TABLE     = nil;
         ENTRIES   = 0;
         MEGABYTES = 0;
     }
     for (size >= 1) {
-        val slots: i64                         = size * 1048576 / 16;
-        val got:   res[*Slot, allocator.Error] = allocator.zallocate[Slot](?PAGES, slots::usize);
+        val slots: i64                           = size * 1048576 / 16;
+        val got:   res[*Bucket, allocator.Error] = allocator.zallocate[Bucket](?PAGES, (slots / WAYS)::usize);
         if (sel got.err) {
             size = size / 2;
             cnt;
@@ -126,30 +134,36 @@ pub fun new_search() {
     GENERATION = (GENERATION + 1) & 63;
 }
 
-# move in the low 32 bits, then score (16, biased), depth (8), flag (2) and
+# move in the low 16 bits, then score (16, biased), depth (8), flag (2) and
 # the generation that wrote it (6)
 #[inline("always")]
 fun pack(move: Move, score: i64, depth: i64, flag: u8) u64 {
     val biased: u64 = (score + 32768)::u64 & 0xFFFF;
-    ret move::u64 | (biased << 32) | ((depth::u64 & 0xFF) << 48) | ((flag::u64 & 3) << 56) | (GENERATION << 58);
+    ret (move::u64 & 0xFFFF) | (biased << 16) | ((depth::u64 & 0xFF) << 32) | ((flag::u64 & 3) << 40) | (GENERATION << 42);
 }
 
 #[inline("always")]
 fun unpack(data: u64, out: *Entry) {
-    out.move  = (data & 0xFFFFFFFF)::u32;
-    out.score = ((data >> 32) & 0xFFFF)::i64 - 32768;
-    out.depth = ((data >> 48) & 0xFF)::i64;
-    out.flag  = ((data >> 56) & 3)::u8;
+    out.move  = (data & 0xFFFF)::u32;
+    out.score = ((data >> 16) & 0xFFFF)::i64 - 32768;
+    out.depth = ((data >> 32) & 0xFF)::i64;
+    out.flag  = ((data >> 40) & 3)::u8;
 }
 
 # how much an entry is worth keeping: its depth, less four per search since
 # it was written; an empty slot is worth nothing at all
 #[inline("always")]
-fun worth(e: *Slot) i64 {
-    val data: u64 = e.data;
-    if (data == 0 && e.guard == 0) { ret 0 - 1000; }
-    val age: i64 = ((GENERATION - (data >> 58)) & 63)::i64;
-    ret ((data >> 48) & 0xFF)::i64 - 4 * age;
+fun worth(b: *Bucket, way: i64) i64 {
+    val high: u64 = b.high[way]::u64;
+    if (high == 0 && b.low[way] == 0 && b.guard[way] == 0) { ret 0 - 1000; }
+    val age: i64 = ((GENERATION - (high >> 10)) & 63)::i64;
+    ret (high & 0xFF)::i64 - 4 * age;
+}
+
+# whether a slot holds what the key and its guard say it does: x is their xor
+#[inline("always")]
+fun holds(b: *Bucket, way: i64, x: u64) bool {
+    ret (x >> 48) == 0 && b.low[way] == (x & 0xFFFFFFFF)::u32 && b.high[way]::u64 == x >> 32;
 }
 
 # a table to search with: the default size the first time a search asks
@@ -162,19 +176,55 @@ pub fun clear() {
         resize(DEFAULT_MEGABYTES);
         ret;
     }
-    var i: i64 = 0;
-    for (i < ENTRIES) {
-        TABLE[i].guard = 0;
-        TABLE[i].data  = 0;
-        i              = i + 1;
+    val words: *u64 = TABLE::*u64;
+    var i:     i64  = 0;
+    for (i < BUCKETS * 8) {
+        words[i] = 0;
+        i        = i + 1;
     }
     GENERATION = 0;
 }
 
-# the first slot of the bucket a key belongs to
+# the bucket a key belongs to
 #[inline("always")]
 fun bucket(key: u64) i64 {
-    ret (key & (BUCKETS - 1)::u64)::i64 * WAYS;
+    ret (key & (BUCKETS - 1)::u64)::i64;
+}
+
+# The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
+# position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
+# node searches a quarter of all evaluations were of a position evaluated before, and a fifth in 1,000,000 node ones,
+# each costing up to four 4 KB weight rows and two multiplies a lane. So every output is kept, one word a bucket: the
+# key's high 48 bits and the score.
+#
+# The bucket is the key's low bits, 16 of them at least (a smaller table keeps none), so a match is a match of all 64:
+# what the table asks before it trusts a score. A word is read and written whole, so search threads share it with no
+# locks: a reader sees one evaluation or another, never a mixture. A score that does not fit is not kept.
+val KEEPS: i64 = 65536;
+
+# the output kept for this key, into out; false when there is none
+#[inline("always")]
+pub fun kept_output(key: u64, out: *i64) bool {
+    if (TABLE == nil) { ret false; }
+    val word: u64 = TABLE[bucket(key)].kept;
+    if (word == 0 || ((word ^ key) >> 16) != 0) { ret false; }
+    @out = (word & 0xFFFF)::i64 - 32768;
+    ret true;
+}
+
+#[inline("always")]
+pub fun keep_output(key: u64, score: i64) {
+    if (BUCKETS < KEEPS || score < 0 - 32767 || score > 32767) { ret; }
+    TABLE[bucket(key)].kept = (key & ~(0xFFFF::u64)) | (score + 32768)::u64;
+}
+
+# forget every kept output: they were another network's
+pub fun forget_outputs() {
+    var i: i64 = 0;
+    for (i < BUCKETS) {
+        TABLE[i].kept = 0;
+        i             = i + 1;
+    }
 }
 
 # the line a key's bucket is on, for make to ask for as soon as it knows the key (position.make)
@@ -189,14 +239,13 @@ pub fun line(key: u64) *u8 {
 #[param("out", "apart")]
 #[inline("always")]
 pub fun probe(key: u64, out: *Entry) bool {
-    val base: *Slot = ?TABLE[bucket(key)];
-    var way:  i64   = 0;
+    val b:   *Bucket = ?TABLE[bucket(key)];
+    var way: i64     = 0;
     for (way < WAYS) {
-        val e:    *Slot = ?base[way];
-        val data: u64   = e.data;
-        if ((e.guard ^ data) == key) {
+        val x: u64 = b.guard[way] ^ key;
+        if (holds(b, way, x)) {
             out.key = key;
-            unpack(data, out);
+            unpack(x, out);
             ret true;
         }
         way = way + 1;
@@ -207,28 +256,27 @@ pub fun probe(key: u64, out: *Entry) bool {
 # the position's own slot keeps the deeper search unless this one is exact;
 # a position new to the bucket takes the slot worth least
 pub fun store(key: u64, move: Move, score: i64, depth: i64, flag: u8) {
-    val base:   *Slot = ?TABLE[bucket(key)];
-    var victim: *Slot = base;
-    var least:  i64   = 1000000;
-    var way:    i64   = 0;
+    val b:      *Bucket = ?TABLE[bucket(key)];
+    var victim: i64     = 0;
+    var least:  i64     = 1000000;
+    var way:    i64     = 0;
     for (way < WAYS) {
-        val e:       *Slot = ?base[way];
-        val current: u64   = e.data;
-        if ((e.guard ^ current) == key) {
-            if (flag != EXACT && depth < ((current >> 48) & 0xFF)::i64) { ret; }
-            victim = e;
+        if (holds(b, way, b.guard[way] ^ key)) {
+            if (flag != EXACT && depth < (b.high[way] & 0xFF)::i64) { ret; }
+            victim = way;
             brk;
         }
-        val value: i64 = worth(e);
+        val value: i64 = worth(b, way);
         if (value < least) {
             least  = value;
-            victim = e;
+            victim = way;
         }
         way = way + 1;
     }
     val data: u64 = pack(move, score, depth, flag);
-    victim.data  = data;
-    victim.guard = key ^ data;
+    b.low[victim]   = (data & 0xFFFFFFFF)::u32;
+    b.high[victim]  = (data >> 32)::u16;
+    b.guard[victim] = key ^ data;
 }
 
 test stores_probes_prefers_depth {
@@ -280,8 +328,8 @@ test stores_probes_prefers_depth {
     # returned: this is the property the guard word exists for
     var way: i64 = 0;
     for (way < WAYS) {
-        TABLE[bucket(78) + way].data = TABLE[bucket(78) + way].data ^ 0x1234;
-        way                          = way + 1;
+        TABLE[bucket(78)].low[way] = TABLE[bucket(78)].low[way] ^ 0x1234;
+        way                        = way + 1;
     }
     if (probe(78, ?out)) { ret 10; }
     ret 0;
@@ -304,6 +352,61 @@ test resizes_to_a_power_of_two_and_starts_empty {
     if (!probe(far, ?out) || out.score != 9) { ret 6; }
     # asking for the size it has empties it
     if (resize(1024) != 1024 || probe(far, ?out))       { ret 7; }
+    if (resize(DEFAULT_MEGABYTES) != DEFAULT_MEGABYTES) { ret 8; }
+    ret 0;
+}
+
+# a kept output is the one written for the key, and another key of the same entry does not read it
+test a_kept_output_answers_only_its_own_key {
+    var got: i64 = 0;
+    val key: u64 = 0x9E3779B97F4A7C15;
+    clear();
+    forget_outputs();
+    if (kept_output(key, ?got)) { ret 1; }
+    keep_output(key, 0 - 1234);
+    if (!kept_output(key, ?got) || got != 0 - 1234)                                                                       { ret 2; }
+    if (kept_output(key ^ (1::u64 << 63), ?got) || kept_output(key ^ (1::u64 << 20), ?got) || kept_output(key ^ 1, ?got)) { ret 3; }
+    # a score of 16 bits' lowest value would read as an empty entry for key 0, and past them does not fit: not kept
+    keep_output(0, 0 - 32768);
+    if (kept_output(0, ?got)) { ret 4; }
+    keep_output(key, 40000);
+    if (!kept_output(key, ?got) || got != 0 - 1234) { ret 5; }
+    keep_output(key, 32767);
+    if (!kept_output(key, ?got) || got != 32767) { ret 6; }
+    forget_outputs();
+    if (kept_output(key, ?got)) { ret 7; }
+    ret 0;
+}
+
+# entries and a kept output share a bucket without touching one another, clear() empties both, and a table too small for
+# its index to complete the key keeps no outputs
+test entries_and_kept_outputs_share_a_bucket {
+    clear();
+    var out: Entry;
+    var got: i64 = 0;
+    val key: u64 = 0x1234567890ABCDEF;
+    store(key, mv.make(12, 28, mv.QUIET), -77, 200, LOWER);
+    var i: i64 = 1;
+    for (i < 4) {
+        store(key ^ (i::u64 << 40), mv.make(i, 63, mv.PROMO_CAPTURE + 3), i, i, UPPER);
+        i = i + 1;
+    }
+    keep_output(key ^ (9::u64 << 50), 321);
+    if (!probe(key, ?out) || out.score != -77 || out.depth != 200 || out.flag != LOWER || out.move != mv.make(12, 28, mv.QUIET)) { ret 1; }
+    i = 1;
+    for (i < 4) {
+        if (!probe(key ^ (i::u64 << 40), ?out) || out.score != i || out.depth != i || out.move != mv.make(i, 63, mv.PROMO_CAPTURE + 3)) { ret 2; }
+        i = i + 1;
+    }
+    if (kept_output(key, ?got) || !kept_output(key ^ (9::u64 << 50), ?got) || got != 321) { ret 3; }
+    forget_outputs();
+    if (kept_output(key ^ (9::u64 << 50), ?got) || !probe(key, ?out)) { ret 4; }
+    keep_output(key, 5);
+    clear();
+    if (kept_output(key, ?got) || probe(key, ?out)) { ret 5; }
+    if (resize(1) != 1)                             { ret 6; }
+    keep_output(key, 5);
+    if (kept_output(key, ?got))                         { ret 7; }
     if (resize(DEFAULT_MEGABYTES) != DEFAULT_MEGABYTES) { ret 8; }
     ret 0;
 }

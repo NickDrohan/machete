@@ -361,19 +361,16 @@ pub fun castle_rook_to(m: Move) i64 {
     ret (mv.from(m) & 56) + 3;
 }
 
-# Ask for the two cache lines the next node reads first, its table bucket and its kept evaluation, as soon as its key
-# is known: each is a miss nearly every time, and there is a move's work to do before either is read. A hint: it
-# changes no result and a bad address is no fault (tt.line is nil before there is a table).
+# Ask for the cache line the next node reads first, its table bucket with the evaluation kept there, as soon as its key
+# is known: it is a miss nearly every time, and there is a move's work to do before it is read. A hint: it changes no
+# result and a bad address is no fault (tt.line is nil before there is a table).
 #[inline("always")]
 fun prefetch(key: u64) {
     $if ($mach.build.arch == $mach.arch.x86_64) {
         val bucket: *u8 = tt.line(key);
-        val kept:   *u8 = nn.output_line(key);
         asm x86-64 {
             mov rax, {bucket}
-            mov rdx, {kept}
             prefetcht0 [rax]
-            prefetcht0 [rdx]
         }
     }
 }

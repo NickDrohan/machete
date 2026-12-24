@@ -45,6 +45,7 @@ use bb: machete.bitboard;
 use machete.fused;
 use machete.kernels;
 use machete.rng;
+use machete.tt;
 
 use fs:       std.filesystem;
 use io_error: std.io.error;
@@ -217,49 +218,6 @@ val READINGS: i64 = KING_BUCKETS * 2;
 var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
 #[align(64)]
 var DELTAS:   [STACK_COUNT]RowDelta;
-
-# The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
-# position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
-# node searches a quarter of all evaluations were of a position evaluated before, and a fifth in 1,000,000 node ones,
-# each costing up to four 4 KB weight rows and two multiplies a lane. So every output is kept, one word an entry: the
-# key's high 48 bits and the score. 32 MB, one table for all threads.
-#
-# The index is the key's low 22 bits and the word holds its high 48, so a match is a match of all 64 bits: what the
-# transposition table asks before it trusts a score. A word is read and written whole, so search threads share the
-# cache with no locks: a reader sees one entry or another, never a mixture. A score that does not fit is not kept.
-val KEPT:    i64 = 4194304;
-#[align(64)]
-var OUTPUTS: [KEPT]u64;
-
-# forget every kept output: another network's, or, at ucinewgame, another game's, as the transposition table is
-pub fun forget_outputs() {
-    var i: i64 = 0;
-    for (i < KEPT) {
-        OUTPUTS[i] = 0;
-        i          = i + 1;
-    }
-}
-
-# the line a key's kept output is on (position.make)
-#[inline("always")]
-pub fun output_line(key: u64) *u8 {
-    ret (?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8;
-}
-
-# the output kept for this key, into out; false when there is none
-#[inline("always")]
-pub fun kept_output(key: u64, out: *i64) bool {
-    val word: u64 = OUTPUTS[(key & (KEPT - 1)::u64)::i64];
-    if (word == 0 || ((word ^ key) >> 16) != 0) { ret false; }
-    @out = (word & 0xFFFF)::i64 - 32768;
-    ret true;
-}
-
-#[inline("always")]
-pub fun keep_output(key: u64, score: i64) {
-    if (score < 0 - 32767 || score > 32767) { ret; }
-    OUTPUTS[(key & (KEPT - 1)::u64)::i64] = (key & ~(0xFFFF::u64)) | (score + 32768)::u64;
-}
 
 # every kept half is for the weights loaded when it was built
 fun forget() {
@@ -1154,7 +1112,7 @@ pub fun load(path: str) bool {
     loaded = false;
     timed  = false;
     forget();
-    forget_outputs();
+    tt.forget_outputs();
     val opened: res[fs.File, io_error.Error] = fs.open(path);
     if (sel opened.err) { ret false; }
     var f:    fs.File             = opened.ok;
@@ -1304,27 +1262,6 @@ test fused_sweeps_match_the_plain_loops {
         }
         round = round + 1;
     }
-    ret 0;
-}
-
-# a kept output is the one written for the key, and another key of the same entry does not read it
-test a_kept_output_answers_only_its_own_key {
-    var got: i64 = 0;
-    val key: u64 = 0x9E3779B97F4A7C15;
-    forget_outputs();
-    if (kept_output(key, ?got)) { ret 1; }
-    keep_output(key, 0 - 1234);
-    if (!kept_output(key, ?got) || got != 0 - 1234)                                                                       { ret 2; }
-    if (kept_output(key ^ (1::u64 << 63), ?got) || kept_output(key ^ (1::u64 << 22), ?got) || kept_output(key ^ 1, ?got)) { ret 3; }
-    # a score of 16 bits' lowest value would read as an empty entry for key 0, and past them does not fit: not kept
-    keep_output(0, 0 - 32768);
-    if (kept_output(0, ?got)) { ret 4; }
-    keep_output(key, 40000);
-    if (!kept_output(key, ?got) || got != 0 - 1234) { ret 5; }
-    keep_output(key, 32767);
-    if (!kept_output(key, ?got) || got != 32767) { ret 6; }
-    forget_outputs();
-    if (kept_output(key, ?got)) { ret 7; }
     ret 0;
 }
 
@@ -1566,7 +1503,7 @@ pub fun random(seed: u64) {
     loaded = true;
     allow_avx2(true);
     forget();
-    forget_outputs();
+    tt.forget_outputs();
 }
 
 # Compare the hot bitboard path with the independent square-by-square
