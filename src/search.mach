@@ -1028,9 +1028,12 @@ fun root_may_play(s: *Search, m: Move) bool {
 # went. A node uses its ply's frame only from generating its moves on, and everything it runs at its own ply - the
 # quiescence it hands over to, ProbCut's captures, the singular search - is over by then, so one frame is enough.
 rec Frame {
-    list:   MoveList;
+    list: MoveList;
+    # a stage's moves, before they join the list
+    fresh:  MoveList;
     scores: [260]i32;
     quiets: [64]Move;
+    added:  [3]Move;
 }
 
 #[align(64)]
@@ -1292,6 +1295,92 @@ fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
     ret bb.has(hints.ray, from) || bb.has(hints.direct[pos.kind_of(p.board[from])], mv.to(m));
 }
 
+# what the best move left has to rank for the next stage to wait
+val STAGE_FLOOR: [3]i64 = [3]i64{1500000, 1000000, 700000};
+
+# add a stage's moves to a node's list, ranked: 1 captures and promotions, 2 the killers and the counter move, 3 the
+# quiet moves (all, or with hints those that may give check). Moves of an earlier stage are not added again.
+fun next_stage(s: *Search, p: *Position, own: *Frame, tt_move: Move, ply: i64, stage: i64, hints: *CheckHints) {
+    val moves:  *Move = ?own.list.moves[0];
+    val scores: *i32  = ?own.scores[0];
+    var n:      i64   = own.list.count;
+    val first:  Move  = s.killers[ply][0];
+    val second: Move  = s.killers[ply][1];
+    val reply:  Move  = counter_slot(s, ply);
+    if (stage == 1) {
+        movegen.generate(p, ?own.fresh, true);
+        var i: i64 = 0;
+        for (i < own.fresh.count) {
+            val m: Move = own.fresh.moves[i];
+            if (m != tt_move) {
+                var score: i64 = 0;
+                if (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { score = QUEEN_PROMOTION; }
+                or (mv.is_capture(m))                                        { score = exchange_score(p, m); }
+                or                                                           { score = quiet_history(s, ply, p.board[mv.from(m)], mv.to(m)); }
+                moves[n]  = m;
+                scores[n] = rank(score, n);
+                n         = n + 1;
+            }
+            i = i + 1;
+        }
+    }
+    or (stage == 2) {
+        if (plain_quiet(first) && first != tt_move && movegen.pseudo_legal(p, first)) {
+            moves[n]  = first;
+            scores[n] = rank(FIRST_KILLER, n);
+            n         = n + 1;
+        }
+        if (plain_quiet(second) && second != tt_move && second != first && movegen.pseudo_legal(p, second)) {
+            moves[n]  = second;
+            scores[n] = rank(SECOND_KILLER, n);
+            n         = n + 1;
+        }
+        if (plain_quiet(reply) && reply != tt_move && reply != first && reply != second && movegen.pseudo_legal(p, reply)) {
+            moves[n]  = reply;
+            scores[n] = rank(COUNTER_MOVE, n);
+            n         = n + 1;
+        }
+    }
+    or {
+        fetch_rows(s, p.side, ply);
+        movegen.generate_quiets(p, ?own.fresh);
+        val plain: *i16 = ?s.history[0][0];
+        var rows:  Rows;
+        history_rows(s, ply, ?rows);
+        # what stage 2 has added, whatever the searches since have made of the killers
+        val tried: Move = own.added[0];
+        val again: Move = own.added[1];
+        val third: Move = own.added[2];
+        var i:     i64  = 0;
+        for (i < own.fresh.count) {
+            val m: Move = own.fresh.moves[i];
+            if (m != tt_move && m != tried && m != again && m != third && (hints == nil || may_check(p, m, hints) || mv.flag(m) > mv.DOUBLE_PUSH)) {
+                val at: i64 = p.board[mv.from(m)]::i64 * 64 + mv.to(m);
+                moves[n]  = m;
+                scores[n] = rank(plain[at]::i64 + rows.one[at]::i64 + rows.two[at]::i64, n);
+                n         = n + 1;
+            }
+            i = i + 1;
+        }
+    }
+    if (stage == 2) {
+        # remembered for stage 3
+        var k: i64 = 0;
+        for (k < 3) {
+            own.added[k] = mv.NONE;
+            if (own.list.count + k < n) { own.added[k] = moves[own.list.count + k]; }
+            k = k + 1;
+        }
+    }
+    own.list.count = n;
+    end_scores(scores, n);
+}
+
+#[inline("always")]
+fun plain_quiet(m: Move) bool {
+    ret m != mv.NONE && !mv.is_capture(m) && !mv.is_promotion(m);
+}
+
 #[align(64)]
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
@@ -1518,9 +1607,26 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
 
     val list:   *MoveList = ?own.list;
     val scores: *i32      = ?own.scores[0];
-    fetch_rows(s, p.side, ply);
-    movegen.generate(p, list, false);
-    score_moves(s, p, list, scores, tt_move, ply);
+    # The moves come in stages, each generated when what is left of the ones before ranks below its first: the table's
+    # move, captures and promotions, the killers and the counter move, the other quiet moves. Two nodes in three are over
+    # before the last. Quiet moves are ranked by the history as it stands then, not as it stood on arrival. The root and
+    # a side in check take all their moves at once.
+    var stage: i64 = 0;
+    if (in_check || ply == 0) {
+        fetch_rows(s, p.side, ply);
+        movegen.generate(p, list, false);
+        score_moves(s, p, list, scores, tt_move, ply);
+        stage = 3;
+    }
+    or {
+        list.count = 0;
+        if (tt_move != mv.NONE && movegen.pseudo_legal(p, tt_move)) {
+            list.moves[0] = tt_move;
+            scores[0]     = rank(TABLE_MOVE, 0);
+            list.count    = 1;
+        }
+        end_scores(scores, list.count);
+    }
     var i: i64 = 0;
 
     var best:      i64   = 0 - INFINITE;
@@ -1555,7 +1661,23 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var late:  i64  = 256;
     if (!is_pv && !in_check && !attacking && depth <= 4) { late = LMP_BASE + depth * depth; }
     i = 0;
-    for (i < list.count) {
+    for {
+        for (stage < 3 && (i >= list.count || score_of(largest(?scores[i], list.count - i)) < STAGE_FLOOR[stage])) {
+            stage = stage + 1;
+            if (stage < 3) { next_stage(s, p, own, tt_move, ply, stage, nil); }
+            or {
+                # with pruning under way only the quiet moves that may give check are worth the list
+                if ((futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND)) {
+                    if (!ready) {
+                        check_hints(p, their_king, ?hints);
+                        ready = true;
+                    }
+                    next_stage(s, p, own, tt_move, ply, stage, ?hints);
+                }
+                or { next_stage(s, p, own, tt_move, ply, stage, nil); }
+            }
+        }
+        if (i >= list.count) { brk; }
         pick(list, scores, i);
         val m: Move = list.moves[i];
         if (m == excluded || (ply == 0 && s.only_count > 0 && !root_may_play(s, m))) {

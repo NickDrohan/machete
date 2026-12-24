@@ -196,6 +196,111 @@ pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
     if (!tactical_only && p.castling != 0) { add_castling(p, list, us); }
 }
 
+# the moves generate() makes that are neither captures nor promotions
+#[param("p", "ref")]
+#[param("list", "apart")]
+pub fun generate_quiets(p: *Position, list: *MoveList) {
+    val moves: *Move = ?list.moves[0];
+    var count: i64   = 0;
+    val us:    u8    = p.side;
+    val occ:   u64   = pos.all(p);
+    val empty: u64   = ~occ;
+
+    # pushes by whole boards, then a move for each square reached
+    val pawns: u64 = p.pieces[pos.code(us, pos.PAWN)];
+    var once:  u64 = 0;
+    var twice: u64 = 0;
+    var step:  i64 = 8;
+    if (us == pos.WHITE) {
+        once  = (pawns << 8) & empty & ~bb.RANK_8;
+        twice = ((once & (bb.RANK_2 << 8)) << 8) & empty;
+    }
+    or {
+        once  = (pawns >> 8) & empty & ~bb.RANK_1;
+        twice = ((once & (bb.RANK_7 >> 8)) >> 8) & empty;
+        step  = 0 - 8;
+    }
+    for (once != 0) {
+        val to: i64 = bb.lsb(once);
+        moves[count] = mv.make(to - step, to, mv.QUIET);
+        count        = count + 1;
+        once         = once & (once - 1);
+    }
+    for (twice != 0) {
+        val to: i64 = bb.lsb(twice);
+        moves[count] = mv.make(to - 2 * step, to, mv.DOUBLE_PUSH);
+        count        = count + 1;
+        twice        = twice & (twice - 1);
+    }
+
+    var kind: u8 = pos.KNIGHT;
+    for (kind <= pos.KING) {
+        var men: u64 = p.pieces[pos.code(us, kind)];
+        for (men != 0) {
+            val from: i64 = bb.lsb(men);
+            count = add_targets_at(moves, count, from, reach(kind, from, occ) & empty, 0);
+            men   = men & (men - 1);
+        }
+        kind = kind + 1;
+    }
+    list.count = count;
+    if (p.castling != 0) { add_castling(p, list, us); }
+}
+
+# the squares a piece that is not a pawn attacks from `from`
+#[inline("always")]
+fun reach(kind: u8, from: i64, occ: u64) u64 {
+    if (kind == pos.KNIGHT) { ret attacks.KNIGHT[from]; }
+    if (kind == pos.BISHOP) { ret magic.bishop(from, occ); }
+    if (kind == pos.ROOK)   { ret magic.rook(from, occ); }
+    if (kind == pos.QUEEN)  { ret magic.bishop(from, occ) | magic.rook(from, occ); }
+    ret attacks.KING[from];
+}
+
+# whether generate() would make this move here. Any 16 bits may be asked about: a move kept from another position, or
+# read from the table under a key that only looked the same.
+#[param("p", "ref")]
+pub fun pseudo_legal(p: *Position, m: Move) bool {
+    val from: i64 = mv.from(m);
+    val to:   i64 = mv.to(m);
+    val flag: u32 = mv.flag(m);
+    val us:   u8  = p.side;
+    val pc:   u8  = p.board[from];
+    if (pc == pos.EMPTY || pos.color_of(pc) != us) { ret false; }
+    val kind: u8 = pos.kind_of(pc);
+    val goal: u8 = p.board[to];
+    if (flag == mv.KING_CASTLE || flag == mv.QUEEN_CASTLE) {
+        if (kind != pos.KING || p.castling == 0) { ret false; }
+        var castles: MoveList;
+        add_castling(p, ?castles, us);
+        ret (castles.count > 0 && castles.moves[0] == m) || (castles.count > 1 && castles.moves[1] == m);
+    }
+    if (flag == mv.CAPTURE || flag >= mv.PROMO_CAPTURE) {
+        if (goal == pos.EMPTY || pos.color_of(goal) == us) { ret false; }
+    }
+    or (goal != pos.EMPTY) { ret false; }
+    if (kind != pos.PAWN) {
+        if (flag != mv.QUIET && flag != mv.CAPTURE) { ret false; }
+        ret bb.has(reach(kind, from, pos.all(p)), to);
+    }
+    var step: i64 = 8;
+    var last: i64 = 7;
+    var home: i64 = 1;
+    if (us == pos.BLACK) {
+        step = 0 - 8;
+        last = 0;
+        home = 6;
+    }
+    val takes: bool = bb.has(attacks.PAWN[us][from], to);
+    if (flag == mv.EP_CAPTURE)    { ret takes && p.ep == to; }
+    if (flag == mv.DOUBLE_PUSH)   { ret bb.rank_of(from) == home && to == from + 2 * step && p.board[from + step] == pos.EMPTY; }
+    if (flag == mv.QUIET)         { ret to == from + step && bb.rank_of(to) != last; }
+    if (flag == mv.CAPTURE)       { ret takes && bb.rank_of(to) != last; }
+    if (flag >= mv.PROMO_CAPTURE) { ret takes && bb.rank_of(to) == last; }
+    if (flag >= mv.PROMO)         { ret to == from + step && bb.rank_of(to) == last; }
+    ret false;
+}
+
 # every legal move
 pub fun generate_legal(p: *Position, list: *MoveList) {
     var pseudo: MoveList;
@@ -294,6 +399,69 @@ test the_fused_network_answer_is_the_from_scratch_answer {
     }
     nn.loaded = false;
     if (checked < 4000) { ret 4; }
+    ret 0;
+}
+
+# generate() is captures and promotions, then the quiet moves, and pseudo_legal says yes to exactly its moves among all
+# 65,536 there are, at positions from random games with castling, en passant and promotions in them
+test stages_and_pseudo_legal_agree_with_generate {
+    pos.init();
+    val starts: [6]str = [6]str{
+        pos.START_FEN,
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "8/P2k1P2/8/3pP3/2p5/8/1p1K2p1/8 w - d6 0 1",
+        "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
+    };
+    var r:    rng.Rng = rng.seeded(1225);
+    var is:   [65536]u8;
+    var game: i64     = 0;
+    for (game < 12) {
+        var p: Position;
+        if (!pos.set_fen(?p, starts[game % 6])) { ret 1; }
+        var ply: i64 = 0;
+        for (ply < 40) {
+            var whole:  MoveList;
+            var first:  MoveList;
+            var second: MoveList;
+            generate(?p, ?whole, false);
+            generate(?p, ?first, true);
+            generate_quiets(?p, ?second);
+            if (first.count + second.count != whole.count) { ret 2; }
+            var i: i64 = 0;
+            for (i < whole.count) {
+                is[whole.moves[i]] = is[whole.moves[i]] + 1;
+                i                  = i + 1;
+            }
+            i = 0;
+            for (i < 65536) {
+                if (pseudo_legal(?p, i::u32) != (is[i] != 0)) { ret 3; }
+                i = i + 1;
+            }
+            i = 0;
+            for (i < first.count) {
+                is[first.moves[i]] = is[first.moves[i]] + 1;
+                i                  = i + 1;
+            }
+            i = 0;
+            for (i < second.count) {
+                is[second.moves[i]] = is[second.moves[i]] + 1;
+                i                   = i + 1;
+            }
+            i = 0;
+            for (i < 65536) {
+                if (is[i] != 0 && is[i] != 2) { ret 4; }
+                is[i] = 0;
+                i     = i + 1;
+            }
+            generate_legal(?p, ?whole);
+            if (whole.count == 0 || p.halfmove >= 100) { brk; }
+            pos.make(?p, whole.moves[rng.below(?r, whole.count::u64)::i64]);
+            ply = ply + 1;
+        }
+        game = game + 1;
+    }
     ret 0;
 }
 
