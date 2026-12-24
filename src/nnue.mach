@@ -155,8 +155,10 @@ pub rec Acc {
     piece:   [CHANGES]u8;
     square:  [CHANGES]i64;
     plus:    [CHANGES]i64;
+    # Per-side bypass counter for parent-repair barrier breaking; keeps Acc size at 8,384 bytes.
+    seen:    [2]u32;
     # Offset the next ply's two 4 KiB vectors by one more cache line.
-    pad: [8]u64;
+    pad:     [7]u64;
 }
 
 # set when a move reports more changes than CHANGES allows, which the ceiling
@@ -300,6 +302,8 @@ pub fun defer(a: *Acc) {
     a.refresh[0] = 0;
     a.refresh[1] = 0;
     a.count      = 0;
+    a.seen[0]    = 0;
+    a.seen[1]    = 0;
 }
 
 # Only make() records changes, on the fresh child after defer(). Both
@@ -474,52 +478,40 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
         ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
     }
 
-    # Fast path (~86% of Finny refreshes): both halves cross a phase boundary (or root) ->
-    # share owner/phase lookup and run both halves in one fused pair refresh (one reduction, one vzeroupper).
-    if (a.ready[0] == 0 && a.ready[1] == 0 && ((a.refresh[0] != 0 && a.refresh[1] != 0) || top == 0)) {
-        val id: i64 = owner(accs);
-        if (id >= 0) {
-            val ph:    i64       = phase(men, (pieces[4] | pieces[10]) != 0) * 32;
-            val o0:    i64       = ph + orient(0, bb.lsb(pieces[5]));
-            val o1:    i64       = ph + orient(1, bb.lsb(pieces[11]));
-            val delta: *RowDelta = ?DELTAS[id];
-            val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
-            val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
-            if (k0.valid == 0) { init_cached(k0); }
-            if (k1.valid == 0) { init_cached(k1); }
-            val masks: u64       = fused.diff_pair_masks(pieces, ?k0.pieces[0], ?k1.pieces[0]);
-            var na0:   i64       = 0;
-            var nr0:   i64       = 0;
-            var na1:   i64       = 0;
-            var nr1:   i64       = 0;
-            collect_refresh_from_mask(k0, 0, o0, pieces, masks & 0xFFF, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
-            collect_refresh_from_mask(k1, 1, o1, pieces, (masks >> 16) & 0xFFF, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
-            a.king[0]    = o0;
-            a.king[1]    = o1;
-            a.ready[0]   = 1;
-            a.ready[1]   = 1;
-            a.refresh[0] = 0;
-            a.refresh[1] = 0;
-            var rctx: fused.RefreshPairCtx = fused.RefreshPairCtx{
-                kept0: ?k0.v[0],
-                to0:   ?a.v[0][0],
-                adds0: ?delta.added[0][0],
-                na0:   na0,
-                subs0: ?delta.removed[0][0],
-                ns0:   nr0,
-                w0:    ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
-                kept1: ?k1.v[0],
-                to1:   ?a.v[1][0],
-                adds1: ?delta.added[1][0],
-                na1:   na1,
-                subs1: ?delta.removed[1][0],
-                ns1:   nr1,
-                w1:    ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
-            };
-            var total: i64 = 0;
-            if (AVX512) { total = fused.refresh_score_pair_avx512(?rctx); }
-            or          { total = fused.refresh_score_pair_avx2(?rctx); }
-            ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+    # Fast path (~86% of Finny refreshes, including ancestor-crossed phase/zone barriers):
+    # scan both halves once; when both need a refresh, either repair a repeatedly-bypassed parent
+    # (turning siblings #3..#30 into cheap 1-ply carries) or run both halves in one fused dual refresh.
+    if (a.ready[0] == 0 && a.ready[1] == 0) {
+        var f0: i64 = top;
+        var c0: i64 = 0;
+        for (f0 > 0 && accs[f0].ready[0] == 0) {
+            c0 = c0 | accs[f0].refresh[0];
+            f0 = f0 - 1;
+        }
+        var f1: i64 = top;
+        var c1: i64 = 0;
+        for (f1 > 0 && accs[f1].ready[1] == 0) {
+            c1 = c1 | accs[f1].refresh[1];
+            f1 = f1 - 1;
+        }
+        if ((c0 != 0 || accs[f0].ready[0] == 0) && (c1 != 0 || accs[f1].ready[1] == 0)) {
+            val id: i64 = owner(accs);
+            if (id >= 0) {
+                val ph: i64 = phase(men, (pieces[4] | pieces[10]) != 0) * 32;
+                val o0: i64 = ph + orient(0, bb.lsb(pieces[5]));
+                val o1: i64 = ph + orient(1, bb.lsb(pieces[11]));
+                if (top > 0 && (a.refresh[0] | a.refresh[1]) == 0 && a.count >= 2 && a.count <= 4) {
+                    val parent: *Acc = ?accs[top - 1];
+                    if ((parent.seen[0] | parent.seen[1]) != 0) {
+                        val total: i64 = repair_and_step_pair(id, parent, a, o0, o1, pieces, out_base, us);
+                        ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+                    }
+                    parent.seen[0] = 1;
+                    parent.seen[1] = 1;
+                }
+                val total: i64 = dual_refresh_score(id, a, o0, o1, pieces, out_base, us);
+                ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+            }
         }
     }
 
@@ -532,6 +524,181 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
         half  = half + 1;
     }
     ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+}
+
+# Dual-half Finny refresh + SCReLU with shared m0==m1 fast path (81% of dual refreshes).
+#[inline("never")]
+fun dual_refresh_score(id: i64, a: *Acc, o0: i64, o1: i64, pieces: *u64, out_base: i64, us: i64) i64 {
+    val delta: *RowDelta = ?DELTAS[id];
+    val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
+    val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+    if (k0.valid == 0) { init_cached(k0); }
+    if (k1.valid == 0) { init_cached(k1); }
+    val masks: u64 = fused.diff_pair_masks(pieces, ?k0.pieces[0], ?k1.pieces[0]);
+    val m0:    u64 = masks & 0xFFF;
+    val m1:    u64 = (masks >> 16) & 0xFFF;
+    var na0:   i64 = 0;
+    var nr0:   i64 = 0;
+    var na1:   i64 = 0;
+    var nr1:   i64 = 0;
+    if (m0 == m1) {
+        collect_refresh_pair_same(k0, k1, o0, o1, pieces, m0,
+            ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0,
+            ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+    }
+    or {
+        collect_refresh_from_mask(k0, 0, o0, pieces, m0, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
+        collect_refresh_from_mask(k1, 1, o1, pieces, m1, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+    }
+    a.king[0]    = o0;
+    a.king[1]    = o1;
+    a.ready[0]   = 1;
+    a.ready[1]   = 1;
+    a.refresh[0] = 0;
+    a.refresh[1] = 0;
+    var rctx: fused.RefreshPairCtx = fused.RefreshPairCtx{
+        kept0: ?k0.v[0],
+        to0:   ?a.v[0][0],
+        adds0: ?delta.added[0][0],
+        na0:   na0,
+        subs0: ?delta.removed[0][0],
+        ns0:   nr0,
+        w0:    ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+        kept1: ?k1.v[0],
+        to1:   ?a.v[1][0],
+        adds1: ?delta.added[1][0],
+        na1:   na1,
+        subs1: ?delta.removed[1][0],
+        ns1:   nr1,
+        w1:    ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+    };
+    if (AVX512) { ret fused.refresh_score_pair_avx512(?rctx); }
+    ret fused.refresh_score_pair_avx2(?rctx);
+}
+
+# Reconstruct parent board by XORing out child's recorded delta, refresh parent in-place (breaking the ancestor
+# refresh barrier for all subsequent siblings), then score child via 1-ply fused step/capture.
+#[inline("never")]
+fun repair_and_step_pair(id: i64, parent: *Acc, a: *Acc, o0: i64, o1: i64, pieces: *u64, out_base: i64, us: i64) i64 {
+    var pp: [12]u64;
+    var i:  i64 = 0;
+    for (i < 12) {
+        pp[i] = pieces[i];
+        i     = i + 1;
+    }
+    var c: i64 = 0;
+    for (c < a.count) {
+        val pc: i64 = a.piece[c]::i64;
+        pp[pc] = pp[pc] ^ bb.bit(a.square[c]);
+        c      = c + 1;
+    }
+    val delta: *RowDelta = ?DELTAS[id];
+    val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
+    val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+    if (k0.valid == 0) { init_cached(k0); }
+    if (k1.valid == 0) { init_cached(k1); }
+    val masks: u64 = fused.diff_pair_masks(?pp[0], ?k0.pieces[0], ?k1.pieces[0]);
+    val m0:    u64 = masks & 0xFFF;
+    val m1:    u64 = (masks >> 16) & 0xFFF;
+    var na0:   i64 = 0;
+    var nr0:   i64 = 0;
+    var na1:   i64 = 0;
+    var nr1:   i64 = 0;
+    if (m0 == m1) {
+        collect_refresh_pair_same(k0, k1, o0, o1, ?pp[0], m0,
+            ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0,
+            ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+    }
+    or {
+        collect_refresh_from_mask(k0, 0, o0, ?pp[0], m0, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
+        collect_refresh_from_mask(k1, 1, o1, ?pp[0], m1, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+    }
+    parent.king[0]    = o0;
+    parent.king[1]    = o1;
+    parent.ready[0]   = 1;
+    parent.ready[1]   = 1;
+    parent.refresh[0] = 0;
+    parent.refresh[1] = 0;
+    var rctx: fused.RefreshPairCtx = fused.RefreshPairCtx{
+        kept0: ?k0.v[0],
+        to0:   ?parent.v[0][0],
+        adds0: ?delta.added[0][0],
+        na0:   na0,
+        subs0: ?delta.removed[0][0],
+        ns0:   nr0,
+        kept1: ?k1.v[0],
+        to1:   ?parent.v[1][0],
+        adds1: ?delta.added[1][0],
+        na1:   na1,
+        subs1: ?delta.removed[1][0],
+        ns1:   nr1
+    };
+    if (AVX512) { fused.refresh_only_pair_avx512(?rctx); }
+    or          { fused.refresh_only_pair_avx2(?rctx); }
+
+    val count: i64 = a.count;
+    if (count == 2 && a.plus[0] == 0 && a.plus[1] != 0) {
+        val p0:    i64  = a.piece[0]::i64;
+        val q0:    i64  = a.square[0];
+        val p1:    i64  = a.piece[1]::i64;
+        val q1:    i64  = a.square[1];
+        val base0: *i16 = ?FEATURE_WEIGHTS[(o0 >> 1) * INPUTS * HIDDEN];
+        val base1: *i16 = ?FEATURE_WEIGHTS[(o1 >> 1) * INPUTS * HIDDEN];
+        val fl0:   i64  = (o0 & 1) * 7;
+        val fl1:   i64  = 56 ^ ((o1 & 1) * 7);
+        a.king[0]  = o0;
+        a.king[1]  = o1;
+        a.ready[0] = 1;
+        a.ready[1] = 1;
+        var dctx: fused.DualStepCtx = fused.DualStepCtx{
+            to0: ?a.v[0][0],
+            fr0: ?parent.v[0][0],
+            a0:  ?base0[(p1 * 64 + (q1 ^ fl0)) * HIDDEN],
+            s0:  ?base0[(p0 * 64 + (q0 ^ fl0)) * HIDDEN],
+            w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+            to1: ?a.v[1][0],
+            fr1: ?parent.v[1][0],
+            a1:  ?base1[(SWAPPED[p1] * 64 + (q1 ^ fl1)) * HIDDEN],
+            s1:  ?base1[(SWAPPED[p0] * 64 + (q0 ^ fl1)) * HIDDEN],
+            w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+        };
+        if (AVX512) { ret fused.step_score_pair_avx512(?dctx); }
+        ret fused.step_score_pair_avx2(?dctx);
+    }
+    or (count == 3 && a.plus[0] == 0 && a.plus[1] == 0 && a.plus[2] != 0) {
+        val p0:    i64  = a.piece[0]::i64;
+        val q0:    i64  = a.square[0];
+        val p1:    i64  = a.piece[1]::i64;
+        val q1:    i64  = a.square[1];
+        val p2:    i64  = a.piece[2]::i64;
+        val q2:    i64  = a.square[2];
+        val base0: *i16 = ?FEATURE_WEIGHTS[(o0 >> 1) * INPUTS * HIDDEN];
+        val base1: *i16 = ?FEATURE_WEIGHTS[(o1 >> 1) * INPUTS * HIDDEN];
+        val fl0:   i64  = (o0 & 1) * 7;
+        val fl1:   i64  = 56 ^ ((o1 & 1) * 7);
+        a.king[0]  = o0;
+        a.king[1]  = o1;
+        a.ready[0] = 1;
+        a.ready[1] = 1;
+        var dctx: fused.DualStepCtx = fused.DualStepCtx{
+            to0: ?a.v[0][0],
+            fr0: ?parent.v[0][0],
+            a0:  ?base0[(p2 * 64 + (q2 ^ fl0)) * HIDDEN],
+            s0:  ?base0[(p0 * 64 + (q0 ^ fl0)) * HIDDEN],
+            s0b: ?base0[(p1 * 64 + (q1 ^ fl0)) * HIDDEN],
+            w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+            to1: ?a.v[1][0],
+            fr1: ?parent.v[1][0],
+            a1:  ?base1[(SWAPPED[p2] * 64 + (q2 ^ fl1)) * HIDDEN],
+            s1:  ?base1[(SWAPPED[p0] * 64 + (q0 ^ fl1)) * HIDDEN],
+            s1b: ?base1[(SWAPPED[p1] * 64 + (q1 ^ fl1)) * HIDDEN],
+            w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+        };
+        if (AVX512) { ret fused.capture_score_pair_avx512(?dctx); }
+        ret fused.capture_score_pair_avx2(?dctx);
+    }
+    ret last_step(a, parent, 0, ?OUTPUT_WEIGHTS[out_base + us * HIDDEN])
+        + last_step(a, parent, 1, ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]);
 }
 
 fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side: i64, weights: *i16) i64 {
@@ -547,8 +714,20 @@ fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side
         first = first - 1;
     }
     if (crossed || accs[first].ready[side] == 0) {
-        val view: i64 = orient(side, bb.lsb(pieces[5 + 6 * side]));
-        ret refresh_half(accs, top, side, phase(men, (pieces[4] | pieces[10]) != 0) * 32 + view, board, pieces, weights);
+        val o: i64 = phase(men, (pieces[4] | pieces[10]) != 0) * 32 + orient(side, bb.lsb(pieces[5 + 6 * side]));
+        if (top > 0 && a.refresh[side] == 0 && a.count >= 2 && a.count <= 4) {
+            val parent: *Acc = ?accs[top - 1];
+            if (parent.ready[side] == 0) {
+                val id: i64 = owner(accs);
+                if (id >= 0) {
+                    if (parent.seen[side] != 0) {
+                        ret repair_and_step_one(id, parent, a, side, o, pieces, weights);
+                    }
+                    parent.seen[side] = 1;
+                }
+            }
+        }
+        ret refresh_half(accs, top, side, o, board, pieces, weights);
     }
     var at: i64 = first + 1;
     for (at < top) {
@@ -715,6 +894,125 @@ fun copy_values(to: *i16, from: *i16) {
 # The thread owns its scratch and the cache entry across the entire update.
 fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64) {
     val unread: i64 = refresh_half(accs, top, side, o, board, pieces, nil);
+}
+
+# Single-half parent repair: materialize bypassed parent[side] once so subsequent siblings carry in 1 ply.
+#[inline("never")]
+fun repair_and_step_one(id: i64, parent: *Acc, a: *Acc, side: i64, o: i64, pieces: *u64, weights: *i16) i64 {
+    var pp: [12]u64;
+    var i:  i64 = 0;
+    for (i < 12) {
+        pp[i] = pieces[i];
+        i     = i + 1;
+    }
+    var c: i64 = 0;
+    for (c < a.count) {
+        val pc: i64 = a.piece[c]::i64;
+        pp[pc] = pp[pc] ^ bb.bit(a.square[c]);
+        c      = c + 1;
+    }
+    val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
+    val delta: *RowDelta = ?DELTAS[id];
+    var na:    i64       = 0;
+    var nr:    i64       = 0;
+    collect_refresh_ptrs(kept, side, o, ?pp[0], ?delta.added[0][0], ?delta.removed[0][0], ?na, ?nr);
+    parent.king[side]    = o;
+    parent.ready[side]   = 1;
+    parent.refresh[side] = 0;
+    if (AVX512) { fused.refresh_only_avx512(?kept.v[0], ?parent.v[side][0], ?delta.added[0][0], na, ?delta.removed[0][0], nr); }
+    or          { fused.refresh_only_avx2(?kept.v[0], ?parent.v[side][0], ?delta.added[0][0], na, ?delta.removed[0][0], nr); }
+    ret last_step(a, parent, side, weights);
+}
+
+# Shared dual-perspective Finny delta collection when both halves have identical changed piece-type mask.
+#[inline("always")]
+#[param("k0", "mut")]
+#[param("k1", "mut")]
+#[param("pieces", "ref")]
+fun collect_refresh_pair_same(k0: *Cached, k1: *Cached, o0: i64, o1: i64, pieces: *u64, mask: u64,
+    adds0: **i16, subs0: **i16, out_na0: *i64, out_ns0: *i64,
+    adds1: **i16, subs1: **i16, out_na1: *i64, out_ns1: *i64) {
+    if (mask == 0) {
+        @out_na0 = 0;
+        @out_ns0 = 0;
+        @out_na1 = 0;
+        @out_ns1 = 0;
+        ret;
+    }
+    val bank0: *i16 = ?FEATURE_WEIGHTS[(o0 >> 1) * INPUTS * HIDDEN];
+    val bank1: *i16 = ?FEATURE_WEIGHTS[(o1 >> 1) * INPUTS * HIDDEN];
+    val fl0:   i64  = (o0 & 1) * 7;
+    val fl1:   i64  = 56 ^ ((o1 & 1) * 7);
+    var na0:   i64  = 0;
+    var ns0:   i64  = 0;
+    var na1:   i64  = 0;
+    var ns1:   i64  = 0;
+    var m:     u64  = mask;
+    for (m != 0) {
+        val pc:   i64  = bb.lsb(m);
+        val now:  u64  = pieces[pc];
+        val old0: u64  = k0.pieces[pc];
+        val old1: u64  = k1.pieces[pc];
+        k0.pieces[pc] = now;
+        k1.pieces[pc] = now;
+        val row0: *i16 = ?bank0[pc * 64 * HIDDEN];
+        val row1: *i16 = ?bank1[SWAPPED[pc] * 64 * HIDDEN];
+        if (old0 == old1) {
+            var add_b: u64 = now & ~old0;
+            for (add_b != 0) {
+                val sq: i64 = bb.lsb(add_b);
+                adds0[na0] = ?row0[(sq ^ fl0) * HIDDEN];
+                adds1[na1] = ?row1[(sq ^ fl1) * HIDDEN];
+                na0        = na0 + 1;
+                na1        = na1 + 1;
+                add_b      = add_b & (add_b - 1);
+            }
+            var rem_b: u64 = old0 & ~now;
+            for (rem_b != 0) {
+                val sq: i64 = bb.lsb(rem_b);
+                subs0[ns0] = ?row0[(sq ^ fl0) * HIDDEN];
+                subs1[ns1] = ?row1[(sq ^ fl1) * HIDDEN];
+                ns0        = ns0 + 1;
+                ns1        = ns1 + 1;
+                rem_b      = rem_b & (rem_b - 1);
+            }
+        }
+        or {
+            var add_b: u64 = now & ~old0;
+            for (add_b != 0) {
+                val sq: i64 = bb.lsb(add_b);
+                adds0[na0] = ?row0[(sq ^ fl0) * HIDDEN];
+                na0        = na0 + 1;
+                add_b      = add_b & (add_b - 1);
+            }
+            var rem_b: u64 = old0 & ~now;
+            for (rem_b != 0) {
+                val sq: i64 = bb.lsb(rem_b);
+                subs0[ns0] = ?row0[(sq ^ fl0) * HIDDEN];
+                ns0        = ns0 + 1;
+                rem_b      = rem_b & (rem_b - 1);
+            }
+            add_b = now & ~old1;
+            for (add_b != 0) {
+                val sq: i64 = bb.lsb(add_b);
+                adds1[na1] = ?row1[(sq ^ fl1) * HIDDEN];
+                na1        = na1 + 1;
+                add_b      = add_b & (add_b - 1);
+            }
+            rem_b = old1 & ~now;
+            for (rem_b != 0) {
+                val sq: i64 = bb.lsb(rem_b);
+                subs1[ns1] = ?row1[(sq ^ fl1) * HIDDEN];
+                ns1        = ns1 + 1;
+                rem_b      = rem_b & (rem_b - 1);
+            }
+        }
+        m = m & (m - 1);
+    }
+    @out_na0 = na0;
+    @out_ns0 = ns0;
+    @out_na1 = na1;
+    @out_ns1 = ns1;
 }
 
 #[cold]
