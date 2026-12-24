@@ -1,6 +1,7 @@
 # machete.tools.speed: which build searches faster, and whether it searches the same tree
 #
-#   speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--option K=V]... <engine>...
+#   speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--book FILE] [--count N]
+#         [--option K=V]... <engine>...
 #
 # Every engine searches the same sixteen positions (two or more in each of Titan's eight material phases: the ones
 # Astra's perf/bench.py timed) to the same node limit, on one thread, from a cleared table. The engines take turns
@@ -14,18 +15,27 @@
 # The speed of an engine against the first is the geometric mean over positions of the ratio of their fastest rounds,
 # which noise can only make slower.
 #
+# --book takes the positions from a file of FENs or EPDs in place of the sixteen: --count of them (256, at most 512),
+# spread evenly over the file. Many positions and one round (--nodes 20000 --rounds 1) is the way to show that two
+# builds search the same tree; few positions and many rounds the way to time them.
+#
 # With --threads above 1 no search repeats itself, so there is no tree to compare: the speed is then the ratio of the
-# nodes all threads reported over the time they took, all rounds together, and says nothing about whether the builds
-# agree. Show that on one thread first.
+# nodes over the time in each search's last info line, all rounds together, and says nothing about whether the builds
+# agree. Show that on one thread first. The node limit is the main thread's alone, so a pool of N searches about N
+# times as many: a pool of 22 wants a limit near 200000.
 
 use std.chrono.time;
+use fs:       std.filesystem;
+use io_error: std.io.error;
 use std.print;
 use std.runtime;
 use std.text.parse;
 use std.types.bool.bool;
 use std.types.bool.false;
 use std.types.bool.true;
+use std.types.error.err;
 use std.types.result.res;
+use std.types.size.usize;
 use std.types.string.str;
 use std.types.string.str_equals;
 
@@ -37,7 +47,8 @@ val EXIT_DIFFER: i64 = 3;
 
 val MAX_ENGINES: i64 = 8;
 val MAX_OPTIONS: i64 = 8;
-val POSITIONS:   i64 = 16;
+val MAX_PLACES:  i64 = 512;
+val MAX_BOOK:    i64 = 8388608;
 
 val FENS: [16]str = [16]str{
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
@@ -58,6 +69,11 @@ val FENS: [16]str = [16]str{
     "r2qk2r/ppp1bppp/4pn2/4nb2/2pP4/2N3P1/PP2PPBP/R1BQ1RK1 w kq - 0 1"
 };
 
+# the positions searched: the sixteen, or a book's
+var PLACES:    [512]str;
+var POSITIONS: i64 = 16;
+var BOOK:      [MAX_BOOK + 1]u8;
+
 var ENGINES: [8]uci.Engine;
 var NAMES:   [8]str;
 var COUNT:   i64 = 0;
@@ -65,15 +81,15 @@ var OPTIONS: [8]str;
 var NOPT:    i64 = 0;
 
 # by engine and position: the fastest round in ns, the trace of the first round, and the nodes it reported
-var BEST:  [8][16]i64;
-var TRACE: [8][16]u64;
-var NODES: [8][16]i64;
+var BEST:  [8][512]i64;
+var TRACE: [8][512]u64;
+var NODES: [8][512]i64;
 # with many threads: nodes and ns over every round kept
-var SUM_NODES: [8][16]i64;
-var SUM_NS:    [8][16]i64;
+var SUM_NODES: [8][512]i64;
+var SUM_NS:    [8][512]i64;
 
 fun usage() i64 {
-    print.eprintln("usage: speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--option K=V]... <engine>...");
+    print.eprintln("usage: speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--book FILE] [--count N] [--option K=V]... <engine>...");
     ret EXIT_USAGE;
 }
 
@@ -132,35 +148,94 @@ fun network_ready(g: *uci.Engine) bool {
     ret false;
 }
 
-# fold a line into the trace word by word, leaving out the words time and nps and the number after each; the nodes
-# word's number is also kept
-fun fold(trace: u64, line: *u8, nodes: *i64) u64 {
-    var h:    u64  = trace;
-    var i:    i64  = 0;
-    var skip: bool = false;
-    var take: bool = false;
+fun number(w: *u8) i64 {
+    var v: i64 = 0;
+    var k: i64 = 0;
+    for (w[k] >= '0' && w[k] <= '9') {
+        v = v * 10 + (w[k] - '0')::i64;
+        k = k + 1;
+    }
+    ret v;
+}
+
+# Take count positions, spread evenly, from a file with one FEN or EPD a line; '#' starts a comment line, and an EPD's
+# operations are cut at the first ';'. False if it cannot be read, is over 8 MB, or has a line no FEN could be.
+fun load_book(path: str, count: i64) bool {
+    val opened: res[fs.File, io_error.Error] = fs.open(path);
+    if (sel opened.err) { ret false; }
+    var f:    fs.File = opened.ok;
+    var size: i64     = 0;
+    var good: bool    = true;
+    for (size <= MAX_BOOK) {
+        val got: res[usize, io_error.Error] = fs.read(f, ?BOOK[size], (MAX_BOOK + 1 - size)::usize);
+        if (sel got.err) {
+            good = false;
+            brk;
+        }
+        if (got.ok::i64 == 0) { brk; }
+        size = size + got.ok::i64;
+    }
+    val shut: err[io_error.Error] = fs.close(?f);
+    if (!good || size > MAX_BOOK) { ret false; }
+    # cut the file into lines in place, twice: to count them, then to take the ones that are due
+    var lines: i64 = 0;
+    var pass:  i64 = 0;
+    for (pass < 2) {
+        var seen: i64 = 0;
+        var at:   i64 = 0;
+        POSITIONS = 0;
+        for (at < size) {
+            var end: i64 = at;
+            for (end < size && BOOK[end] != 10 && BOOK[end] != 13 && BOOK[end] != 0 && BOOK[end] != ';') { end = end + 1; }
+            var next: i64 = end;
+            for (next < size && BOOK[next] != 10) { next = next + 1; }
+            if (end > at && BOOK[at] != '#') {
+                if (end - at > 120) { ret false; }
+                if (pass == 1 && POSITIONS < count && seen * count / lines >= POSITIONS) {
+                    BOOK[end]         = 0;
+                    PLACES[POSITIONS] = ?BOOK[at];
+                    POSITIONS         = POSITIONS + 1;
+                }
+                seen = seen + 1;
+            }
+            at = next + 1;
+        }
+        lines = seen;
+        if (lines == 0) { ret false; }
+        pass = pass + 1;
+    }
+    ret true;
+}
+
+# fold a line into the trace word by word, leaving out the words time and nps and the number after each; the numbers
+# after nodes and time are also kept
+fun fold(trace: u64, line: *u8, nodes: *i64, ms: *i64) u64 {
+    var h:     u64  = trace;
+    var i:     i64  = 0;
+    var skip:  bool = false;
+    var clock: bool = false;
+    var take:  bool = false;
     for (line[i] != 0) {
         for (line[i] == ' ') { i = i + 1; }
         if (line[i] == 0) { brk; }
         val w: *u8 = ?line[i];
         if (skip) {
             skip = false;
+            if (clock) {
+                @ms   = number(w);
+                clock = false;
+            }
             for (line[i] != 0 && line[i] != ' ') { i = i + 1; }
             cnt;
         }
         if (starts(w, "time") || starts(w, "nps")) {
-            skip = true;
+            skip  = true;
+            clock = starts(w, "time");
             for (line[i] != 0 && line[i] != ' ') { i = i + 1; }
             cnt;
         }
         if (take) {
-            var v: i64 = 0;
-            var k: i64 = 0;
-            for (w[k] >= '0' && w[k] <= '9') {
-                v = v * 10 + (w[k] - '0')::i64;
-                k = k + 1;
-            }
-            @nodes = v;
+            @nodes = number(w);
             take   = false;
         }
         if (starts(w, "nodes")) { take = true; }
@@ -173,8 +248,9 @@ fun fold(trace: u64, line: *u8, nodes: *i64) u64 {
     ret h;
 }
 
-# one search on engine e: its time in ns, trace and nodes; false if the engine failed
-fun one(e: i64, fen: str, limit: *u8, ns: *i64, trace: *u64, nodes: *i64) bool {
+# one search on engine e: its time in ns, its trace, and the nodes and ms of its last info line; false if the engine
+# failed
+fun one(e: i64, fen: str, limit: *u8, ns: *i64, trace: *u64, nodes: *i64, ms: *i64) bool {
     val g: *uci.Engine = ?ENGINES[e];
     if (!uci.send(g, "ucinewgame") || !uci.ready(g)) { ret false; }
     var cmd: [256]u8;
@@ -189,10 +265,10 @@ fun one(e: i64, fen: str, limit: *u8, ns: *i64, trace: *u64, nodes: *i64) bool {
         if (starts(line, "info string unintended classical fallback")) { ret false; }
         if (starts(line, "bestmove")) {
             @ns    = now_ns() - from;
-            @trace = fold(h, line, nodes);
+            @trace = fold(h, line, nodes, ms);
             ret true;
         }
-        if (starts(line, "info")) { h = fold(h, line, nodes); }
+        if (starts(line, "info")) { h = fold(h, line, nodes, ms); }
     }
     ret false;
 }
@@ -240,6 +316,8 @@ fun main(argc: i64, argv: **u8) i64 {
     var rounds:  i64 = 5;
     var hash:    i64 = 64;
     var threads: i64 = 1;
+    var count:   i64 = 256;
+    var book:    str = nil;
     var i:       i64 = 2;
     for (i < argc) {
         val more: bool = i + 1 < argc;
@@ -259,6 +337,14 @@ fun main(argc: i64, argv: **u8) i64 {
             threads = int_arg(argv[i + 1], threads);
             i       = i + 2;
         }
+        or (str_equals(argv[i], "--book") && more) {
+            book = argv[i + 1];
+            i    = i + 2;
+        }
+        or (str_equals(argv[i], "--count") && more) {
+            count = int_arg(argv[i + 1], count);
+            i     = i + 2;
+        }
         or (str_equals(argv[i], "--option") && more && NOPT < MAX_OPTIONS) {
             OPTIONS[NOPT] = argv[i + 1];
             NOPT          = NOPT + 1;
@@ -271,7 +357,18 @@ fun main(argc: i64, argv: **u8) i64 {
             i            = i + 1;
         }
     }
-    if (COUNT < 1 || !valid_arg(argv[1]) || rounds < 1 || nodes < 1 || hash < 1 || threads < 1 || threads > 32) { ret usage(); }
+    if (COUNT < 1 || !valid_arg(argv[1]) || rounds < 1 || nodes < 1 || hash < 1 || threads < 1 || threads > 32 || count < 1 || count > MAX_PLACES) { ret usage(); }
+    if (book == nil) {
+        i = 0;
+        for (i < POSITIONS) {
+            PLACES[i] = FENS[i];
+            i         = i + 1;
+        }
+    }
+    or (!load_book(book, count)) {
+        print.eprintlnf("cannot read positions from {}", book);
+        ret EXIT_FAIL;
+    }
     var opt: i64 = 0;
     for (opt < NOPT) {
         if (!valid_arg(OPTIONS[opt])) { ret usage(); }
@@ -328,8 +425,9 @@ fun main(argc: i64, argv: **u8) i64 {
                 var ns:    i64 = 0;
                 var trace: u64 = 0;
                 var seen:  i64 = 0;
-                if (!one(who, FENS[p], ?limit[0], ?ns, ?trace, ?seen)) {
-                    print.eprintlnf("{} failed on {}", NAMES[who], FENS[p]);
+                var ms:    i64 = 0;
+                if (!one(who, PLACES[p], ?limit[0], ?ns, ?trace, ?seen, ?ms)) {
+                    print.eprintlnf("{} failed on {}", NAMES[who], PLACES[p]);
                     ret EXIT_FAIL;
                 }
                 if (r == 0) {
@@ -340,9 +438,9 @@ fun main(argc: i64, argv: **u8) i64 {
                 or {
                     if (BEST[who][p] == 0 || ns < BEST[who][p]) { BEST[who][p] = ns; }
                     SUM_NODES[who][p] = SUM_NODES[who][p] + seen;
-                    SUM_NS[who][p]    = SUM_NS[who][p] + ns;
+                    SUM_NS[who][p]    = SUM_NS[who][p] + (ms + (ms == 0)::i64) * 1000000;
                     if (threads == 1 && TRACE[who][p] != trace) {
-                        print.printlnf("{} is not repeatable on {}", NAMES[who], FENS[p]);
+                        print.printlnf("{} is not repeatable on {}", NAMES[who], PLACES[p]);
                         differ = differ + 1;
                     }
                 }
@@ -378,7 +476,7 @@ fun main(argc: i64, argv: **u8) i64 {
             if (ratio > most)               { most = ratio; }
             if (TRACE[e][p] == TRACE[0][p]) { same = same + 1; }
             or (threads == 1) {
-                print.printlnf("{} searched a different tree on {} ({} nodes, {} by the first)", NAMES[e], FENS[p], NODES[e][p], NODES[0][p]);
+                print.printlnf("{} searched a different tree on {} ({} nodes, {} by the first)", NAMES[e], PLACES[p], NODES[e][p], NODES[0][p]);
                 differ = differ + 1;
             }
             p = p + 1;
