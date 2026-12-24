@@ -347,14 +347,14 @@ pub fun init() {
 #[inline("always")]
 pub fun rook(sq: i64, occ: u64) u64 {
     val m:     *Magic = ?ROOK_DATA[sq];
-    val index: i64    = (((occ & m.mask) * m.magic) >> m.shift)::i64;
+    val index: i64    = (((occ & m.mask) * m.magic) >> (m.shift & 63))::i64;
     ret m.table[index];
 }
 
 #[inline("always")]
 pub fun bishop(sq: i64, occ: u64) u64 {
     val m:     *Magic = ?BISHOP_DATA[sq];
-    val index: i64    = (((occ & m.mask) * m.magic) >> m.shift)::i64;
+    val index: i64    = (((occ & m.mask) * m.magic) >> (m.shift & 63))::i64;
     ret m.table[index];
 }
 

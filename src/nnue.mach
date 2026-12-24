@@ -370,6 +370,7 @@ pub fun materialise(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64) {
     materialise_bank(accs, top, board, pieces, men, 0 - 1);
 }
 
+#[cold]
 pub fun materialise_bank(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, bank: i64) {
     var material: i64 = 0 - 1;
     var side:     i64 = 0;
@@ -442,17 +443,18 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
                 a.king[1]  = v1;
                 a.ready[0] = 1;
                 a.ready[1] = 1;
-                var dctx: fused.DualStepCtx;
-                dctx.to0 = ?a.v[0][0];
-                dctx.fr0 = ?parent.v[0][0];
-                dctx.a0  = ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN];
-                dctx.s0  = ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN];
-                dctx.w0  = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
-                dctx.to1 = ?a.v[1][0];
-                dctx.fr1 = ?parent.v[1][0];
-                dctx.a1  = ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN];
-                dctx.s1  = ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN];
-                dctx.w1  = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+                var dctx: fused.DualStepCtx = fused.DualStepCtx{
+                    to0: ?a.v[0][0],
+                    fr0: ?parent.v[0][0],
+                    a0:  ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN],
+                    s0:  ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN],
+                    w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+                    to1: ?a.v[1][0],
+                    fr1: ?parent.v[1][0],
+                    a1:  ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN],
+                    s1:  ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN],
+                    w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+                };
                 val total: i64 = fused.step_score_pair_avx2(?dctx);
                 ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
             }
@@ -469,19 +471,20 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
                 a.king[1]  = v1;
                 a.ready[0] = 1;
                 a.ready[1] = 1;
-                var dctx: fused.DualStepCtx;
-                dctx.to0 = ?a.v[0][0];
-                dctx.fr0 = ?parent.v[0][0];
-                dctx.a0  = ?FEATURE_WEIGHTS[index(0, v0, p2, q2) * HIDDEN];
-                dctx.s0  = ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN];
-                dctx.s0b = ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN];
-                dctx.w0  = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
-                dctx.to1 = ?a.v[1][0];
-                dctx.fr1 = ?parent.v[1][0];
-                dctx.a1  = ?FEATURE_WEIGHTS[index(1, v1, p2, q2) * HIDDEN];
-                dctx.s1  = ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN];
-                dctx.s1b = ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN];
-                dctx.w1  = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+                var dctx: fused.DualStepCtx = fused.DualStepCtx{
+                    to0: ?a.v[0][0],
+                    fr0: ?parent.v[0][0],
+                    a0:  ?FEATURE_WEIGHTS[index(0, v0, p2, q2) * HIDDEN],
+                    s0:  ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN],
+                    s0b: ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN],
+                    w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+                    to1: ?a.v[1][0],
+                    fr1: ?parent.v[1][0],
+                    a1:  ?FEATURE_WEIGHTS[index(1, v1, p2, q2) * HIDDEN],
+                    s1:  ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN],
+                    s1b: ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN],
+                    w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+                };
                 val total: i64 = fused.capture_score_pair_avx2(?dctx);
                 ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
             }
@@ -755,6 +758,7 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
 }
 
 # one half from the bias and every piece on `board`, oriented to `king`
+#[cold]
 fun rebuild_side(a: *Acc, side: i64, o: i64, board: *u8, bias: i64) {
     a.king[side] = o;
     var i: i64 = 0;
@@ -958,6 +962,7 @@ pub fun bucket(pieces: i64) i64 {
 #
 # the side to move's half of the hidden layer is read first, so the network
 # can learn that having the move is worth something.
+#[cold]
 pub fun output(a: *Acc, side: u8, pieces: i64) i64 {
     if (SCRELU) { ret screlu_head(a, side, bucket(pieces)); }
     val us:   i64   = side::i64;
@@ -1024,6 +1029,7 @@ fun add_rule(into: *i16, bank: i64, rule: i64) {
     }
 }
 
+#[cold]
 pub fun turn_output(a: *Acc, side: u8, pieces: i64, bank: i64, rights: u8, ep: i64, halfmove: i64) i64 {
     var scratch: Acc;
     var clock:   i64 = halfmove;

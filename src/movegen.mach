@@ -86,6 +86,7 @@ fun span(a: i64, b: i64) u64 {
 # castling, standard and Chess960 alike: the king goes to the g- or c-file and the rook to the f- or d-file. Every
 # square either crosses or lands on must be empty but for the two of them, and no square the king stands on, crosses
 # or reaches may be attacked. The square it reaches is checked again after the move (needs_test), with the rook moved.
+#[cold]
 fun add_castling(p: *Position, list: *MoveList, us: u8) {
     val them: u8  = us ^ 1;
     val king: i64 = pos.king_square(p, us);
@@ -93,7 +94,7 @@ fun add_castling(p: *Position, list: *MoveList, us: u8) {
     var side: i64 = 0;
     for (side < 2) {
         val r:     i64 = us::i64 * 2 + side;
-        val right: u8  = (1 << r)::u8;
+        val right: u8  = (1 << (r & 63))::u8;
         if ((p.castling & right) != 0) {
             val rook:    i64 = p.rook_sq[r];
             var king_to: i64 = home + 6;

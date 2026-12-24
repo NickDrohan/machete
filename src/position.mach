@@ -237,6 +237,7 @@ fun shift(p: *Position, from: i64, to: i64) {
 }
 
 # whether any piece of colour `by` attacks sq
+#[param("p", "ref")]
 pub fun attacked(p: *Position, sq: i64, by: u8) bool {
     if ((attacks.PAWN[by ^ 1][sq] & p.pieces[code(by, PAWN)]) != 0) { ret true; }
     if ((attacks.KNIGHT[sq] & p.pieces[code(by, KNIGHT)]) != 0)     { ret true; }
@@ -254,6 +255,7 @@ pub fun in_check(p: *Position) bool {
 }
 
 # the pieces of `color` that stand alone between its king and an enemy slider
+#[param("p", "ref")]
 pub fun pinned(p: *Position, color: u8) u64 {
     val king:    i64 = king_square(p, color);
     val them:    u8  = color ^ 1;
@@ -377,6 +379,7 @@ fun prefetch(key: u64) {
 }
 
 # apply a pseudo-legal move and record how to take it back
+#[param("p", "mut")]
 pub fun make(p: *Position, m: Move) {
     val u: *Undo = ?p.hist[p.ply];
     u.move     = m;
@@ -504,6 +507,7 @@ fun lift_piece(p: *Position, sq: i64) {
 }
 
 # take back the most recent make()
+#[param("p", "mut")]
 pub fun unmake(p: *Position) {
     p.ply = p.ply - 1;
     val u: *Undo = ?p.hist[p.ply];
@@ -618,6 +622,7 @@ pub fun ep_input(p: *Position) i64 {
     ret NO_SQ;
 }
 
+#[cold]
 pub fun turn_bank(p: *Position) i64 {
     if (p.turn_age < 0)    { ret 0 - 1; }
     if (p.turn_age >= 256) { ret 8; }

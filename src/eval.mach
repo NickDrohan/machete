@@ -242,6 +242,7 @@ fun evaluate_timed(p: *Position) i64 {
 }
 
 # centipawns from the side to move's point of view
+#[inline("always")]
 pub fun evaluate(p: *Position) i64 {
     if (!nn.loaded || p.accs == nil) { ret evaluate_fallback(p); }
     if (nn.timed)                    { ret evaluate_timed(p); }
