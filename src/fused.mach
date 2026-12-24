@@ -1724,14 +1724,15 @@ pub fun score_pair_avx512(v0: *i16, w0: *i16, v1: *i16, w1: *i16) i64 {
 }
 
 # Compact dual-half Finny refresh + SCReLU (AVX2): single uop-cache-friendly tile loop across both halves,
-# sequential 1-row bursts, interleaved stores, 4 independent accumulators, one reduction, and one vzeroupper.
+# 2x-unrolled add/sub loops, interleaved stores, 4 independent accumulators, one reduction, minimal spills (only r12).
 #[align(64)]
 pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
     var sum: i32 = 0;
     $if ($mach.build.arch == $mach.arch.x86_64) {
         asm x86-64,avx2 {
             mov rsi, {ctx}
-            mov edi, 2
+            push r12
+            mov r12d, 2
             vpxor ymm11, ymm11, ymm11
             vpxor ymm12, ymm12, ymm12
             vpxor ymm13, ymm13, ymm13
@@ -1753,11 +1754,37 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             vmovdqu ymm7, [rcx + 224]
             mov rax, [rsi + 16]
             mov r11, [rsi + 24]
-            test r11, r11
-            jz 4f
+            cmp r11, 2
+            jb 3f
         2:
             mov r8, [rax]
-            add rax, 8
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw ymm0, ymm0, [r8]
+            vpaddw ymm0, ymm0, [rdi]
+            vpaddw ymm1, ymm1, [r8 + 32]
+            vpaddw ymm1, ymm1, [rdi + 32]
+            vpaddw ymm2, ymm2, [r8 + 64]
+            vpaddw ymm2, ymm2, [rdi + 64]
+            vpaddw ymm3, ymm3, [r8 + 96]
+            vpaddw ymm3, ymm3, [rdi + 96]
+            vpaddw ymm4, ymm4, [r8 + 128]
+            vpaddw ymm4, ymm4, [rdi + 128]
+            vpaddw ymm5, ymm5, [r8 + 160]
+            vpaddw ymm5, ymm5, [rdi + 160]
+            vpaddw ymm6, ymm6, [r8 + 192]
+            vpaddw ymm6, ymm6, [rdi + 192]
+            vpaddw ymm7, ymm7, [r8 + 224]
+            vpaddw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
             add r8, r10
             vpaddw ymm0, ymm0, [r8]
             vpaddw ymm1, ymm1, [r8 + 32]
@@ -1767,16 +1794,40 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             vpaddw ymm5, ymm5, [r8 + 160]
             vpaddw ymm6, ymm6, [r8 + 192]
             vpaddw ymm7, ymm7, [r8 + 224]
-            dec r11
-            jnz 2b
         4:
             mov rax, [rsi + 32]
             mov r11, [rsi + 40]
-            test r11, r11
-            jz 7f
+            cmp r11, 2
+            jb 6f
         5:
             mov r8, [rax]
-            add rax, 8
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm0, ymm0, [rdi]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm1, ymm1, [rdi + 32]
+            vpsubw ymm2, ymm2, [r8 + 64]
+            vpsubw ymm2, ymm2, [rdi + 64]
+            vpsubw ymm3, ymm3, [r8 + 96]
+            vpsubw ymm3, ymm3, [rdi + 96]
+            vpsubw ymm4, ymm4, [r8 + 128]
+            vpsubw ymm4, ymm4, [rdi + 128]
+            vpsubw ymm5, ymm5, [r8 + 160]
+            vpsubw ymm5, ymm5, [rdi + 160]
+            vpsubw ymm6, ymm6, [r8 + 192]
+            vpsubw ymm6, ymm6, [rdi + 192]
+            vpsubw ymm7, ymm7, [r8 + 224]
+            vpsubw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
             add r8, r10
             vpsubw ymm0, ymm0, [r8]
             vpsubw ymm1, ymm1, [r8 + 32]
@@ -1786,8 +1837,6 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             vpsubw ymm5, ymm5, [r8 + 160]
             vpsubw ymm6, ymm6, [r8 + 192]
             vpsubw ymm7, ymm7, [r8 + 224]
-            dec r11
-            jnz 5b
         7:
             vmovdqu [rcx], ymm0
             vmovdqu [rcx + 32], ymm1
@@ -1856,7 +1905,7 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             cmp r10, 4096
             jne 1b
             add rsi, 56
-            dec edi
+            dec r12d
             jnz 10b
             vpaddd ymm11, ymm11, ymm12
             vpaddd ymm13, ymm13, ymm14
@@ -1869,6 +1918,7 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             vpaddd xmm0, xmm0, xmm1
             vmovd eax, xmm0
             vzeroupper
+            pop r12
             mov {sum}, eax
         }
     }
@@ -2188,18 +2238,15 @@ pub fun refresh_score_pair_avx512(ctx: *RefreshPairCtx) i64 {
     ret sum::i64;
 }
 
-# AVX-512BW + VNNI + vpshufb Port-5 offload Finny refresh: 16 ZMM = 1,024-byte tiles (4 iters), interleaved stores.
+# AVX-512BW + VNNI Finny refresh (single half): 16 ZMM = 1,024-byte tiles (4 iters), 2x-unrolled, interleaved stores.
 #[align(64)]
 pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs: **i16, n_subs: i64, weights: *i16) i64 {
     var sum: i32 = 0;
     $if ($mach.build.arch == $mach.arch.x86_64) {
-        val mask: *u8 = ?SHUF_HI8[0];
         asm x86-64,avx512bw,avx512vl,avx512_vnni {
             mov rcx, {kept}
             mov rdx, {to}
             mov r9, {weights}
-            mov rax, {mask}
-            vmovdqu8 zmm30, [rax]
             xor r10d, r10d
             vpxord zmm16, zmm16, zmm16
             vpxord zmm17, zmm17, zmm17
@@ -2225,11 +2272,53 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vmovdqu16 zmm15, [rcx + 960]
             mov rax, {adds}
             mov r11, {n_adds}
-            test r11, r11
-            jz 3f
+            cmp r11, 2
+            jb 3f
         2:
             mov r8, [rax]
-            add rax, 8
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw zmm0, zmm0, [r8]
+            vpaddw zmm0, zmm0, [rdi]
+            vpaddw zmm1, zmm1, [r8 + 64]
+            vpaddw zmm1, zmm1, [rdi + 64]
+            vpaddw zmm2, zmm2, [r8 + 128]
+            vpaddw zmm2, zmm2, [rdi + 128]
+            vpaddw zmm3, zmm3, [r8 + 192]
+            vpaddw zmm3, zmm3, [rdi + 192]
+            vpaddw zmm4, zmm4, [r8 + 256]
+            vpaddw zmm4, zmm4, [rdi + 256]
+            vpaddw zmm5, zmm5, [r8 + 320]
+            vpaddw zmm5, zmm5, [rdi + 320]
+            vpaddw zmm6, zmm6, [r8 + 384]
+            vpaddw zmm6, zmm6, [rdi + 384]
+            vpaddw zmm7, zmm7, [r8 + 448]
+            vpaddw zmm7, zmm7, [rdi + 448]
+            vpaddw zmm8, zmm8, [r8 + 512]
+            vpaddw zmm8, zmm8, [rdi + 512]
+            vpaddw zmm9, zmm9, [r8 + 576]
+            vpaddw zmm9, zmm9, [rdi + 576]
+            vpaddw zmm10, zmm10, [r8 + 640]
+            vpaddw zmm10, zmm10, [rdi + 640]
+            vpaddw zmm11, zmm11, [r8 + 704]
+            vpaddw zmm11, zmm11, [rdi + 704]
+            vpaddw zmm12, zmm12, [r8 + 768]
+            vpaddw zmm12, zmm12, [rdi + 768]
+            vpaddw zmm13, zmm13, [r8 + 832]
+            vpaddw zmm13, zmm13, [rdi + 832]
+            vpaddw zmm14, zmm14, [r8 + 896]
+            vpaddw zmm14, zmm14, [rdi + 896]
+            vpaddw zmm15, zmm15, [r8 + 960]
+            vpaddw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
             add r8, r10
             vpaddw zmm0, zmm0, [r8]
             vpaddw zmm1, zmm1, [r8 + 64]
@@ -2247,16 +2336,56 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpaddw zmm13, zmm13, [r8 + 832]
             vpaddw zmm14, zmm14, [r8 + 896]
             vpaddw zmm15, zmm15, [r8 + 960]
-            dec r11
-            jnz 2b
-        3:
+        4:
             mov rax, {subs}
             mov r11, {n_subs}
-            test r11, r11
-            jz 5f
-        4:
+            cmp r11, 2
+            jb 6f
+        5:
             mov r8, [rax]
-            add rax, 8
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm0, zmm0, [rdi]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm1, zmm1, [rdi + 64]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm2, zmm2, [rdi + 128]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm3, zmm3, [rdi + 192]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm4, zmm4, [rdi + 256]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm5, zmm5, [rdi + 320]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm6, zmm6, [rdi + 384]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm7, zmm7, [rdi + 448]
+            vpsubw zmm8, zmm8, [r8 + 512]
+            vpsubw zmm8, zmm8, [rdi + 512]
+            vpsubw zmm9, zmm9, [r8 + 576]
+            vpsubw zmm9, zmm9, [rdi + 576]
+            vpsubw zmm10, zmm10, [r8 + 640]
+            vpsubw zmm10, zmm10, [rdi + 640]
+            vpsubw zmm11, zmm11, [r8 + 704]
+            vpsubw zmm11, zmm11, [rdi + 704]
+            vpsubw zmm12, zmm12, [r8 + 768]
+            vpsubw zmm12, zmm12, [rdi + 768]
+            vpsubw zmm13, zmm13, [r8 + 832]
+            vpsubw zmm13, zmm13, [rdi + 832]
+            vpsubw zmm14, zmm14, [r8 + 896]
+            vpsubw zmm14, zmm14, [rdi + 896]
+            vpsubw zmm15, zmm15, [r8 + 960]
+            vpsubw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
             add r8, r10
             vpsubw zmm0, zmm0, [r8]
             vpsubw zmm1, zmm1, [r8 + 64]
@@ -2274,9 +2403,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpsubw zmm13, zmm13, [r8 + 832]
             vpsubw zmm14, zmm14, [r8 + 896]
             vpsubw zmm15, zmm15, [r8 + 960]
-            dec r11
-            jnz 4b
-        5:
+        7:
             vmovdqu16 [rcx], zmm0
             vmovdqu16 [rcx + 64], zmm1
             vmovdqu16 [rdx], zmm0
@@ -2286,8 +2413,8 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
-            vpshufb zmm22, zmm22, zmm30
+            vpsrlw zmm21, zmm21, 8
+            vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm16, zmm21, [r9]
             vpdpwssd zmm17, zmm22, [r9 + 64]
 
@@ -2300,7 +2427,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
+            vpsrlw zmm21, zmm21, 8
             vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm18, zmm21, [r9 + 128]
             vpdpwssd zmm19, zmm22, [r9 + 192]
@@ -2314,8 +2441,8 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
-            vpshufb zmm22, zmm22, zmm30
+            vpsrlw zmm21, zmm21, 8
+            vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm16, zmm21, [r9 + 256]
             vpdpwssd zmm17, zmm22, [r9 + 320]
 
@@ -2328,7 +2455,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
+            vpsrlw zmm21, zmm21, 8
             vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm18, zmm21, [r9 + 384]
             vpdpwssd zmm19, zmm22, [r9 + 448]
@@ -2342,8 +2469,8 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
-            vpshufb zmm22, zmm22, zmm30
+            vpsrlw zmm21, zmm21, 8
+            vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm16, zmm21, [r9 + 512]
             vpdpwssd zmm17, zmm22, [r9 + 576]
 
@@ -2356,7 +2483,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
+            vpsrlw zmm21, zmm21, 8
             vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm18, zmm21, [r9 + 640]
             vpdpwssd zmm19, zmm22, [r9 + 704]
@@ -2370,8 +2497,8 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
-            vpshufb zmm22, zmm22, zmm30
+            vpsrlw zmm21, zmm21, 8
+            vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm16, zmm21, [r9 + 768]
             vpdpwssd zmm17, zmm22, [r9 + 832]
 
@@ -2384,7 +2511,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             vpunpckhbw zmm22, zmm20, zmm31
             vpmullw zmm21, zmm21, zmm21
             vpmullw zmm22, zmm22, zmm22
-            vpshufb zmm21, zmm21, zmm30
+            vpsrlw zmm21, zmm21, 8
             vpsrlw zmm22, zmm22, 8
             vpdpwssd zmm18, zmm21, [r9 + 896]
             vpdpwssd zmm19, zmm22, [r9 + 960]
@@ -2413,4 +2540,674 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
         }
     }
     ret sum::i64;
+}
+
+# --- Refresh-only kernels (no SCReLU): materialize a bypassed parent accumulator from Finny cache ---
+
+#[align(64)]
+pub fun refresh_only_pair_avx2(ctx: *RefreshPairCtx) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx2 {
+            mov rsi, {ctx}
+            mov r9d, 2
+        10:
+            mov rcx, [rsi]
+            mov rdx, [rsi + 8]
+            xor r10d, r10d
+        1:
+            vmovdqu ymm0, [rcx]
+            vmovdqu ymm1, [rcx + 32]
+            vmovdqu ymm2, [rcx + 64]
+            vmovdqu ymm3, [rcx + 96]
+            vmovdqu ymm4, [rcx + 128]
+            vmovdqu ymm5, [rcx + 160]
+            vmovdqu ymm6, [rcx + 192]
+            vmovdqu ymm7, [rcx + 224]
+            mov rax, [rsi + 16]
+            mov r11, [rsi + 24]
+            cmp r11, 2
+            jb 3f
+        2:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw ymm0, ymm0, [r8]
+            vpaddw ymm0, ymm0, [rdi]
+            vpaddw ymm1, ymm1, [r8 + 32]
+            vpaddw ymm1, ymm1, [rdi + 32]
+            vpaddw ymm2, ymm2, [r8 + 64]
+            vpaddw ymm2, ymm2, [rdi + 64]
+            vpaddw ymm3, ymm3, [r8 + 96]
+            vpaddw ymm3, ymm3, [rdi + 96]
+            vpaddw ymm4, ymm4, [r8 + 128]
+            vpaddw ymm4, ymm4, [rdi + 128]
+            vpaddw ymm5, ymm5, [r8 + 160]
+            vpaddw ymm5, ymm5, [rdi + 160]
+            vpaddw ymm6, ymm6, [r8 + 192]
+            vpaddw ymm6, ymm6, [rdi + 192]
+            vpaddw ymm7, ymm7, [r8 + 224]
+            vpaddw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
+            add r8, r10
+            vpaddw ymm0, ymm0, [r8]
+            vpaddw ymm1, ymm1, [r8 + 32]
+            vpaddw ymm2, ymm2, [r8 + 64]
+            vpaddw ymm3, ymm3, [r8 + 96]
+            vpaddw ymm4, ymm4, [r8 + 128]
+            vpaddw ymm5, ymm5, [r8 + 160]
+            vpaddw ymm6, ymm6, [r8 + 192]
+            vpaddw ymm7, ymm7, [r8 + 224]
+        4:
+            mov rax, [rsi + 32]
+            mov r11, [rsi + 40]
+            cmp r11, 2
+            jb 6f
+        5:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm0, ymm0, [rdi]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm1, ymm1, [rdi + 32]
+            vpsubw ymm2, ymm2, [r8 + 64]
+            vpsubw ymm2, ymm2, [rdi + 64]
+            vpsubw ymm3, ymm3, [r8 + 96]
+            vpsubw ymm3, ymm3, [rdi + 96]
+            vpsubw ymm4, ymm4, [r8 + 128]
+            vpsubw ymm4, ymm4, [rdi + 128]
+            vpsubw ymm5, ymm5, [r8 + 160]
+            vpsubw ymm5, ymm5, [rdi + 160]
+            vpsubw ymm6, ymm6, [r8 + 192]
+            vpsubw ymm6, ymm6, [rdi + 192]
+            vpsubw ymm7, ymm7, [r8 + 224]
+            vpsubw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
+            add r8, r10
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm2, ymm2, [r8 + 64]
+            vpsubw ymm3, ymm3, [r8 + 96]
+            vpsubw ymm4, ymm4, [r8 + 128]
+            vpsubw ymm5, ymm5, [r8 + 160]
+            vpsubw ymm6, ymm6, [r8 + 192]
+            vpsubw ymm7, ymm7, [r8 + 224]
+        7:
+            vmovdqu [rcx], ymm0
+            vmovdqu [rdx], ymm0
+            vmovdqu [rcx + 32], ymm1
+            vmovdqu [rdx + 32], ymm1
+            vmovdqu [rcx + 64], ymm2
+            vmovdqu [rdx + 64], ymm2
+            vmovdqu [rcx + 96], ymm3
+            vmovdqu [rdx + 96], ymm3
+            vmovdqu [rcx + 128], ymm4
+            vmovdqu [rdx + 128], ymm4
+            vmovdqu [rcx + 160], ymm5
+            vmovdqu [rdx + 160], ymm5
+            vmovdqu [rcx + 192], ymm6
+            vmovdqu [rdx + 192], ymm6
+            vmovdqu [rcx + 224], ymm7
+            vmovdqu [rdx + 224], ymm7
+            add rcx, 256
+            add rdx, 256
+            add r10, 256
+            cmp r10, 4096
+            jne 1b
+            add rsi, 56
+            dec r9d
+            jnz 10b
+            vzeroupper
+        }
+    }
+}
+
+#[align(64)]
+pub fun refresh_only_pair_avx512(ctx: *RefreshPairCtx) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl,avx512_vnni {
+            mov rsi, {ctx}
+            mov r9d, 2
+        10:
+            mov rcx, [rsi]
+            mov rdx, [rsi + 8]
+            xor r10d, r10d
+        1:
+            vmovdqu16 zmm0, [rcx]
+            vmovdqu16 zmm1, [rcx + 64]
+            vmovdqu16 zmm2, [rcx + 128]
+            vmovdqu16 zmm3, [rcx + 192]
+            vmovdqu16 zmm4, [rcx + 256]
+            vmovdqu16 zmm5, [rcx + 320]
+            vmovdqu16 zmm6, [rcx + 384]
+            vmovdqu16 zmm7, [rcx + 448]
+            vmovdqu16 zmm8, [rcx + 512]
+            vmovdqu16 zmm9, [rcx + 576]
+            vmovdqu16 zmm10, [rcx + 640]
+            vmovdqu16 zmm11, [rcx + 704]
+            vmovdqu16 zmm12, [rcx + 768]
+            vmovdqu16 zmm13, [rcx + 832]
+            vmovdqu16 zmm14, [rcx + 896]
+            vmovdqu16 zmm15, [rcx + 960]
+            mov rax, [rsi + 16]
+            mov r11, [rsi + 24]
+            cmp r11, 2
+            jb 3f
+        2:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw zmm0, zmm0, [r8]
+            vpaddw zmm0, zmm0, [rdi]
+            vpaddw zmm1, zmm1, [r8 + 64]
+            vpaddw zmm1, zmm1, [rdi + 64]
+            vpaddw zmm2, zmm2, [r8 + 128]
+            vpaddw zmm2, zmm2, [rdi + 128]
+            vpaddw zmm3, zmm3, [r8 + 192]
+            vpaddw zmm3, zmm3, [rdi + 192]
+            vpaddw zmm4, zmm4, [r8 + 256]
+            vpaddw zmm4, zmm4, [rdi + 256]
+            vpaddw zmm5, zmm5, [r8 + 320]
+            vpaddw zmm5, zmm5, [rdi + 320]
+            vpaddw zmm6, zmm6, [r8 + 384]
+            vpaddw zmm6, zmm6, [rdi + 384]
+            vpaddw zmm7, zmm7, [r8 + 448]
+            vpaddw zmm7, zmm7, [rdi + 448]
+            vpaddw zmm8, zmm8, [r8 + 512]
+            vpaddw zmm8, zmm8, [rdi + 512]
+            vpaddw zmm9, zmm9, [r8 + 576]
+            vpaddw zmm9, zmm9, [rdi + 576]
+            vpaddw zmm10, zmm10, [r8 + 640]
+            vpaddw zmm10, zmm10, [rdi + 640]
+            vpaddw zmm11, zmm11, [r8 + 704]
+            vpaddw zmm11, zmm11, [rdi + 704]
+            vpaddw zmm12, zmm12, [r8 + 768]
+            vpaddw zmm12, zmm12, [rdi + 768]
+            vpaddw zmm13, zmm13, [r8 + 832]
+            vpaddw zmm13, zmm13, [rdi + 832]
+            vpaddw zmm14, zmm14, [r8 + 896]
+            vpaddw zmm14, zmm14, [rdi + 896]
+            vpaddw zmm15, zmm15, [r8 + 960]
+            vpaddw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
+            add r8, r10
+            vpaddw zmm0, zmm0, [r8]
+            vpaddw zmm1, zmm1, [r8 + 64]
+            vpaddw zmm2, zmm2, [r8 + 128]
+            vpaddw zmm3, zmm3, [r8 + 192]
+            vpaddw zmm4, zmm4, [r8 + 256]
+            vpaddw zmm5, zmm5, [r8 + 320]
+            vpaddw zmm6, zmm6, [r8 + 384]
+            vpaddw zmm7, zmm7, [r8 + 448]
+            vpaddw zmm8, zmm8, [r8 + 512]
+            vpaddw zmm9, zmm9, [r8 + 576]
+            vpaddw zmm10, zmm10, [r8 + 640]
+            vpaddw zmm11, zmm11, [r8 + 704]
+            vpaddw zmm12, zmm12, [r8 + 768]
+            vpaddw zmm13, zmm13, [r8 + 832]
+            vpaddw zmm14, zmm14, [r8 + 896]
+            vpaddw zmm15, zmm15, [r8 + 960]
+        4:
+            mov rax, [rsi + 32]
+            mov r11, [rsi + 40]
+            cmp r11, 2
+            jb 6f
+        5:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm0, zmm0, [rdi]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm1, zmm1, [rdi + 64]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm2, zmm2, [rdi + 128]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm3, zmm3, [rdi + 192]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm4, zmm4, [rdi + 256]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm5, zmm5, [rdi + 320]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm6, zmm6, [rdi + 384]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm7, zmm7, [rdi + 448]
+            vpsubw zmm8, zmm8, [r8 + 512]
+            vpsubw zmm8, zmm8, [rdi + 512]
+            vpsubw zmm9, zmm9, [r8 + 576]
+            vpsubw zmm9, zmm9, [rdi + 576]
+            vpsubw zmm10, zmm10, [r8 + 640]
+            vpsubw zmm10, zmm10, [rdi + 640]
+            vpsubw zmm11, zmm11, [r8 + 704]
+            vpsubw zmm11, zmm11, [rdi + 704]
+            vpsubw zmm12, zmm12, [r8 + 768]
+            vpsubw zmm12, zmm12, [rdi + 768]
+            vpsubw zmm13, zmm13, [r8 + 832]
+            vpsubw zmm13, zmm13, [rdi + 832]
+            vpsubw zmm14, zmm14, [r8 + 896]
+            vpsubw zmm14, zmm14, [rdi + 896]
+            vpsubw zmm15, zmm15, [r8 + 960]
+            vpsubw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
+            add r8, r10
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm8, zmm8, [r8 + 512]
+            vpsubw zmm9, zmm9, [r8 + 576]
+            vpsubw zmm10, zmm10, [r8 + 640]
+            vpsubw zmm11, zmm11, [r8 + 704]
+            vpsubw zmm12, zmm12, [r8 + 768]
+            vpsubw zmm13, zmm13, [r8 + 832]
+            vpsubw zmm14, zmm14, [r8 + 896]
+            vpsubw zmm15, zmm15, [r8 + 960]
+        7:
+            vmovdqu16 [rcx], zmm0
+            vmovdqu16 [rdx], zmm0
+            vmovdqu16 [rcx + 64], zmm1
+            vmovdqu16 [rdx + 64], zmm1
+            vmovdqu16 [rcx + 128], zmm2
+            vmovdqu16 [rdx + 128], zmm2
+            vmovdqu16 [rcx + 192], zmm3
+            vmovdqu16 [rdx + 192], zmm3
+            vmovdqu16 [rcx + 256], zmm4
+            vmovdqu16 [rdx + 256], zmm4
+            vmovdqu16 [rcx + 320], zmm5
+            vmovdqu16 [rdx + 320], zmm5
+            vmovdqu16 [rcx + 384], zmm6
+            vmovdqu16 [rdx + 384], zmm6
+            vmovdqu16 [rcx + 448], zmm7
+            vmovdqu16 [rdx + 448], zmm7
+            vmovdqu16 [rcx + 512], zmm8
+            vmovdqu16 [rdx + 512], zmm8
+            vmovdqu16 [rcx + 576], zmm9
+            vmovdqu16 [rdx + 576], zmm9
+            vmovdqu16 [rcx + 640], zmm10
+            vmovdqu16 [rdx + 640], zmm10
+            vmovdqu16 [rcx + 704], zmm11
+            vmovdqu16 [rdx + 704], zmm11
+            vmovdqu16 [rcx + 768], zmm12
+            vmovdqu16 [rdx + 768], zmm12
+            vmovdqu16 [rcx + 832], zmm13
+            vmovdqu16 [rdx + 832], zmm13
+            vmovdqu16 [rcx + 896], zmm14
+            vmovdqu16 [rdx + 896], zmm14
+            vmovdqu16 [rcx + 960], zmm15
+            vmovdqu16 [rdx + 960], zmm15
+            add rcx, 1024
+            add rdx, 1024
+            add r10, 1024
+            cmp r10, 4096
+            jne 1b
+            add rsi, 56
+            dec r9d
+            jnz 10b
+            vzeroupper
+        }
+    }
+}
+
+#[align(64)]
+pub fun refresh_only_avx2(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs: **i16, n_subs: i64) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx2 {
+            mov rcx, {kept}
+            mov rdx, {to}
+            xor r10d, r10d
+        1:
+            vmovdqu ymm0, [rcx]
+            vmovdqu ymm1, [rcx + 32]
+            vmovdqu ymm2, [rcx + 64]
+            vmovdqu ymm3, [rcx + 96]
+            vmovdqu ymm4, [rcx + 128]
+            vmovdqu ymm5, [rcx + 160]
+            vmovdqu ymm6, [rcx + 192]
+            vmovdqu ymm7, [rcx + 224]
+            mov rax, {adds}
+            mov r11, {n_adds}
+            cmp r11, 2
+            jb 3f
+        2:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw ymm0, ymm0, [r8]
+            vpaddw ymm0, ymm0, [rdi]
+            vpaddw ymm1, ymm1, [r8 + 32]
+            vpaddw ymm1, ymm1, [rdi + 32]
+            vpaddw ymm2, ymm2, [r8 + 64]
+            vpaddw ymm2, ymm2, [rdi + 64]
+            vpaddw ymm3, ymm3, [r8 + 96]
+            vpaddw ymm3, ymm3, [rdi + 96]
+            vpaddw ymm4, ymm4, [r8 + 128]
+            vpaddw ymm4, ymm4, [rdi + 128]
+            vpaddw ymm5, ymm5, [r8 + 160]
+            vpaddw ymm5, ymm5, [rdi + 160]
+            vpaddw ymm6, ymm6, [r8 + 192]
+            vpaddw ymm6, ymm6, [rdi + 192]
+            vpaddw ymm7, ymm7, [r8 + 224]
+            vpaddw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
+            add r8, r10
+            vpaddw ymm0, ymm0, [r8]
+            vpaddw ymm1, ymm1, [r8 + 32]
+            vpaddw ymm2, ymm2, [r8 + 64]
+            vpaddw ymm3, ymm3, [r8 + 96]
+            vpaddw ymm4, ymm4, [r8 + 128]
+            vpaddw ymm5, ymm5, [r8 + 160]
+            vpaddw ymm6, ymm6, [r8 + 192]
+            vpaddw ymm7, ymm7, [r8 + 224]
+        4:
+            mov rax, {subs}
+            mov r11, {n_subs}
+            cmp r11, 2
+            jb 6f
+        5:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm0, ymm0, [rdi]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm1, ymm1, [rdi + 32]
+            vpsubw ymm2, ymm2, [r8 + 64]
+            vpsubw ymm2, ymm2, [rdi + 64]
+            vpsubw ymm3, ymm3, [r8 + 96]
+            vpsubw ymm3, ymm3, [rdi + 96]
+            vpsubw ymm4, ymm4, [r8 + 128]
+            vpsubw ymm4, ymm4, [rdi + 128]
+            vpsubw ymm5, ymm5, [r8 + 160]
+            vpsubw ymm5, ymm5, [rdi + 160]
+            vpsubw ymm6, ymm6, [r8 + 192]
+            vpsubw ymm6, ymm6, [rdi + 192]
+            vpsubw ymm7, ymm7, [r8 + 224]
+            vpsubw ymm7, ymm7, [rdi + 224]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
+            add r8, r10
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm2, ymm2, [r8 + 64]
+            vpsubw ymm3, ymm3, [r8 + 96]
+            vpsubw ymm4, ymm4, [r8 + 128]
+            vpsubw ymm5, ymm5, [r8 + 160]
+            vpsubw ymm6, ymm6, [r8 + 192]
+            vpsubw ymm7, ymm7, [r8 + 224]
+        7:
+            vmovdqu [rcx], ymm0
+            vmovdqu [rdx], ymm0
+            vmovdqu [rcx + 32], ymm1
+            vmovdqu [rdx + 32], ymm1
+            vmovdqu [rcx + 64], ymm2
+            vmovdqu [rdx + 64], ymm2
+            vmovdqu [rcx + 96], ymm3
+            vmovdqu [rdx + 96], ymm3
+            vmovdqu [rcx + 128], ymm4
+            vmovdqu [rdx + 128], ymm4
+            vmovdqu [rcx + 160], ymm5
+            vmovdqu [rdx + 160], ymm5
+            vmovdqu [rcx + 192], ymm6
+            vmovdqu [rdx + 192], ymm6
+            vmovdqu [rcx + 224], ymm7
+            vmovdqu [rdx + 224], ymm7
+            add rcx, 256
+            add rdx, 256
+            add r10, 256
+            cmp r10, 4096
+            jne 1b
+            vzeroupper
+        }
+    }
+}
+
+#[align(64)]
+pub fun refresh_only_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs: **i16, n_subs: i64) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx512bw,avx512vl,avx512_vnni {
+            mov rcx, {kept}
+            mov rdx, {to}
+            xor r10d, r10d
+        1:
+            vmovdqu16 zmm0, [rcx]
+            vmovdqu16 zmm1, [rcx + 64]
+            vmovdqu16 zmm2, [rcx + 128]
+            vmovdqu16 zmm3, [rcx + 192]
+            vmovdqu16 zmm4, [rcx + 256]
+            vmovdqu16 zmm5, [rcx + 320]
+            vmovdqu16 zmm6, [rcx + 384]
+            vmovdqu16 zmm7, [rcx + 448]
+            vmovdqu16 zmm8, [rcx + 512]
+            vmovdqu16 zmm9, [rcx + 576]
+            vmovdqu16 zmm10, [rcx + 640]
+            vmovdqu16 zmm11, [rcx + 704]
+            vmovdqu16 zmm12, [rcx + 768]
+            vmovdqu16 zmm13, [rcx + 832]
+            vmovdqu16 zmm14, [rcx + 896]
+            vmovdqu16 zmm15, [rcx + 960]
+            mov rax, {adds}
+            mov r11, {n_adds}
+            cmp r11, 2
+            jb 3f
+        2:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpaddw zmm0, zmm0, [r8]
+            vpaddw zmm0, zmm0, [rdi]
+            vpaddw zmm1, zmm1, [r8 + 64]
+            vpaddw zmm1, zmm1, [rdi + 64]
+            vpaddw zmm2, zmm2, [r8 + 128]
+            vpaddw zmm2, zmm2, [rdi + 128]
+            vpaddw zmm3, zmm3, [r8 + 192]
+            vpaddw zmm3, zmm3, [rdi + 192]
+            vpaddw zmm4, zmm4, [r8 + 256]
+            vpaddw zmm4, zmm4, [rdi + 256]
+            vpaddw zmm5, zmm5, [r8 + 320]
+            vpaddw zmm5, zmm5, [rdi + 320]
+            vpaddw zmm6, zmm6, [r8 + 384]
+            vpaddw zmm6, zmm6, [rdi + 384]
+            vpaddw zmm7, zmm7, [r8 + 448]
+            vpaddw zmm7, zmm7, [rdi + 448]
+            vpaddw zmm8, zmm8, [r8 + 512]
+            vpaddw zmm8, zmm8, [rdi + 512]
+            vpaddw zmm9, zmm9, [r8 + 576]
+            vpaddw zmm9, zmm9, [rdi + 576]
+            vpaddw zmm10, zmm10, [r8 + 640]
+            vpaddw zmm10, zmm10, [rdi + 640]
+            vpaddw zmm11, zmm11, [r8 + 704]
+            vpaddw zmm11, zmm11, [rdi + 704]
+            vpaddw zmm12, zmm12, [r8 + 768]
+            vpaddw zmm12, zmm12, [rdi + 768]
+            vpaddw zmm13, zmm13, [r8 + 832]
+            vpaddw zmm13, zmm13, [rdi + 832]
+            vpaddw zmm14, zmm14, [r8 + 896]
+            vpaddw zmm14, zmm14, [rdi + 896]
+            vpaddw zmm15, zmm15, [r8 + 960]
+            vpaddw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 2b
+        3:
+            test r11, r11
+            jz 4f
+            mov r8, [rax]
+            add r8, r10
+            vpaddw zmm0, zmm0, [r8]
+            vpaddw zmm1, zmm1, [r8 + 64]
+            vpaddw zmm2, zmm2, [r8 + 128]
+            vpaddw zmm3, zmm3, [r8 + 192]
+            vpaddw zmm4, zmm4, [r8 + 256]
+            vpaddw zmm5, zmm5, [r8 + 320]
+            vpaddw zmm6, zmm6, [r8 + 384]
+            vpaddw zmm7, zmm7, [r8 + 448]
+            vpaddw zmm8, zmm8, [r8 + 512]
+            vpaddw zmm9, zmm9, [r8 + 576]
+            vpaddw zmm10, zmm10, [r8 + 640]
+            vpaddw zmm11, zmm11, [r8 + 704]
+            vpaddw zmm12, zmm12, [r8 + 768]
+            vpaddw zmm13, zmm13, [r8 + 832]
+            vpaddw zmm14, zmm14, [r8 + 896]
+            vpaddw zmm15, zmm15, [r8 + 960]
+        4:
+            mov rax, {subs}
+            mov r11, {n_subs}
+            cmp r11, 2
+            jb 6f
+        5:
+            mov r8, [rax]
+            mov rdi, [rax + 8]
+            add rax, 16
+            add r8, r10
+            add rdi, r10
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm0, zmm0, [rdi]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm1, zmm1, [rdi + 64]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm2, zmm2, [rdi + 128]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm3, zmm3, [rdi + 192]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm4, zmm4, [rdi + 256]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm5, zmm5, [rdi + 320]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm6, zmm6, [rdi + 384]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm7, zmm7, [rdi + 448]
+            vpsubw zmm8, zmm8, [r8 + 512]
+            vpsubw zmm8, zmm8, [rdi + 512]
+            vpsubw zmm9, zmm9, [r8 + 576]
+            vpsubw zmm9, zmm9, [rdi + 576]
+            vpsubw zmm10, zmm10, [r8 + 640]
+            vpsubw zmm10, zmm10, [rdi + 640]
+            vpsubw zmm11, zmm11, [r8 + 704]
+            vpsubw zmm11, zmm11, [rdi + 704]
+            vpsubw zmm12, zmm12, [r8 + 768]
+            vpsubw zmm12, zmm12, [rdi + 768]
+            vpsubw zmm13, zmm13, [r8 + 832]
+            vpsubw zmm13, zmm13, [rdi + 832]
+            vpsubw zmm14, zmm14, [r8 + 896]
+            vpsubw zmm14, zmm14, [rdi + 896]
+            vpsubw zmm15, zmm15, [r8 + 960]
+            vpsubw zmm15, zmm15, [rdi + 960]
+            sub r11, 2
+            cmp r11, 2
+            jae 5b
+        6:
+            test r11, r11
+            jz 7f
+            mov r8, [rax]
+            add r8, r10
+            vpsubw zmm0, zmm0, [r8]
+            vpsubw zmm1, zmm1, [r8 + 64]
+            vpsubw zmm2, zmm2, [r8 + 128]
+            vpsubw zmm3, zmm3, [r8 + 192]
+            vpsubw zmm4, zmm4, [r8 + 256]
+            vpsubw zmm5, zmm5, [r8 + 320]
+            vpsubw zmm6, zmm6, [r8 + 384]
+            vpsubw zmm7, zmm7, [r8 + 448]
+            vpsubw zmm8, zmm8, [r8 + 512]
+            vpsubw zmm9, zmm9, [r8 + 576]
+            vpsubw zmm10, zmm10, [r8 + 640]
+            vpsubw zmm11, zmm11, [r8 + 704]
+            vpsubw zmm12, zmm12, [r8 + 768]
+            vpsubw zmm13, zmm13, [r8 + 832]
+            vpsubw zmm14, zmm14, [r8 + 896]
+            vpsubw zmm15, zmm15, [r8 + 960]
+        7:
+            vmovdqu16 [rcx], zmm0
+            vmovdqu16 [rdx], zmm0
+            vmovdqu16 [rcx + 64], zmm1
+            vmovdqu16 [rdx + 64], zmm1
+            vmovdqu16 [rcx + 128], zmm2
+            vmovdqu16 [rdx + 128], zmm2
+            vmovdqu16 [rcx + 192], zmm3
+            vmovdqu16 [rdx + 192], zmm3
+            vmovdqu16 [rcx + 256], zmm4
+            vmovdqu16 [rdx + 256], zmm4
+            vmovdqu16 [rcx + 320], zmm5
+            vmovdqu16 [rdx + 320], zmm5
+            vmovdqu16 [rcx + 384], zmm6
+            vmovdqu16 [rdx + 384], zmm6
+            vmovdqu16 [rcx + 448], zmm7
+            vmovdqu16 [rdx + 448], zmm7
+            vmovdqu16 [rcx + 512], zmm8
+            vmovdqu16 [rdx + 512], zmm8
+            vmovdqu16 [rcx + 576], zmm9
+            vmovdqu16 [rdx + 576], zmm9
+            vmovdqu16 [rcx + 640], zmm10
+            vmovdqu16 [rdx + 640], zmm10
+            vmovdqu16 [rcx + 704], zmm11
+            vmovdqu16 [rdx + 704], zmm11
+            vmovdqu16 [rcx + 768], zmm12
+            vmovdqu16 [rdx + 768], zmm12
+            vmovdqu16 [rcx + 832], zmm13
+            vmovdqu16 [rdx + 832], zmm13
+            vmovdqu16 [rcx + 896], zmm14
+            vmovdqu16 [rdx + 896], zmm14
+            vmovdqu16 [rcx + 960], zmm15
+            vmovdqu16 [rdx + 960], zmm15
+            add rcx, 1024
+            add rdx, 1024
+            add r10, 1024
+            cmp r10, 4096
+            jne 1b
+            vzeroupper
+        }
+    }
 }
