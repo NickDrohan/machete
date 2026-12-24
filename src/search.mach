@@ -1166,6 +1166,49 @@ fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
     ret bb.has(hints.ray, from) || bb.has(hints.direct[pos.kind_of(p.board[from])], mv.to(m));
 }
 
+# Pruning that has begun at a node goes on to its end, and skips every quiet move that cannot give check. Take all of
+# those out of the list at once, from `from` on, where picking them one by one to skip them was half of all picks. Moves
+# with equal scores are picked in an order the earlier picks' swaps decide, and those moved among the ones taken out: so
+# with two equal scores left, or too many moves to compare, the list is not touched and false returned.
+#[param("p", "ref")]
+#[param("list", "mut")]
+#[param("scores", "apart")]
+#[param("hints", "ref")]
+fun drop_pruned(p: *Position, list: *MoveList, scores: *i32, from: i64, hints: *CheckHints) bool {
+    var kept:  [12]i32;
+    var n:     i64 = 0;
+    val count: i64 = list.count;
+    var i:     i64 = from;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (mv.flag(m) > mv.DOUBLE_PUSH || may_check(p, m, hints)) {
+            if (n == 12) { ret false; }
+            val v: i32 = scores[i];
+            var k: i64 = 0;
+            for (k < n) {
+                if (kept[k] == v) { ret false; }
+                k = k + 1;
+            }
+            kept[n] = v;
+            n       = n + 1;
+        }
+        i = i + 1;
+    }
+    var to: i64 = from;
+    i = from;
+    for (i < count) {
+        val m: Move = list.moves[i];
+        if (mv.flag(m) > mv.DOUBLE_PUSH || may_check(p, m, hints)) {
+            list.moves[to] = m;
+            scores[to]     = scores[i];
+            to             = to + 1;
+        }
+        i = i + 1;
+    }
+    list.count = to;
+    ret true;
+}
+
 #[align(64)]
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
@@ -1424,27 +1467,30 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
 
     val pins:  u64  = pos.pinned(p, p.side);
     var hints: CheckHints;
-    var ready: bool = false;
+    # 0 before pruning begins, 1 when the moves it would skip are gone, 2 when each has to be looked at (drop_pruned)
+    var pruning: i64 = 0;
     var late:  i64  = 256;
     if (!is_pv && !in_check && !attacking && depth <= 4) { late = LMP_BASE + depth * depth; }
     i = 0;
     for (i < list.count) {
+        val prune: bool = (futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND);
+        if (prune && pruning == 0) {
+            check_hints(p, their_king, ?hints);
+            pruning = 2;
+            if (drop_pruned(p, list, scores, i, ?hints)) {
+                pruning = 1;
+                if (i >= list.count) { brk; }
+            }
+        }
         pick(list, scores, i);
         val m: Move = list.moves[i];
         if (m == excluded || (ply == 0 && s.only_count > 0 && !root_may_play(s, m))) {
             i = i + 1;
             cnt;
         }
-        val prune: bool = (futile && legal > 0) || (legal > late && best > 0 - MATE_FOUND);
-        if (prune && mv.flag(m) <= mv.DOUBLE_PUSH) {
-            if (!ready) {
-                check_hints(p, their_king, ?hints);
-                ready = true;
-            }
-            if (!may_check(p, m, ?hints)) {
-                i = i + 1;
-                cnt;
-            }
+        if (pruning == 2 && mv.flag(m) <= mv.DOUBLE_PUSH && !may_check(p, m, ?hints)) {
+            i = i + 1;
+            cnt;
         }
         val test: bool = pos.needs_test(p, m, pins, in_check);
         pos.make(p, m);
