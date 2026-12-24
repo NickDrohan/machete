@@ -125,7 +125,7 @@ fun network_ready(g: *uci.Engine) bool {
     var loaded: bool = false;
     for (uci.read_line(g)) {
         val line: *u8 = ?g.line[0];
-        if (starts(line, "info string could not read"))       { ret false; }
+        if (starts(line, "info string could not read"))      { ret false; }
         if (starts(line, "info string network loaded from")) { loaded = true; }
         if (starts(line, "readyok"))                         { ret loaded; }
     }
