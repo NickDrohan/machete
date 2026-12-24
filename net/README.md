@@ -1,0 +1,1 @@
+The matching Titan network is available on the [0.7.0 release](https://github.com/NickDrohan/machete/releases/tag/v0.7.0). Verify it against SHA256SUMS and place it beside the executable. The earlier three-phase network is incompatible with Titan.

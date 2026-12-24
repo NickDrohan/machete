@@ -21,6 +21,7 @@ use machete.attacks;
 use bb: machete.bitboard;
 use machete.clock;
 use machete.eval;
+use machete.kpk;
 use machete.magic;
 use mv: machete.move;
 use machete.move.Move;
@@ -649,6 +650,9 @@ fun correction_slot(p: *Position) i64 {
     val white: u64 = p.pieces[pos.code(pos.WHITE, pos.PAWN)];
     val black: u64 = p.pieces[pos.code(pos.BLACK, pos.PAWN)];
     val mixed: u64 = (white * 0x9E3779B97F4A7C15) ^ (black * 0xC2B2AE3D27D4EB4F);
+    if (nn.timed) {
+        ret ((mixed ^ ((pos.turn_bank(p) + 1)::u64 * 0x9E3779B97F4A7C15)) >> 51)::i64;
+    }
     ret (mixed >> 51)::i64;
 }
 
@@ -732,8 +736,70 @@ fun out_of_time(s: *Search) bool {
     ret false;
 }
 
-# a draw that does not need searching: the fifty-move rule, a repetition, or
-# too little material left to mate with
+# For K+P v K only. Normalize both colours to a northbound pawn.
+# A negative answer means the position is outside this solver.
+fun pawn_distance(p: *Position) i64 {
+    val white: u64 = p.pieces[0];
+    val black: u64 = p.pieces[6];
+    if ((white | black) == 0) { ret 0 - 1; }
+    val owner: u8  = (black != 0)::u8;
+    val flip:  i64 = owner::i64 * 56;
+    ret kpk.distance_to_push(bb.lsb(white | black) ^ flip, pos.king_square(p, owner) ^ flip,
+        pos.king_square(p, owner ^ 1) ^ flip, (p.side ^ owner)::i64, p.halfmove);
+}
+
+# Protect a win from endless king manoeuvres. On defence, retain every
+# move that saves the draw. No restriction in lost positions, with
+# explicit searchmoves, or when an external DTZ choice takes precedence.
+fun pawn_root(s: *Search, p: *Position, root: *MoveList) {
+    if (bb.count(pos.all(p)) != 3) { ret; }
+    val d: i64 = pawn_distance(p);
+    if (d < 0) { ret; }
+    val owner: u8   = (p.pieces[6] != 0)::u8;
+    val push:  bool = owner == p.side;
+    if (push != (d > 0)) { ret; }
+    val flip: i64 = owner::i64 * 56;
+    var i:    i64 = 0;
+    for (i < root.count) {
+        val m:    Move = root.moves[i];
+        var keep: bool = false;
+        if (mv.is_promotion(m)) {
+            val kind: u8 = mv.promotion_type(m);
+            keep = (kind == pos.QUEEN || kind == pos.ROOK) &&
+                kpk.converts(mv.from(m) ^ flip, pos.king_square(p, owner) ^ flip,
+                pos.king_square(p, owner ^ 1) ^ flip, kind == pos.QUEEN);
+        }
+        or {
+            val pawn: bool = pos.kind_of(p.board[mv.from(m)]) == pos.PAWN;
+            pos.make(p, m);
+            val next: i64 = pawn_distance(p);
+            pos.unmake(p);
+            if (push) { keep = next > 0 && (pawn || next < d); }
+            or        { keep = next <= 0; }
+        }
+        if (keep) {
+            s.only[s.only_count] = m;
+            s.only_count         = s.only_count + 1;
+        }
+        i = i + 1;
+    }
+}
+
+# In a non-check position the king's origin cannot shield a destination
+# from a slider without itself being attacked. A capture on the target
+# also cannot obstruct any ray ending there.
+fun stranded_king(p: *Position) bool {
+    val us: u64 = p.occ[p.side];
+    if ((us & (us - 1)) != 0) { ret false; }
+    var steps: u64 = attacks.KING[bb.lsb(us)];
+    for (steps != 0) {
+        if (!pos.attacked(p, bb.lsb(steps), p.side ^ 1)) { ret false; }
+        steps = steps & (steps - 1);
+    }
+    ret true;
+}
+
+# A claim, a search cycle, a drawn pawn ending or insufficient material.
 fun is_draw(p: *Position, ply: i64) bool {
     if (p.halfmove >= 100) {
         # Mate ends the game before a draw can be claimed. Let the regular
@@ -743,7 +809,8 @@ fun is_draw(p: *Position, ply: i64) bool {
         movegen.generate_legal(p, ?replies);
         ret replies.count != 0;
     }
-    if (p.halfmove >= 4 && pos.search_repetition(p, ply)) { ret true; }
+    if (p.halfmove >= 4 && pos.search_repetition(p, ply))   { ret true; }
+    if (bb.count(pos.all(p)) == 3 && pawn_distance(p) == 0) { ret true; }
     ret eval.insufficient_material(p);
 }
 
@@ -866,6 +933,10 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     s.known_check[ply] = 0;
     s.nodes            = s.nodes + 1;
     if (out_of_time(s)) { ret 0; }
+    # At best we can mate on the next move. At worst we are already
+    # mated. Beyond either bound this window cannot be improved.
+    if (alpha_in >= MATE - ply - 1) { ret MATE - ply - 1; }
+    if (beta <= ply - MATE)         { ret ply - MATE; }
     # A direct handoff from search_node has checked draws already. Recursive
     # captures, evasions and ProbCut children enter without a check note.
     if (noted == 0 && ply > 0 && is_draw(p, ply)) { ret draw_value(ply); }
@@ -879,7 +950,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     var tt_move:   Move = mv.NONE;
     var protected: bool = false;
     var entry:     tt.Entry;
-    if (tt.probe(p.key, ?entry)) {
+    if (tt.probe(pos.search_key(p), ?entry)) {
         tt_move   = entry.move;
         protected = entry.depth > 0;
         var known: i64 = entry.score;
@@ -899,9 +970,10 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     var stand:    i64  = 0 - INFINITE;
     if (!in_check) {
         # standing pat: the side to move is not obliged to capture
+        if (stranded_king(p)) { ret draw_value(ply); }
         stand = eval.evaluate(p);
         if (stand >= beta) {
-            if (!protected) { tt.store(p.key, mv.NONE, stand, 0, tt.LOWER); }
+            if (!protected) { tt.store(pos.search_key(p), mv.NONE, stand, 0, tt.LOWER); }
             ret stand;
         }
         if (stand > alpha) { alpha = stand; }
@@ -959,7 +1031,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
             best_move = m;
             if (score > alpha) { alpha = score; }
             if (alpha >= beta) {
-                if (!protected) { tt.store(p.key, m, table_score(best, ply), 0, tt.LOWER); }
+                if (!protected) { tt.store(pos.search_key(p), m, table_score(best, ply), 0, tt.LOWER); }
                 ret best;
             }
         }
@@ -969,7 +1041,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     if (!protected) {
         var flag: u8 = tt.UPPER;
         if (best > alpha_in) { flag = tt.EXACT; }
-        tt.store(p.key, best_move, table_score(best, ply), 0, flag);
+        tt.store(pos.search_key(p), best_move, table_score(best, ply), 0, flag);
     }
     ret best;
 }
@@ -1014,9 +1086,15 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     val cut_node: i64 = s.cut[ply];
     s.cut[ply]    = 0;
     s.pv_len[ply] = 0;
-    if (out_of_time(s))             { ret 0; }
-    if (ply > 0 && is_draw(p, ply)) { ret draw_value(ply); }
-    if (ply >= MAX_PLY - 1)         { ret eval.evaluate(p); }
+    if (out_of_time(s)) { ret 0; }
+    # Do not bound the root. It must supply a legal move even when a
+    # narrow aspiration window fails outside the mate score range.
+    if (ply > 0) {
+        if (alpha_in >= MATE - ply - 1) { ret MATE - ply - 1; }
+        if (beta <= ply - MATE)         { ret ply - MATE; }
+        if (is_draw(p, ply))            { ret draw_value(ply); }
+    }
+    if (ply >= MAX_PLY - 1) { ret eval.evaluate(p); }
 
     val in_check: bool = check_at(p, noted);
     var depth:    i64  = depth_in;
@@ -1038,7 +1116,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var tt_move:  Move = mv.NONE;
     var tt_hit:   bool = false;
     var entry:    tt.Entry;
-    if (excluded == mv.NONE && tt.probe(p.key, ?entry)) {
+    if (excluded == mv.NONE && tt.probe(pos.search_key(p), ?entry)) {
         tt_hit  = true;
         tt_move = entry.move;
         if (!is_pv && entry.depth >= depth) {
@@ -1079,7 +1157,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 bound = tt.UPPER;
             }
             if (bound == tt.EXACT || (bound == tt.LOWER && value >= beta) || (bound == tt.UPPER && value <= alpha)) {
-                tt.store(p.key, mv.NONE, value, depth + 6, bound);
+                tt.store(pos.search_key(p), mv.NONE, value, depth + 6, bound);
                 ret value;
             }
             if (bound == tt.LOWER) {
@@ -1191,7 +1269,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             pos.unmake(p);
             if (s.stop != 0) { ret 0; }
             if (score >= high) {
-                tt.store(p.key, m, table_score(score, ply), depth - 3, tt.LOWER);
+                tt.store(pos.search_key(p), m, table_score(score, ply), depth - 3, tt.LOWER);
                 ret score;
             }
         }
@@ -1435,7 +1513,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var stored: i64 = best;
     if (stored > MATE_FOUND)     { stored = stored + ply; }
     or (stored < 0 - MATE_FOUND) { stored = stored - ply; }
-    tt.store(p.key, best_move, stored, depth, flag);
+    tt.store(pos.search_key(p), best_move, stored, depth, flag);
     ret best;
 }
 
@@ -1713,6 +1791,9 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
             }
         }
     }
+    if (s.only_count == 0 && s.thread_id == 0 && syzygy.DTZ_TABLES == 0) {
+        pawn_root(s, p, ?root);
+    }
     if (s.only_count > 0) { s.best = s.only[0]; }
 
     # the network follows the search from here, and is let go again at the end
@@ -1862,7 +1943,7 @@ test searchmoves_holds_the_root_to_its_list {
     val best: Move = think(?s, ?p, ?limits);
     if (best != limits.only[0] && best != limits.only[1]) { ret 2; }
     var entry: tt.Entry;
-    if (tt.probe(p.key, ?entry)) { ret 4; }
+    if (tt.probe(pos.search_key(?p), ?entry)) { ret 4; }
     # and a search with no list is free again: from here the engine does not choose either
     limits.only_count = 0;
     val free: Move = think(?s, ?p, ?limits);
@@ -1904,6 +1985,22 @@ fun finds_move(fen: *u8, depth: i64, expected: *u8) bool {
     ret spelled[i] == 0;
 }
 
+test mate_window_bounds_respect_terminal_distance {
+    var p: Position;
+    if (!pos.set_fen(?p, "8/8/5K1k/8/R7/8/8/8 w - - 7 84")) { ret 1; }
+    var s: Search;
+    reset(?s);
+    tt.clear();
+    if (search_node(?s, ?p, 3, MATE - 4, MATE - 3, 3, true) != MATE - 4) { ret 2; }
+    if (s.nodes != 0)                                                    { ret 3; }
+    # One point below the bound the winning move must still be searched.
+    if (search_node(?s, ?p, 3, MATE - 5, MATE - 4, 3, true) != MATE - 4) { ret 4; }
+    if (s.nodes == 0)                                                    { ret 5; }
+    if (!pos.set_fen(?p, "8/8/5K1k/8/7R/8/8/8 b - - 8 84"))              { ret 6; }
+    if (quiesce(?s, ?p, 3 - MATE, 4 - MATE, 4) != 4 - MATE)              { ret 7; }
+    ret 0;
+}
+
 test finds_verified_mate_one {
     tt.clear();
     # positions from fixtures/mate1.epd, each proved by python-chess to have
@@ -1933,8 +2030,63 @@ test a_quiescence_capture_can_leave_a_dead_position {
     reset(?s);
     var p: Position;
     if (!pos.set_fen(?p, "4k3/8/8/8/8/8/8/4K1B1 b - - 0 1")) { ret 1; }
-    tt.store(p.key, mv.NONE, 270, 8, tt.EXACT);
+    tt.store(pos.search_key(?p), mv.NONE, 270, 8, tt.EXACT);
     if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != draw_value(1)) { ret 2; }
+    ret 0;
+}
+
+test kpk_root_conversion_and_restriction {
+    # c8=Q stalemates. c8=R leaves a6 free. Test the rotated colour too.
+    tt.clear();
+    if (!finds_move("8/k1P5/2K5/8/8/8/8/8 w - - 0 1", 2, "c7c8r")) { ret 1; }
+    if (!finds_move("8/8/8/8/8/2k5/K1p5/8 b - - 0 1", 2, "c2c1r")) { ret 2; }
+    # The defender needs the opposition at long range.
+    if (!finds_move("8/8/k4p2/8/8/8/K7/8 w - - 0 1", 6, "a2b2")) { ret 3; }
+    var p: Position;
+    if (!pos.set_fen(?p, "8/k1P5/2K5/8/8/8/8/8 w - - 0 1")) { ret 4; }
+    var s: Search;
+    reset(?s);
+    s.quiet = 1;
+    var limits: Limits;
+    limits.depth      = 2;
+    limits.only_count = 1;
+    limits.only[0]    = movegen.parse_uci(?p, "c7c8q");
+    if (think(?s, ?p, ?limits) != limits.only[0]) { ret 5; }
+    ret 0;
+}
+
+test kpk_opposition_colour_and_claim {
+    var p: Position;
+    # The rook pawn cannot force a king out of the corner.
+    if (!pos.set_fen(?p, "k7/8/PK6/8/8/8/8/8 w - - 0 1")) { ret 1; }
+    if (pawn_distance(?p) != 0)                           { ret 2; }
+    if (!pos.set_fen(?p, "8/8/8/8/8/pk6/8/K7 b - - 0 1")) { ret 3; }
+    if (pawn_distance(?p) != 0)                           { ret 4; }
+    # A pawn move on the 100th ply resets the counter.
+    if (!pos.set_fen(?p, "8/2P5/2K5/8/8/8/8/7k w - - 99 1")) { ret 5; }
+    if (pawn_distance(?p) != 1)                              { ret 6; }
+    if (!pos.set_fen(?p, "8/8/8/8/8/2k5/2p5/7K b - - 99 1")) { ret 7; }
+    if (pawn_distance(?p) != 1)                              { ret 8; }
+    if (!pos.set_fen(?p, "8/2P5/2K5/8/8/8/8/7k b - - 99 1")) { ret 9; }
+    if (pawn_distance(?p) != 0)                              { ret 10; }
+    # Ka7 defends b8. Kc7 cannot capture after promotion, even on
+    # the last available ply. Without the guard the push would draw.
+    if (!pos.set_fen(?p, "8/KPk5/8/8/8/8/8/8 w - - 99 1")) { ret 11; }
+    if (pawn_distance(?p) != 1)                            { ret 12; }
+    if (!kpk.converts(49, 48, 50, true))                   { ret 13; }
+    if (kpk.converts(49, 40, 50, true))                    { ret 14; }
+    ret 0;
+}
+
+test horizon_stalemate_before_stand_pat {
+    tt.clear();
+    var p: Position;
+    var s: Search;
+    reset(?s);
+    if (!pos.set_fen(?p, "7k/5K2/6Q1/8/8/8/8/8 b - - 0 1"))          { ret 1; }
+    if (quiesce(?s, ?p, 0 - INFINITE, INFINITE, 1) != draw_value(1)) { ret 2; }
+    if (!pos.set_fen(?p, "7k/5K2/4Q3/8/8/8/8/8 b - - 0 1"))          { ret 3; }
+    if (stranded_king(?p))                                           { ret 4; }
     ret 0;
 }
 

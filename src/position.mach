@@ -12,10 +12,12 @@ use std.types.string.str;
 
 use machete.attacks;
 use bb: machete.bitboard;
+use machete.kpk;
 use machete.magic;
 use mv: machete.move;
 use machete.move.Move;
 use nn: machete.nnue;
+use machete.turnbook;
 
 pub val WHITE: u8 = 0;
 pub val BLACK: u8 = 1;
@@ -48,6 +50,7 @@ pub rec Undo {
     castling: u8;
     ep:       i64;
     halfmove: i64;
+    turn_age: i64;
     key:      u64;
 }
 
@@ -70,6 +73,7 @@ pub rec Position {
     castling: u8;
     ep:       i64;
     halfmove: i64;
+    turn_age: i64;
     fullmove: i64;
     key:      u64;
     ply:      i64;
@@ -112,6 +116,7 @@ pub fun init() {
     if (ready != 0) { ret; }
     attacks.init();
     magic.init();
+    kpk.init();
     var from: i64 = 0;
     for (from < 64) {
         var to: i64 = 0;
@@ -272,7 +277,7 @@ pub fun left_in_check(p: *Position) bool {
 
 # the layer `side` reads the board through (nn.LAYERS)
 fun layer(p: *Position, side: i64) i64 {
-    if (nn.LAYERS == 3) { ret nn.phase(bb.count(p.occ[0] | p.occ[1]), (p.pieces[4] | p.pieces[10]) != 0); }
+    if (nn.LAYERS == 3 || nn.LAYERS == 4 || nn.LAYERS == 8) { ret nn.phase(bb.count(p.occ[0] | p.occ[1]), (p.pieces[4] | p.pieces[10]) != 0); }
     ret nn.layer(side, ?p.board[0]);
 }
 
@@ -341,6 +346,7 @@ pub fun make(p: *Position, m: Move) {
     u.castling = p.castling;
     u.ep       = p.ep;
     u.halfmove = p.halfmove;
+    u.turn_age = p.turn_age;
     u.key      = p.key;
     p.ply      = p.ply + 1;
     if (p.accs != nil) {
@@ -355,12 +361,11 @@ pub fun make(p: *Position, m: Move) {
     val pc:   u8  = p.board[from];
 
     # nn.LAYERS: the layer a side reads through belongs to the board, and only
-    # these moves can change it (men and queens for three layers, pawns too for six)
-    var before: [2]i64;
-    val watch:  bool = p.accs != nil && nn.LAYERS != 0 && (mv.is_capture(m) != 0 || flag == mv.EP_CAPTURE || mv.is_promotion(m) != 0 || (nn.LAYERS == 6 && kind_of(pc) == PAWN));
+    # these moves can change it (men and queens for three, four or eight layers, pawns too for six)
+    var before: i64  = 0;
+    val watch:  bool = p.accs != nil && !nn.timed && nn.LAYERS != 0 && (mv.is_capture(m) != 0 || flag == mv.EP_CAPTURE || mv.is_promotion(m) != 0 || (nn.LAYERS == 6 && kind_of(pc) == PAWN));
     if (watch) {
-        before[0] = layer(p, 0);
-        before[1] = layer(p, 1);
+        before = layer(p, 0);
     }
 
     p.halfmove = p.halfmove + 1;
@@ -415,15 +420,20 @@ pub fun make(p: *Position, m: Move) {
     p.key  = p.key ^ Z_SIDE;
     if (us == BLACK) { p.fullmove = p.fullmove + 1; }
 
+    # Track real history even before EvalFile is set. -2 means no start
+    # witness, -1 still covered, 0 the first uncovered board. Never re-enter.
+    if (p.turn_age >= 0)                                  { p.turn_age = p.turn_age + 1; }
+    or (p.turn_age == 0 - 1 && !turnbook.contains(p.key)) { p.turn_age = 0; }
+
     # a king that changes zone or crosses the d/e line changes which inputs
     # its whole side reads: that half cannot be carried across this move, and
     # is rebuilt from the board when a position at or above it is evaluated
     if (p.accs != nil && kind_of(pc) == KING && nn.orient(us::i64, from) != nn.orient(us::i64, king_to)) {
         nn.mark_refresh(?p.accs[p.acc_top], us::i64);
     }
-    if (watch) {
-        if (layer(p, 0) != before[0]) { nn.mark_refresh(?p.accs[p.acc_top], 0); }
-        if (layer(p, 1) != before[1]) { nn.mark_refresh(?p.accs[p.acc_top], 1); }
+    if (watch && layer(p, 0) != before) {
+        nn.mark_refresh(?p.accs[p.acc_top], 0);
+        nn.mark_refresh(?p.accs[p.acc_top], 1);
     }
 }
 
@@ -489,6 +499,7 @@ pub fun unmake(p: *Position) {
     p.castling = u.castling;
     p.ep       = u.ep;
     p.halfmove = u.halfmove;
+    p.turn_age = u.turn_age;
     p.key      = u.key;
     if (us == BLACK)   { p.fullmove = p.fullmove - 1; }
     if (p.accs != nil) { p.acc_top = p.acc_top - 1; }
@@ -502,15 +513,19 @@ pub fun make_null(p: *Position) {
     u.castling = p.castling;
     u.ep       = p.ep;
     u.halfmove = p.halfmove;
+    u.turn_age = p.turn_age;
     u.key      = p.key;
     p.ply      = p.ply + 1;
     if (p.ep != NO_SQ) {
         p.key = p.key ^ Z_EP[p.ep & 7];
         p.ep  = NO_SQ;
     }
-    p.halfmove = p.halfmove + 1;
-    p.side     = p.side ^ 1;
-    p.key      = p.key ^ Z_SIDE;
+    # A synthetic pass expires EP but cannot count as a played halfmove,
+    # cross a turn boundary or establish a witnessed exit from the opening.
+    if (!nn.timed)           { p.halfmove = p.halfmove + 1; }
+    if (p.turn_age == 0 - 1) { p.turn_age = 0 - 2; }
+    p.side = p.side ^ 1;
+    p.key  = p.key ^ Z_SIDE;
 }
 
 pub fun unmake_null(p: *Position) {
@@ -518,6 +533,7 @@ pub fun unmake_null(p: *Position) {
     p.side     = p.side ^ 1;
     p.ep       = p.hist[p.ply].ep;
     p.halfmove = p.hist[p.ply].halfmove;
+    p.turn_age = p.hist[p.ply].turn_age;
     p.key      = p.hist[p.ply].key;
 }
 
@@ -545,6 +561,29 @@ fun legal_ep(p: *Position, ep: i64) bool {
         pawns = pawns & (pawns - 1);
     }
     ret false;
+}
+
+pub fun ep_input(p: *Position) i64 {
+    if (p.ep != NO_SQ && legal_ep(p, p.ep)) { ret p.ep; }
+    ret NO_SQ;
+}
+
+pub fun turn_bank(p: *Position) i64 {
+    if (p.turn_age < 0)    { ret 0 - 1; }
+    if (p.turn_age >= 256) { ret 8; }
+    ret p.turn_age / 32;
+}
+
+# Same board, different distance to a boundary: even two positions in
+# the same bank can have different child values. Keep repetition on p.key.
+pub fun search_key(p: *Position) u64 {
+    if (!nn.timed) { ret p.key; }
+    var age: i64 = p.turn_age;
+    if (age > 256) { age = 256; }
+    var z: u64 = (age + 2)::u64 + (p.halfmove::u64 << 9) + 0x9E3779B97F4A7C15;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+    ret p.key ^ z ^ (z >> 31);
 }
 
 # Cut a cycle wholly inside the search. At or before the root a single
@@ -645,14 +684,9 @@ pub fun attach(p: *Position, stack: *nn.Acc) {
 }
 
 # the top accumulator slot, built from the board with no history
+
 fun rebuild(p: *Position) {
-    val a: *nn.Acc = ?p.accs[p.acc_top];
-    nn.reset(a, king_square(p, WHITE), king_square(p, BLACK));
-    var sq: i64 = 0;
-    for (sq < 64) {
-        if (p.board[sq] != EMPTY) { nn.add(a, p.board[sq], sq); }
-        sq = sq + 1;
-    }
+    nn.defer(?p.accs[p.acc_top]);
 }
 
 pub fun detach(p: *Position) {
@@ -677,6 +711,7 @@ fun clear(p: *Position) {
     p.castling   = 0;
     p.ep         = NO_SQ;
     p.halfmove   = 0;
+    p.turn_age   = 0 - 2;
     p.fullmove   = 1;
     p.key        = 0;
     p.ply        = 0;
@@ -848,6 +883,9 @@ pub fun set_fen(p: *Position, fen: str) bool {
     }
 
     p.key = compute_key(p);
+    if (p.key == turnbook.START && p.halfmove == 0 && p.fullmove == 1) {
+        p.turn_age = 0 - 1;
+    }
     ret true;
 }
 
@@ -1087,5 +1125,133 @@ test shift_records_only_the_child_and_keeps_capture_order {
     if (p.occ[WHITE] != (bb.bit(4) | bb.bit(35)) || p.occ[BLACK] != bb.bit(60))             { ret 8; }
     unmake(?p);
     if (!same(?p, ?before) || p.acc_top != 0) { ret 9; }
+    ret 0;
+}
+
+test sparse_bank_capture_promotion_and_undo {
+    if (nn.LAYERS != 4)                                                               { ret 0; }
+    if (nn.phase(28, true) != 0 || nn.phase(27, true) != 1 || nn.phase(9, true) != 1) { ret 1; }
+    var p: Position;
+    if (!set_fen(?p, "4k3/ppp5/8/3p4/4P3/8/PPP5/4K3 w - - 0 1")) { ret 2; }
+    attach(?p, nn.stack(0));
+    if (layer(?p, 0) != 2 || nn.layer(1, ?p.board[0]) != 2) { ret 3; }
+    make(?p, mv.make(28, 35, mv.CAPTURE));
+    if (layer(?p, 1) != 3 || nn.layer(0, ?p.board[0]) != 3)     { ret 4; }
+    if (p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 1) { ret 5; }
+    unmake(?p);
+    if (p.acc_top != 0 || layer(?p, 0) != 2 || p.key != compute_key(?p)) { ret 6; }
+    if (!set_fen(?p, "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1"))                 { ret 7; }
+    attach(?p, nn.stack(0));
+    make(?p, mv.make(48, 56, mv.PROMO | 3));
+    if (layer(?p, 0) != 1 || nn.layer(1, ?p.board[0]) != 1)     { ret 8; }
+    if (p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 1) { ret 9; }
+    unmake(?p);
+    make(?p, mv.make(48, 56, mv.PROMO));
+    if (layer(?p, 1) != 3 || p.accs[1].refresh[0] != 0 || p.accs[1].refresh[1] != 0) { ret 10; }
+    unmake(?p);
+    if (layer(?p, 1) != 3 || p.key != compute_key(?p)) { ret 11; }
+    ret 0;
+}
+
+test turn_history_null_undo_and_search_identity {
+    init();
+    var p: Position;
+    if (!set_fen(?p, START_FEN) || p.turn_age != 0 - 1) { ret 1; }
+    if (!turnbook.contains(p.key))                      { ret 2; }
+    val old: bool = nn.timed;
+    nn.timed = true;
+    var result: i32 = 0;
+    # A position without replay history is never dated by fullmove number.
+    if (!set_fen(?p, "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 221") || p.turn_age != 0 - 2) { result = 3; }
+    if (ep_input(?p) != 43)                                                         { result = 4; }
+    var i: i64 = 1;
+    for (i <= 8) {
+        p.turn_age = 32 * i - 1;
+        val k:     u64 = search_key(?p);
+        val board: u64 = p.key;
+        if (turn_bank(?p) != i - 1) { result = 5; }
+        make_null(?p);
+        if (p.turn_age != 32 * i - 1 || p.halfmove != 0 || ep_input(?p) != NO_SQ) { result = 6; }
+        unmake_null(?p);
+        if (search_key(?p) != k || ep_input(?p) != 43) { result = 7; }
+        make(?p, mv.make(36, 43, mv.EP_CAPTURE));
+        if (turn_bank(?p) != i || ep_input(?p) != NO_SQ || p.halfmove != 0) { result = 8; }
+        unmake(?p);
+        if (search_key(?p) != k || p.key != board || ep_input(?p) != 43) { result = 9; }
+        p.turn_age = p.turn_age - 1;
+        if (turn_bank(?p) != i - 1 || search_key(?p) == k) { result = 10; }
+        p.turn_age = p.turn_age + 1;
+        p.halfmove = 1;
+        if (search_key(?p) == k) { result = 11; }
+        p.halfmove = 0;
+        i          = i + 1;
+    }
+    p.turn_age = 256;
+    val last: u64 = search_key(?p);
+    p.turn_age = 400;
+    if (turn_bank(?p) != 8 || search_key(?p) != last)                                 { result = 12; }
+    if (!set_fen(?p, "k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 22") || ep_input(?p) != NO_SQ) { result = 13; }
+    nn.timed = old;
+    ret result;
+}
+
+# Verify the orientation actually used by materialisation after refresh
+# and after multiple deferred moves, including a sibling after undo.
+test titan_king_then_phase_and_undo {
+    init();
+    var p: Position;
+    if (!set_fen(?p, "4k3/ppp5/8/3p4/4P3/8/PP6/4K3 w - - 0 1")) { ret 1; }
+    attach(?p, nn.stack(0));
+    nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
+    # Nine pieces, no queen. Each king is on e1 from its own perspective.
+    if (p.accs[0].king[0] != 199 || p.accs[0].king[1] != 199) { ret 2; }
+    val k: u64 = p.key;
+    make(?p, mv.make(4, 3, mv.QUIET));
+    if (p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 0) { ret 3; }
+    make(?p, mv.make(60, 61, mv.QUIET));
+    if (p.accs[2].refresh[0] != 0 || p.accs[2].refresh[1] != 1) { ret 4; }
+    make(?p, mv.make(28, 35, mv.CAPTURE));
+    if (p.accs[3].refresh[0] != 1 || p.accs[3].refresh[1] != 1) { ret 5; }
+    nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
+    if (p.accs[3].king[0] != 230 || p.accs[3].king[1] != 229) { ret 6; }
+    unmake(?p);
+    unmake(?p);
+    unmake(?p);
+    if (p.key != k || p.acc_top != 0 || p.key != compute_key(?p)) { ret 7; }
+    make(?p, mv.make(28, 35, mv.CAPTURE));
+    nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
+    if (p.accs[1].king[0] != 231 || p.accs[1].king[1] != 231) { ret 8; }
+    unmake(?p);
+    detach(?p);
+    ret 0;
+}
+
+test titan_queen_promotion_ep_and_castle {
+    init();
+    var p: Position;
+    if (!set_fen(?p, "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1")) { ret 1; }
+    attach(?p, nn.stack(0));
+    make(?p, mv.make(48, 56, mv.PROMO | 3));
+    if (layer(?p, 0) != 3 || nn.layer(1, ?p.board[0]) != 3)     { ret 2; }
+    if (p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 1) { ret 3; }
+    unmake(?p);
+    make(?p, mv.make(48, 56, mv.PROMO));
+    if (layer(?p, 0) != 7 || p.accs[1].refresh[0] != 0 || p.accs[1].refresh[1] != 0) { ret 4; }
+    unmake(?p);
+    detach(?p);
+    if (!set_fen(?p, "4k3/ppp5/8/3pP3/8/8/PP6/4K3 w - d6 0 1")) { ret 5; }
+    attach(?p, nn.stack(0));
+    make(?p, mv.make(36, 43, mv.EP_CAPTURE));
+    if (layer(?p, 1) != 7 || p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 1) { ret 6; }
+    unmake(?p);
+    if (layer(?p, 1) != 6 || p.ep != 43) { ret 7; }
+    detach(?p);
+    if (!set_fen(?p, "4k3/8/8/8/8/8/8/4K2R w K - 0 1")) { ret 8; }
+    attach(?p, nn.stack(0));
+    make(?p, mv.make(4, 7, mv.KING_CASTLE));
+    nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
+    if (p.accs[1].king[0] != 227 || p.accs[1].king[1] != 231) { ret 9; }
+    unmake(?p);
+    detach(?p);
     ret 0;
 }

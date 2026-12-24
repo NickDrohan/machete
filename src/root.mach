@@ -229,6 +229,10 @@ fun nnue_of(argc: i64, argv: **u8) i64 {
         print.eprintln("could not read that network file");
         ret EXIT_USAGE;
     }
+    if (nn.timed) {
+        print.eprintln("MCHTURN1 needs UCI position startpos moves ... and turneval");
+        ret EXIT_USAGE;
+    }
     var fen: [256]u8;
     fen_from_args(argc, argv, 3, ?fen[0], 256);
     var p: Position;
@@ -238,7 +242,7 @@ fun nnue_of(argc: i64, argv: **u8) i64 {
     }
     pos.attach(?p, nn.stack(0));
     # whatever a half still owes (all of it, in a build with piece roles) is built now, as eval.evaluate does
-    nn.materialise(p.accs, p.acc_top, ?p.board[0], pos.king_square(?p, pos.WHITE), pos.king_square(?p, pos.BLACK));
+    nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
     print.printlnf("{}", nn.output(?p.accs[p.acc_top], p.side, bb.count(p.occ[0] | p.occ[1])));
     ret 0;
 }

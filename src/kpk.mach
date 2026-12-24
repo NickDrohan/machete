@@ -1,0 +1,157 @@
+# K+P v K, derived from legal king steps, pawn pushes and promotion.
+# Normalize the pawn to White. One bitboard represents every defending
+# king square for a fixed pawn, attacking king and turn. Process ranks
+# from promotion back, then grow the winning set by a pair of king moves.
+# A cycle with no route to a winning push remains a draw.
+use std.types.bool.bool;
+use machete.attacks;
+use bb: machete.bitboard;
+use machete.magic;
+use std.types.bool.false;
+use std.types.bool.true;
+
+var won:   [64][64][2]u64;
+var wait:  [64][64][2][64]u8;
+var built: i64 = 0;
+
+fun adjacent(set: u64) u64 {
+    val sides: u64 = ((set & ~bb.FILE_A) >> 1) | ((set & ~bb.FILE_H) << 1);
+    ret sides | ((sides | set) << 8) | ((sides | set) >> 8);
+}
+
+# A promotion wins if the new piece cannot be taken and the defender
+# either is checked or has a flight square. Test the rook separately,
+# since promoting to a queen can stalemate.
+fun promotion(dst: i64, strong: i64, queen: bool) u64 {
+    val guard: u64 = attacks.KING[strong];
+    # If our king covers the promotion square, no enemy king can take
+    # the promoted piece, even when it starts adjacent to that square.
+    var safe: u64 = ~attacks.KING[dst];
+    if (bb.has(guard, dst)) { safe = ~0; }
+    var rays: u64 = magic.rook(dst, bb.bit(strong));
+    if (queen) { rays = rays | magic.bishop(dst, bb.bit(strong)); }
+    val flights: u64 = ~(rays | guard | bb.bit(strong) | bb.bit(dst));
+    ret safe & (rays | adjacent(flights));
+}
+
+pub fun converts(pawn: i64, strong: i64, weak: i64, queen: bool) bool {
+    ret bb.has(promotion(pawn + 8, strong, queen), weak);
+}
+
+fun pushes(pawn: i64, strong: i64) u64 {
+    val next: i64 = pawn + 8;
+    if (next == strong) { ret 0; }
+    if (next >= 56) {
+        ret ~bb.bit(next) & (promotion(next, strong, true) | promotion(next, strong, false));
+    }
+    var result: u64 = won[next][strong][1];
+    if (pawn < 16 && next + 8 != strong) {
+        result = result | (won[next + 8][strong][1] & ~bb.bit(next));
+    }
+    ret result;
+}
+
+fun record(pawn: i64, strong: i64, turn: i64, set: u64, distance: i64) bool {
+    var fresh: u64 = set & ~won[pawn][strong][turn];
+    if (fresh == 0) { ret false; }
+    won[pawn][strong][turn] = set;
+    for (fresh != 0) {
+        wait[pawn][strong][turn][bb.lsb(fresh)] = distance::u8;
+        fresh                                   = fresh & (fresh - 1);
+    }
+    ret true;
+}
+
+pub fun init() {
+    if (built != 0) { ret; }
+    attacks.init();
+    magic.init();
+    var pawn: i64 = 55;
+    for (pawn >= 8) {
+        val checks:   u64  = attacks.PAWN[0][pawn];
+        var changed:  bool = true;
+        var distance: i64  = 1;
+        for (changed) {
+            changed = false;
+            var k: i64 = 0;
+            for (k < 64) {
+                if (k != pawn) {
+                    val guard: u64 = attacks.KING[k] | bb.bit(k);
+                    val valid: u64 = ~(guard | bb.bit(pawn));
+                    var good:  u64 = won[pawn][k][0];
+                    if (distance == 1) { good = pushes(pawn, k); }
+                    var steps: u64 = attacks.KING[k] & ~bb.bit(pawn);
+                    for (steps != 0) {
+                        good  = good | won[pawn][bb.lsb(steps)][1];
+                        steps = steps & (steps - 1);
+                    }
+                    if (record(pawn, k, 0, good & valid & ~checks, distance)) { changed = true; }
+                }
+                k = k + 1;
+            }
+            # A defender wins a draw by taking an unprotected pawn,
+            # stepping into a drawing position, or being stalemated.
+            k = 0;
+            for (k < 64) {
+                if (k != pawn) {
+                    val guard:  u64 = attacks.KING[k] | bb.bit(k);
+                    val free:   u64 = ~(guard | checks);
+                    val escape: u64 = adjacent(free & ~won[pawn][k][0]);
+                    val forced: u64 = (adjacent(free) | checks) & ~(escape | guard | bb.bit(pawn));
+                    if (record(pawn, k, 1, forced, distance + 1)) { changed = true; }
+                }
+                k = k + 1;
+            }
+            distance = distance + 2;
+        }
+        pawn = pawn - 1;
+    }
+    built = 1;
+}
+
+# Zero means a draw. Otherwise count plies to a winning pawn move,
+# taking the defender's longest delay. A claim before the push draws.
+pub fun distance_to_push(pawn: i64, strong: i64, weak: i64, turn: i64, halfmove: i64) i64 {
+    val d: i64 = wait[pawn][strong][turn][weak]::i64;
+    if (halfmove + d > 100) { ret 0; }
+    ret d;
+}
+
+# The reference digest comes from harness/kpk_reference.py. No table
+# files or external answers are used to construct the playing data.
+test kpk_every_legal_placement {
+    init();
+    var digest: u64 = 0;
+    var dtz:    u64 = 0;
+    var counts: [2]i64;
+    var pawn:   i64 = 8;
+    for (pawn < 56) {
+        var k: i64 = 0;
+        for (k < 64) {
+            var turn: i64 = 0;
+            for (turn < 2) {
+                val mask: u64 = won[pawn][k][turn];
+                digest       = (digest ^ mask) * 1099511628211;
+                counts[turn] = counts[turn] + bb.count(mask);
+                var wins: u64 = mask;
+                for (wins != 0) {
+                    val weak: i64 = bb.lsb(wins);
+                    val d:    i64 = distance_to_push(pawn, k, weak, turn, 0);
+                    if (d <= 0 || d >= 100)                                  { ret 4; }
+                    if (distance_to_push(pawn, k, weak, turn, 100 - d) != d) { ret 5; }
+                    if (distance_to_push(pawn, k, weak, turn, 101 - d) != 0) { ret 6; }
+                    dtz  = (dtz ^ d::u64) * 1099511628211;
+                    wins = wins & (wins - 1);
+                }
+                turn = turn + 1;
+            }
+            k = k + 1;
+        }
+        pawn = pawn + 1;
+    }
+    if (counts[0] != 124960)          { ret 1; }
+    if (counts[1] != 97604)           { ret 2; }
+    if (digest != 0x744EBE9AE5594F1F) { ret 3; }
+    if (dtz != 0x1AE9A801CF99F892)    { ret 7; }
+    ret 0;
+}

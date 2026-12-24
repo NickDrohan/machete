@@ -15,6 +15,7 @@ use bb:  machete.bitboard;
 use nn:  machete.nnue;
 use pos: machete.position;
 use machete.position.Position;
+use std.print;
 
 pub val PAWN_VALUE:   i64 = 100;
 pub val KNIGHT_VALUE: i64 = 320;
@@ -217,6 +218,15 @@ fun side_score(p: *Position, color: u8, phase: i64) i64 {
     ret score + pawn_terms(p, color);
 }
 
+# Raw score for a witnessed post-book position. Both views and all output
+# parameters belong to this node's expert, including during quiescence.
+pub fun turn_score(p: *Position, bank: i64) i64 {
+    val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+    nn.materialise_bank(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, bank);
+    ret nn.turn_output(?p.accs[p.acc_top], p.side, men, bank,
+        p.castling, pos.ep_input(p), p.halfmove);
+}
+
 # centipawns from the side to move's point of view
 #
 # with a network loaded and an accumulator attached this is the network's
@@ -224,9 +234,16 @@ fun side_score(p: *Position, color: u8, phase: i64) i64 {
 # design, so nothing may compare scores across the boundary.
 pub fun evaluate(p: *Position) i64 {
     if (nn.loaded && p.accs != nil) {
-        nn.materialise(p.accs, p.acc_top, ?p.board[0], pos.king_square(p, pos.WHITE), pos.king_square(p, pos.BLACK));
-        ret nn.output(?p.accs[p.acc_top], p.side, bb.count(p.occ[0] | p.occ[1])) + mop_up(p) + passers(p);
+        if (nn.timed) {
+            val bank: i64 = pos.turn_bank(p);
+            if (bank < 0) { ret classical(p) + mop_up(p); }
+            ret turn_score(p, bank) + mop_up(p) + passers(p);
+        }
+        val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+        nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men);
+        ret nn.output(?p.accs[p.acc_top], p.side, men) + mop_up(p) + passers(p);
     }
+    if (nn.loaded) { print.println("info string unintended classical fallback"); }
     ret classical(p) + mop_up(p);
 }
 

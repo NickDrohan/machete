@@ -41,6 +41,7 @@ use std.simd.select.select_i16x8;
 use std.simd.shuffle.splat_i16x8;
 use std.simd.shuffle.splat_i32x4;
 
+use bb: machete.bitboard;
 use machete.kernels;
 use machete.rng;
 
@@ -61,32 +62,18 @@ pub val INPUTS: i64 = 768;
 # which compares what each square holds now with what it held last time.
 pub val ROLES: bool = false;
 
-# Layers by the kind of position in place of king zones, the owner's design:
-# which inputs a side reads is chosen by the phase of the game and its pawns,
-# not by where its king stands, so a king that walks the board in an endgame
-# reads one layer all the way. The endgame begins when the queens are off.
-# Built with LAYERS 3 or 6 and KING_BUCKETS the same number:
-#   3: opening (queens on, OPENING_MEN or more men), middlegame, endgame
-#   6: opening; middlegame with an open centre (at most one pawn left on the
-#      d- and e-files), a closed one (a white and a black pawn head to head
-#      on the d- or e-file), or neither; endgame where the side reading has a
-#      passed pawn, and where it has none
-# A capture or a pawn move can change the layer, so like ROLES this builds
-# every half through the refresh cache. Since 0.5.0 the release is built with
-# three (0 builds king zones again, KING_BUCKETS of them).
-pub val LAYERS:      i64 = 3;
-val     OPENING_MEN: i64 = 28;
+# Eight material phases shared by both viewpoints. Each has 16 own-king
+# zones per perspective. A phase change invalidates both halves, a zone
+# or mirror change invalidates just the corresponding king's half.
+pub val LAYERS: i64 = 8;
 
 # a channel by kind: pawn, knight (and the second, one higher), bishop, rook
 # (and the second), queen, king; the opponent's are 8 higher
 val     CHANNEL: [6]i64 = [6]i64{0, 1, 3, 4, 6, 7};
-pub val HIDDEN:  i64    = 1024;
+pub val HIDDEN:  i64    = 2048;
 
-# king zones, per side, after mirroring the king onto files a-d:
-#   rank 1: a-b, c-d     rank 2: a-b, c-d
-#   ranks 3-4: a-b, c-d  ranks 5-8: a-b, c-d
-# (8 for king zones; with LAYERS it is the number of layers)
-pub val KING_BUCKETS: i64 = 3;
+# Total number of 768-row banks. Both sides have the same shared bias.
+pub val KING_BUCKETS: i64 = 128;
 
 # output layers, one per band of piece counts: an opening and a rook ending
 # want different things from the same hidden layer, and eight small output
@@ -104,14 +91,22 @@ val HEADER: i64 = 32;
 # retrained network is likely to want to move, and nothing else depends on it.
 var SCALE: i64 = 400;
 
+# MCHTURN1 splits each 808-row matrix at 768 to keep the piece kernels
+# and their indexing identical to the legacy material-phase evaluator.
+pub var timed:        bool = false;
+val     TURNS:        i64  = 9;
+val     RULES:        i64  = 40;
+#[align(64)]
+var     RULE_WEIGHTS: [TURNS * RULES * HIDDEN]i16;
+
 # Keep 32-byte AVX2 loads within a cache line. Rows are multiples of 64 bytes.
 #[align(64)]
 pub var FEATURE_WEIGHTS: [KING_BUCKETS * INPUTS * HIDDEN]i16;
 #[align(64)]
-pub var FEATURE_BIAS:    [HIDDEN]i16;
+pub var FEATURE_BIAS:    [TURNS * HIDDEN]i16;
 #[align(64)]
-pub var OUTPUT_WEIGHTS:  [BUCKETS * 2 * HIDDEN]i16;
-pub var OUTPUT_BIAS:     [BUCKETS]i32;
+pub var OUTPUT_WEIGHTS:  [TURNS * BUCKETS * 2 * HIDDEN]i16;
+pub var OUTPUT_BIAS:     [TURNS * BUCKETS]i32;
 
 # a file of format 5 (SCReLU): each hidden value clipped and squared, s =
 # clip(v)^2 >> 8, so 254 is about 1.0, straight into the output layer. Output
@@ -192,19 +187,29 @@ pub fun stack(id: i64) *Acc {
 # exact in any order, so the half is bit for bit what a rebuild from the bias
 # gives. With eight zones a rebuild is rare; with thirty-two every king move
 # is one, and this is what makes that many zones affordable.
+
+# The vector begins at a cache-line boundary. The 96 bytes of absolute
+# piece masks, validity tag and padding keep the stride a multiple of 64.
 #[align(16)]
 rec Cached {
-    v:     [HIDDEN]i16;
-    board: [64]u8;
-    valid: i64;
+    v:      [HIDDEN]i16;
+    pieces: [12]u64;
+    valid:  i64;
+    pad:    [3]u64;
 }
 
-# no piece on the square, in a Cached board, which holds each square's row
-# (see row_of)
-val NOTHING: u8 = 255;
+# A cache may compare unrelated siblings. Allocate room for every square
+# on each side of the difference, independent of the per-move CHANGES.
+rec RowDelta {
+    insertions: [64]i64;
+    removals:   [64]i64;
+}
 
 val READINGS: i64 = KING_BUCKETS * 2;
+#[align(64)]
 var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
+#[align(64)]
+var DELTAS:   [STACK_COUNT]RowDelta;
 
 # every kept half is for the weights loaded when it was built
 fun forget() {
@@ -236,18 +241,15 @@ pub fun orient(perspective: i64, king: i64) i64 {
         mirror = 1;
         rel    = rel ^ 7;
     }
-    # with LAYERS the king chooses only the mirroring; the layer is the board's (see layer)
-    if (LAYERS != 0) { ret mirror; }
+
+    # The first two ranks have separate zones. Ranks 3-4 share one band
+    # and ranks 5-8 another. No file compression after mirroring.
     val rank: i64 = rel >> 3;
-    # thirty-two zones: every square of files a-d. Sixteen: every rank, in two halves
-    if (KING_BUCKETS == 32) { ret (rank * 4 + (rel & 7)) * 2 + mirror; }
-    var zone: i64 = 0;
-    if ((rel & 7) >= 2)         { zone = 1; }
-    if (KING_BUCKETS == 16)     { ret (rank * 2 + zone) * 2 + mirror; }
-    if (rank == 1)              { zone = zone + 2; }
-    or (rank <= 3 && rank >= 2) { zone = zone + 4; }
-    or (rank >= 4)              { zone = zone + 6; }
-    ret zone * 2 + mirror;
+    var band: i64 = 0;
+    if (rank == 1) { band = 4; }
+    or (rank >= 4) { band = 12; }
+    or (rank >= 2) { band = 8; }
+    ret (band + (rel & 7)) * 2 + mirror;
 }
 
 # the piece code as black sees it: colours swapped, kind kept. Looked up for
@@ -306,17 +308,16 @@ pub fun mark_refresh(a: *Acc, side: i64) {
     a.refresh[side] = 1;
 }
 
-# build both halves of slot `top`, the position on `board` (EMPTY is any
-# code past 11) with the kings on `white_king` and `black_king`.
-#
-# Each half is carried up from the deepest slot where it is built, applying
-# every slot's recorded changes on the way. If the way crosses a slot whose
-# move took that side's king into another zone, the half below cannot be
-# carried across it, and it is rebuilt at `top` from the board instead;
-# the slots in between stay unbuilt for that half, and whichever of them is
-# next evaluated, as the top, is rebuilt the same way.
-pub fun materialise(accs: *Acc, top: i64, board: *u8, white_king: i64, black_king: i64) {
-    var side: i64 = 0;
+# Keep each king lookup and phase selection off ordinary carries.
+# Pass the piece count already needed by the readout, and the position's
+# actual piece masks for this node, including quiescence and null moves.
+pub fun materialise(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64) {
+    materialise_bank(accs, top, board, pieces, men, 0 - 1);
+}
+
+pub fun materialise_bank(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, bank: i64) {
+    var material: i64 = 0 - 1;
+    var side:     i64 = 0;
     for (side < 2) {
         var first: i64 = top;
         for (first > 0 && accs[first].ready[side] == 0) { first = first - 1; }
@@ -329,10 +330,21 @@ pub fun materialise(accs: *Acc, top: i64, board: *u8, white_king: i64, black_kin
         # a half no slot below has built (LAYERS: reset cannot know the layer
         # before the pieces are on the board) is built here from the board
         if (accs[first].ready[side] == 0) { crossed = true; }
+        # Real plies advance monotonically along this path, so even if
+        # several evaluations were skipped, equal banks mean no crossing.
+        if (bank >= 0 && !crossed && (accs[first].king[side] >> 1) != bank) { crossed = true; }
         if (crossed || ROLES) {
-            var king: i64 = white_king;
-            if (side == 1) { king = black_king; }
-            refresh_side(accs, top, side, king, board);
+            val king: i64 = bb.lsb(pieces[5 + 6 * side]);
+            val view: i64 = orient(side, king);
+            if (bank >= 0) {
+                # The legacy timed selector uses a bank-specific hidden bias.
+                # Never share its state with Titan's common-bias cache.
+                rebuild_side(?accs[top], side, bank * 2 + (view & 1), board, bank * HIDDEN);
+            }
+            or {
+                if (material < 0) { material = phase(men, (pieces[4] | pieces[10]) != 0); }
+                refresh_side(accs, top, side, material * 32 + view, board, pieces);
+            }
         }
         or {
             var at: i64 = first + 1;
@@ -355,82 +367,34 @@ pub fun materialise(accs: *Acc, top: i64, board: *u8, white_king: i64, black_kin
     }
 }
 
-# does `side` have a pawn with no enemy pawn ahead of it on its own or a
-# neighbouring file
-fun has_passer(side: i64, board: *u8) bool {
-    val mine:   u8  = (side * 6)::u8;
-    val theirs: u8  = ((1 - side) * 6)::u8;
-    var sq:     i64 = 0;
-    for (sq < 64) {
-        if (board[sq] == mine) {
-            val file:    i64  = sq & 7;
-            var blocked: bool = false;
-            var at:      i64  = sq + 8;
-            if (side == 1) { at = sq - 8; }
-            for (at >= 0 && at < 64 && !blocked) {
-                var f: i64 = file - 1;
-                for (f <= file + 1) {
-                    if (f >= 0 && f < 8 && board[(at & 56) + f] == theirs) { blocked = true; }
-                    f = f + 1;
-                }
-                if (side == 1) { at = at - 8; }
-                or             { at = at + 8; }
-            }
-            if (!blocked) { ret true; }
-        }
-        sq = sq + 1;
-    }
-    ret false;
-}
+# Independent square-by-square reference retained for diagnostics.
 
-# how `side` reads `board` with its king on `king`: the layer (or the king
-# zone) times two, plus one when mirrored
-fun reading(side: i64, king: i64, board: *u8) i64 {
-    val o: i64 = orient(side, king);
-    if (LAYERS == 0) { ret o; }
-    ret layer(side, board) * 2 + (o & 1);
-}
-
-# which layer `side` reads `board` through. A half is carried from move to
-# move like any other while this stays the same; position.make asks before
-# and after the moves that can change it (a capture, a promotion, and with
-# six layers a pawn move) and marks the half for a rebuild when it has.
 pub fun layer(side: i64, board: *u8) i64 {
     var men:    i64  = 0;
     var queens: bool = false;
-    var centre: i64  = 0;
-    var locked: bool = false;
     var sq:     i64  = 0;
     for (sq < 64) {
         val pc: u8 = board[sq];
         if (pc < 12) {
             men = men + 1;
             if (pc == 4 || pc == 10) { queens = true; }
-            if ((pc == 0 || pc == 6) && ((sq & 7) == 3 || (sq & 7) == 4)) {
-                centre = centre + 1;
-                if (pc == 0 && sq < 56 && board[sq + 8] == 6) { locked = true; }
-            }
         }
         sq = sq + 1;
     }
-    if (LAYERS == 3) { ret phase(men, queens); }
-    if (queens) {
-        if (men >= OPENING_MEN) { ret 0; }
-        if (locked)             { ret 2; }
-        if (centre <= 1)        { ret 1; }
-        ret 3;
-    }
-    if (has_passer(side, board)) { ret 4; }
-    ret 5;
+    ret phase(men, queens);
 }
 
-# the three layers: the opening, the middlegame, and the endgame, which
-# begins when the queens are off. position.make has the two counts without
-# looking at the board.
 pub fun phase(men: i64, queens: bool) i64 {
-    if (!queens)            { ret 2; }
-    if (men >= OPENING_MEN) { ret 0; }
-    ret 1;
+    if (queens) {
+        if (men >= 28) { ret 0; }
+        if (men >= 24) { ret 1; }
+        if (men >= 19) { ret 2; }
+        ret 3;
+    }
+    if (men >= 20) { ret 4; }
+    if (men >= 14) { ret 5; }
+    if (men >= 9)  { ret 6; }
+    ret 7;
 }
 
 # a square as `side` reads the board oriented `o`
@@ -476,6 +440,10 @@ fun row_of(side: i64, o: i64, pc: u8, sq: i64, board: *u8) u8 {
 # add (or take away) the column of one row and square of the zone `o` reads
 fun column(into: *i16, side: i64, o: i64, row: u8, sq: i64, plus: bool) {
     val base: i64 = ((o >> 1) * INPUTS + row::i64 * 64 + seen(side, o, sq)) * HIDDEN;
+    apply_column(into, base, plus);
+}
+
+fun apply_column(into: *i16, base: i64, plus: bool) {
     if (AVX2) {
         if (plus) { kernels.add_column_avx2(into, ?FEATURE_WEIGHTS[base]); }
         or        { kernels.sub_column_avx2(into, ?FEATURE_WEIGHTS[base]); }
@@ -489,63 +457,108 @@ fun column(into: *i16, side: i64, o: i64, row: u8, sq: i64, plus: bool) {
     }
 }
 
-# the half of slot `top` for a side whose king has changed zone: from this
-# thread's kept half for that reading of the board, brought up to `board`
-fun refresh_side(accs: *Acc, top: i64, side: i64, king: i64, board: *u8) {
-    val a:  *Acc = ?accs[top];
-    val id: i64  = owner(accs);
-    if (id < 0) {
-        rebuild_side(a, side, king, board);
+# The stashed and live halves must be independent. Child writes can never
+# overwrite a cache entry. Also use this for the first bias copy of a bank.
+fun copy_values(to: *i16, from: *i16) {
+    if (AVX2) {
+        kernels.copy_half_avx2(to, from);
         ret;
     }
-    val o:    i64     = reading(side, king, board);
-    val kept: *Cached = ?CACHE[(id * 2 + side) * READINGS + o];
-    val into: *i16    = ?kept.v[0];
-    var sq:   i64     = 0;
+    var i: i64 = 0;
+    for (i < HIDDEN) {
+        store8(to, i, load8(from, i));
+        i = i + 8;
+    }
+}
+
+# All differences are expressed in the destination's coordinate system.
+# The thread owns its scratch and the cache entry across the entire update.
+fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64) {
+    val a:  *Acc = ?accs[top];
+    val id: i64  = owner(accs);
+    if (id < 0 || ROLES) {
+        # Local scratch stacks remain a full board-from-bias oracle.
+        rebuild_side(a, side, o, board, 0);
+        ret;
+    }
+    val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
+    val into:  *i16      = ?kept.v[0];
+    val delta: *RowDelta = ?DELTAS[id];
+    var pc:    i64       = 0;
     if (kept.valid == 0) {
-        var i: i64 = 0;
-        for (i < HIDDEN) {
-            kept.v[i] = FEATURE_BIAS[i];
-            i         = i + 1;
+        copy_values(into, ?FEATURE_BIAS[0]);
+        for (pc < 12) {
+            kept.pieces[pc] = 0;
+            pc              = pc + 1;
         }
-        for (sq < 64) {
-            kept.board[sq] = NOTHING;
-            sq             = sq + 1;
-        }
+        pc         = 0;
         kept.valid = 1;
-        sq         = 0;
     }
-    for (sq < 64) {
-        var now: u8 = NOTHING;
-        if (board[sq] < 12) { now = row_of(side, o, board[sq], sq, board); }
-        val was: u8 = kept.board[sq];
-        if (was != now) {
-            if (was != NOTHING) { column(into, side, o, was, sq, false); }
-            if (now != NOTHING) { column(into, side, o, now, sq, true); }
-            kept.board[sq] = now;
+
+    var inserts: i64 = 0;
+    var removes: i64 = 0;
+    for (pc < 12) {
+        val now:     u64 = pieces[pc];
+        var changed: u64 = kept.pieces[pc] ^ now;
+        if (changed != 0) {
+            kept.pieces[pc] = now;
+            for (changed != 0) {
+                val sq:   i64 = bb.lsb(changed);
+                val base: i64 = index(side, o, pc::u8, sq) * HIDDEN;
+                if ((now & bb.bit(sq)) != 0) {
+                    delta.insertions[inserts] = base;
+                    inserts                   = inserts + 1;
+                }
+                or {
+                    delta.removals[removes] = base;
+                    removes                 = removes + 1;
+                }
+                changed = changed & (changed - 1);
+            }
         }
-        sq = sq + 1;
+        pc = pc + 1;
     }
-    val to: *i16 = ?a.v[side][0];
-    if (AVX2) { kernels.copy_half_avx2(to, into); }
-    or {
-        var i: i64 = 0;
-        for (i < HIDDEN) {
-            store8(to, i, load8(into, i));
-            i = i + 8;
+
+    # Each carry kernel loads one vector before writing its own destination
+    # lanes. It is safe for the source and destination accumulator to alias.
+    # Match every possible insertion to a removal. Take a second removal
+    # only when doing so cannot prevent another pair. Arithmetic is mod 2^16.
+    if (AVX2) {
+        for (inserts > 0 && removes > 0) {
+            inserts = inserts - 1;
+            removes = removes - 1;
+            val add: i64 = delta.insertions[inserts];
+            val sub: i64 = delta.removals[removes];
+            if (removes > inserts) {
+                removes = removes - 1;
+                val sub2: i64 = delta.removals[removes];
+                kernels.carry_add_sub_sub_avx2(into, into, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]);
+            }
+            or {
+                kernels.carry_add_sub_avx2(into, into, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]);
+            }
         }
     }
+    for (removes > 0) {
+        removes = removes - 1;
+        apply_column(into, delta.removals[removes], false);
+    }
+    for (inserts > 0) {
+        inserts = inserts - 1;
+        apply_column(into, delta.insertions[inserts], true);
+    }
+    copy_values(?a.v[side][0], into);
     a.king[side]    = o;
     a.ready[side]   = 1;
     a.refresh[side] = 0;
 }
 
 # one half from the bias and every piece on `board`, oriented to `king`
-fun rebuild_side(a: *Acc, side: i64, king: i64, board: *u8) {
-    a.king[side] = reading(side, king, board);
+fun rebuild_side(a: *Acc, side: i64, o: i64, board: *u8, bias: i64) {
+    a.king[side] = o;
     var i: i64 = 0;
     for (i < HIDDEN) {
-        a.v[side][i] = FEATURE_BIAS[i];
+        a.v[side][i] = FEATURE_BIAS[bias + i];
         i            = i + 1;
     }
     var sq: i64 = 0;
@@ -744,7 +757,7 @@ pub fun bucket(pieces: i64) i64 {
 # the side to move's half of the hidden layer is read first, so the network
 # can learn that having the move is worth something.
 pub fun output(a: *Acc, side: u8, pieces: i64) i64 {
-    if (SCRELU) { ret output_screlu(a, side, pieces); }
+    if (SCRELU) { ret screlu_head(a, side, bucket(pieces)); }
     val us:   i64   = side::i64;
     val b:    i64   = bucket(pieces);
     val base: i64   = b * 2 * HIDDEN;
@@ -774,9 +787,8 @@ fun screlu_portable(values: *i16, weights: *i16) i64 {
 # the output for format 5: on AVX2 the square is fused into the multiply-add
 # (0.955x the speed of format 3, against 0.82x squaring in a pass of its own);
 # elsewhere summed in 64 bits by screlu_portable
-fun output_screlu(a: *Acc, side: u8, pieces: i64) i64 {
+fun screlu_head(a: *Acc, side: u8, b: i64) i64 {
     val us:    i64 = side::i64;
-    val b:     i64 = bucket(pieces);
     val base:  i64 = b * 2 * HIDDEN;
     var total: i64 = 0;
     if (AVX2) {
@@ -795,6 +807,49 @@ fun output_screlu(a: *Acc, side: u8, pieces: i64) i64 {
     ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
 }
 
+# Rule columns are temporary. The incrementally maintained halves always
+# contain pieces and bias only, even when a null move shares the same slot.
+fun add_rule(into: *i16, bank: i64, rule: i64) {
+    val weights: *i16 = ?RULE_WEIGHTS[(bank * RULES + rule) * HIDDEN];
+    if (AVX2) {
+        kernels.add_column_avx2(into, weights);
+        ret;
+    }
+    var i: i64 = 0;
+    for (i < HIDDEN) {
+        store8(into, i, load8(into, i) + load8(weights, i));
+        i = i + 8;
+    }
+}
+
+pub fun turn_output(a: *Acc, side: u8, pieces: i64, bank: i64, rights: u8, ep: i64, halfmove: i64) i64 {
+    var scratch: Acc;
+    var clock:   i64 = halfmove;
+    if (clock < 0)   { clock = 0; }
+    if (clock > 149) { clock = 149; }
+    var view: i64 = 0;
+    for (view < 2) {
+        carry_side(?scratch, a, view);
+        val into:   *i16 = ?scratch.v[view][0];
+        val mirror: i64  = a.king[view] & 1;
+        var r:      i64  = 0;
+        for (r < 4) {
+            if (((rights::i64 >> r) & 1) != 0) {
+                add_rule(into, bank, r ^ (view * 2) ^ mirror);
+            }
+            r = r + 1;
+        }
+        if (ep < 64) { add_rule(into, bank, 4 + ((ep & 7) ^ (mirror * 7))); }
+        add_rule(into, bank, 12 + clock / 10);
+        add_rule(into, bank, 27 + clock % 10);
+        if (clock >= 50) { add_rule(into, bank, 37); }
+        if (clock >= 80) { add_rule(into, bank, 38); }
+        if (clock >= 90) { add_rule(into, bank, 39); }
+        view = view + 1;
+    }
+    ret screlu_head(?scratch, side, bank * BUCKETS + bucket(pieces));
+}
+
 fun u32_at(buf: *u8, at: i64) i64 {
     ret (@((?buf[at]):~*u32))::i64;
 }
@@ -810,28 +865,64 @@ fun read_exact(f: fs.File, buf: *u8, len: i64) bool {
     ret true;
 }
 
+# An MCHTURN1 file contains all nine independent experts. Loading and TT
+# invalidation happen once, between searches. No worker mutates the weights.
+fun turn_header(head: *u8, magic: str, id: i64) bool {
+    var i: i64 = 0;
+    for (i < 8) {
+        if (head[i] != magic[i]) { ret false; }
+        i = i + 1;
+    }
+    ret u32_at(head, 8) == id && u32_at(head, 12) == INPUTS + RULES
+        && u32_at(head, 16) == HIDDEN && u32_at(head, 20) == QA
+        && u32_at(head, 24) == QO && u32_at(head, 28) == 150;
+}
+
+fun read_turns(f: fs.File) bool {
+    val book: str = "5c0227683c10c18758488d01567d1b480ef81e7e08797206d4e8dcc40fca15ff";
+    var buf:  [64]u8;
+    if (HIDDEN != 1024 || BUCKETS != 8 || ROLES || !read_exact(f, ?buf[0], 64)) { ret false; }
+    var i: i64 = 0;
+    for (i < 64) {
+        if (buf[i] != book[i]) { ret false; }
+        i = i + 1;
+    }
+    var k: i64 = 0;
+    for (k < TURNS) {
+        if (!read_exact(f, ?buf[0], HEADER) || !turn_header(?buf[0], "MCHBANK1", k))                    { ret false; }
+        if (!read_exact(f, (?FEATURE_WEIGHTS[k * INPUTS * HIDDEN]):~*u8, INPUTS * HIDDEN * 2))          { ret false; }
+        if (!read_exact(f, (?RULE_WEIGHTS[k * RULES * HIDDEN]):~*u8, RULES * HIDDEN * 2))               { ret false; }
+        if (!read_exact(f, (?FEATURE_BIAS[k * HIDDEN]):~*u8, HIDDEN * 2))                               { ret false; }
+        if (!read_exact(f, (?OUTPUT_WEIGHTS[k * BUCKETS * 2 * HIDDEN]):~*u8, BUCKETS * 2 * HIDDEN * 2)) { ret false; }
+        if (!read_exact(f, (?OUTPUT_BIAS[k * BUCKETS]):~*u8, BUCKETS * 4))                              { ret false; }
+        k = k + 1;
+    }
+    val tail: res[usize, io_error.Error] = fs.read(f, ?buf[0], 1);
+    if (sel tail.err) { ret false; }
+    if (tail.ok != 0) { ret false; }
+    SCALE  = 150;
+    SCRELU = true;
+    timed  = true;
+    ret true;
+}
+
 fun read_body(f: fs.File) bool {
     var head: [32]u8;
     if (!read_exact(f, ?head[0], HEADER)) { ret false; }
 
-    val magic: str = "MCHNNUE3";
+    val magic: str = "MCHPHSE5";
     var i:     i64 = 0;
-    for (i < 7) {
+    for (i < 8) {
         if (head[i] != magic[i]) { ret false; }
         i = i + 1;
     }
-    # format 3 (clipped relu) or 5 (squared): the same layout, read differently
-    val format: i64 = head[7]::i64 - '0'::i64;
-    if (format != 3 && format != 5) { ret false; }
-    SCRELU = format == 5;
-    # a file built for different dimensions or scales would evaluate to
-    # plausible nonsense, so refuse it rather than load it
+
     if (u32_at(?head[0], 8) != KING_BUCKETS * INPUTS) { ret false; }
     if (u32_at(?head[0], 12) != HIDDEN)               { ret false; }
     if (u32_at(?head[0], 16) != QA)                   { ret false; }
     if (u32_at(?head[0], 20) != QB)                   { ret false; }
     val scale: i64 = u32_at(?head[0], 24);
-    if (scale < 1 || scale > 4000)       { ret false; }
+    if (scale != 150)                    { ret false; }
     if (u32_at(?head[0], 28) != BUCKETS) { ret false; }
     SCALE = scale;
 
@@ -840,12 +931,17 @@ fun read_body(f: fs.File) bool {
     if (!read_exact(f, (?OUTPUT_WEIGHTS[0]):~*u8, BUCKETS * 2 * HIDDEN * 2))            { ret false; }
     if (!read_exact(f, (?OUTPUT_BIAS[0]):~*u8, BUCKETS * 4))                            { ret false; }
 
+    val tail: res[usize, io_error.Error] = fs.read(f, ?head[0], 1);
+    if (sel tail.err) { ret false; }
+    if (tail.ok != 0) { ret false; }
+    SCRELU = true;
     ret true;
 }
 
 # read a network file; false leaves the engine on its hand-written evaluation
 pub fun load(path: str) bool {
     loaded = false;
+    timed  = false;
     forget();
     val opened: res[fs.File, io_error.Error] = fs.open(path);
     if (sel opened.err) { ret false; }
@@ -1014,4 +1110,141 @@ test kernels_match_this_width {
     # src/kernels.mach is generated for one hidden width (harness/nnuegen.py)
     if (kernels.KERNEL_HIDDEN != HIDDEN) { ret 1; }
     ret 0;
+}
+
+test titan_material_phase_thresholds {
+    if (LAYERS != 8 || KING_BUCKETS != 128 || INPUTS != 768 || BUCKETS != 8) { ret 1; }
+    if (phase(32, true) != 0 || phase(28, true) != 0)                        { ret 2; }
+    if (phase(27, true) != 1 || phase(24, true) != 1)                        { ret 3; }
+    if (phase(23, true) != 2 || phase(19, true) != 2)                        { ret 4; }
+    if (phase(18, true) != 3 || phase(3, true) != 3)                         { ret 5; }
+    if (phase(30, false) != 4 || phase(20, false) != 4)                      { ret 6; }
+    if (phase(19, false) != 5 || phase(14, false) != 5)                      { ret 7; }
+    if (phase(13, false) != 6 || phase(9, false) != 6)                       { ret 8; }
+    if (phase(8, false) != 7 || phase(2, false) != 7)                        { ret 9; }
+    ret 0;
+}
+
+test titan_both_king_orientations {
+    val bands: [8]i64 = [8]i64{0, 4, 8, 8, 12, 12, 12, 12};
+    var sq:    i64    = 0;
+    for (sq < 64) {
+        val file: i64 = sq & 7;
+        if (file < 4) {
+            val zone: i64 = bands[sq >> 3] + file;
+            if (orient(0, sq) != 2 * zone)          { ret 1; }
+            if (orient(1, sq ^ 56) != 2 * zone)     { ret 2; }
+            if (orient(0, sq ^ 7) != 2 * zone + 1)  { ret 3; }
+            if (orient(1, sq ^ 63) != 2 * zone + 1) { ret 4; }
+        }
+        sq = sq + 1;
+    }
+    ret 0;
+}
+
+# Compare the hot bitboard path with the independent square-by-square
+# rebuild, including exact hits, a cold bank and repeated sibling changes.
+fun titan_reference_check(board: *u8, id: i64) bool {
+    var pieces: [12]u64;
+    var men:    i64 = 0;
+    var sq:     i64 = 0;
+    for (sq < 64) {
+        val pc: u8 = board[sq];
+        if (pc < 12) {
+            pieces[pc] = pieces[pc] | bb.bit(sq);
+            men        = men + 1;
+        }
+        sq = sq + 1;
+    }
+    val accs: *Acc = stack(id);
+    defer(accs);
+    materialise(accs, 0, board, ?pieces[0], men);
+    var reference: Acc;
+    var side:      i64 = 0;
+    for (side < 2) {
+        val king: i64 = bb.lsb(pieces[5 + side * 6]);
+        val o:    i64 = layer(side, board) * 32 + orient(side, king);
+        rebuild_side(?reference, side, o, board, 0);
+        if (accs[0].king[side] != o || accs[0].ready[side] != 1) { ret false; }
+        var i: i64 = 0;
+        for (i < HIDDEN) {
+            if (reference.v[side][i] != accs[0].v[side][i]) { ret false; }
+            i = i + 1;
+        }
+        side = side + 1;
+    }
+    ret true;
+}
+
+fun titan_cache_sequence() i32 {
+    var board: [64]u8;
+    var sq:    i64 = 0;
+    for (sq < 64) {
+        board[sq] = 12;
+        sq        = sq + 1;
+    }
+    board[4]  = 5;
+    board[60] = 11;
+    board[12] = 0;
+    board[13] = 0;
+    board[45] = 6;
+    board[53] = 6;
+    forget();
+    if (!titan_reference_check(?board[0], 0)) { ret 1; }
+    if (!titan_reference_check(?board[0], 0)) { ret 2; }
+    # A single insertion with two removals, then two matched changes.
+    board[12] = 12;
+    board[45] = 12;
+    board[21] = 0;
+    if (!titan_reference_check(?board[0], 0)) { ret 3; }
+    if (!titan_reference_check(?board[0], 1)) { ret 4; }
+    board[13] = 12;
+    board[53] = 12;
+    board[29] = 0;
+    board[37] = 6;
+    if (!titan_reference_check(?board[0], 0)) { ret 5; }
+    # A piece-type substitution and a bank change on one side only.
+    board[37] = 7;
+    board[4]  = 12;
+    board[3]  = 5;
+    if (!titan_reference_check(?board[0], 0)) { ret 6; }
+    # Reach an incompatible phase, then re-enter a populated prior bank.
+    board[21] = 4;
+    if (!titan_reference_check(?board[0], 0)) { ret 7; }
+    board[21] = 0;
+    board[3]  = 12;
+    board[4]  = 5;
+    if (!titan_reference_check(?board[0], 0)) { ret 8; }
+    if (!titan_reference_check(?board[0], 1)) { ret 9; }
+    # A successful or failed network replacement must forget the old bias.
+    val old: i16 = FEATURE_BIAS[0];
+    FEATURE_BIAS[0] = old ^ 1;
+    forget();
+    val ok: bool = titan_reference_check(?board[0], 0);
+    FEATURE_BIAS[0] = old;
+    forget();
+    if (!ok) { ret 10; }
+    ret 0;
+}
+
+test titan_cached_siblings_and_aliased_fused_carries {
+    # Both mirrored e-file kings map to zone 3 in the last phase. Give
+    # every row a distinctive pattern even if this test runs in isolation.
+    var r: rng.Rng = rng.seeded(0xB2A53DF64172C891);
+    var i: i64     = 0;
+    for (i < INPUTS * HIDDEN) {
+        FEATURE_WEIGHTS[115 * INPUTS * HIDDEN + i] = (rng.below(?r, 901)::i64 - 450)::i16;
+        i                                          = i + 1;
+    }
+    val previous: bool = AVX2;
+    AVX2 = false;
+    var failure: i32 = titan_cache_sequence();
+    if (failure == 0 && kernels.detect_avx2()) {
+        AVX2    = true;
+        failure = titan_cache_sequence();
+        if (failure != 0) { failure = failure + 20; }
+    }
+    AVX2 = previous;
+    forget();
+    ret failure;
 }

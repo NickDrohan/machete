@@ -24,7 +24,9 @@ use std.types.size.usize;
 use std.types.string.str;
 use std.types.string.str_equals;
 
+use bb: machete.bitboard;
 use machete.clock;
+use machete.eval;
 use mv: machete.move;
 use machete.move.Move;
 use machete.movegen;
@@ -360,7 +362,7 @@ pub fun loop(exe: str) i64 {
         val command: str = t.item[0];
 
         if (str_equals(command, "uci")) {
-            print.println("id name machete 0.6.4b");
+            print.println("id name machete 0.7.0 Titan");
             print.println("id author Nick Drohan");
             print.printlnf("option name Hash type spin default {} min 1 max {}", tt.DEFAULT_MEGABYTES, tt.MAX_MEGABYTES);
             print.printlnf("option name Threads type spin default 1 min 1 max {}", smp.MAX_THREADS);
@@ -397,7 +399,41 @@ pub fun loop(exe: str) i64 {
             halt();
             set_position(?t);
         }
+        or (str_equals(command, "directedge")) {
+            halt();
+            direct_edge(?t);
+        }
+        or (str_equals(command, "directeval")) {
+            halt();
+            if (!nn.loaded || nn.timed || !nn.SCRELU) {
+                print.println("info string directeval unavailable");
+            }
+            or {
+                pos.attach(?GAME, nn.stack(0));
+                nn.materialise(GAME.accs, GAME.acc_top, ?GAME.board[0], ?GAME.pieces[0], bb.count(GAME.occ[0] | GAME.occ[1]));
+                val cp: i64 = nn.output(?GAME.accs[GAME.acc_top], GAME.side, bb.count(GAME.occ[0] | GAME.occ[1]));
+                print.printlnf("info string directeval {} {}", nn.layer(0, ?GAME.board[0]), cp);
+                pos.detach(?GAME);
+            }
+        }
+        or (str_equals(command, "turneval")) {
+            halt();
+            val bank: i64 = pos.turn_bank(?GAME);
+            if (!nn.timed) { print.println("info string turneval inactive"); }
+            or (bank < 0) {
+                print.printlnf("info string turneval age {} classical", GAME.turn_age);
+            }
+            or {
+                pos.attach(?GAME, nn.stack(0));
+                val cp: i64 = eval.turn_score(?GAME, bank);
+                pos.detach(?GAME);
+                print.printlnf("info string turneval age {} bank {} clock {} cp {}", GAME.turn_age, bank, GAME.halfmove, cp);
+            }
+        }
         or (str_equals(command, "go")) {
+            if (nn.timed && GAME.turn_age == 0 - 2) {
+                print.println("info string no opening history, using classical evaluation");
+            }
             parse_go(?t);
             start_search();
         }
@@ -627,4 +663,50 @@ test go_ponder_parsed_alongside_clock {
     if (LIMITS.wtime != 120000) { ret 2; }
     if (LIMITS.btime != 90000)  { ret 3; }
     ret 0;
+}
+
+# Run a legal continuation through the live search accumulator. Leave
+# intermediate nodes deferred so a move that changes the king zone or
+# phase cannot accidentally be masked by a fresh-root evaluation.
+fun direct_edge(t: *Tokens) {
+    if (!nn.loaded || nn.timed || !nn.SCRELU) {
+        print.println("info string directedge unavailable");
+        ret;
+    }
+    if (t.count > search.MAX_PLY + 1 || GAME.ply + t.count >= pos.MAX_HISTORY) {
+        print.println("info string directedge too long");
+        ret;
+    }
+    val base_ply: i64 = GAME.ply;
+    val base_key: u64 = GAME.key;
+    pos.attach(?GAME, nn.stack(0));
+    nn.materialise(GAME.accs, GAME.acc_top, ?GAME.board[0], ?GAME.pieces[0], bb.count(GAME.occ[0] | GAME.occ[1]));
+    var i: i64 = 1;
+    for (i < t.count) {
+        val m: Move = movegen.parse_uci(?GAME, t.item[i]);
+        if (m == mv.NONE) { brk; }
+        pos.make(?GAME, m);
+        i = i + 1;
+    }
+    var cp:         i64 = 0;
+    var white_bank: i64 = 0;
+    var black_bank: i64 = 0;
+    if (i == t.count) {
+        nn.materialise(GAME.accs, GAME.acc_top, ?GAME.board[0], ?GAME.pieces[0], bb.count(GAME.occ[0] | GAME.occ[1]));
+        val a: *nn.Acc = ?GAME.accs[GAME.acc_top];
+        white_bank = a.king[0] >> 1;
+        black_bank = a.king[1] >> 1;
+        cp         = nn.output(a, GAME.side, bb.count(GAME.occ[0] | GAME.occ[1]));
+    }
+    for (GAME.ply > base_ply) { pos.unmake(?GAME); }
+    pos.detach(?GAME);
+    if (base_key != GAME.key || GAME.ply != base_ply) {
+        print.println("info string directedge failed undo");
+    }
+    or (i != t.count) {
+        print.printlnf("info string directedge illegal {}", t.item[i]);
+    }
+    or {
+        print.printlnf("info string directedge {} {} {}", white_bank, black_bank, cp);
+    }
 }
