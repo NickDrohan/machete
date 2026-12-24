@@ -19,3 +19,11 @@ On Windows, Round 3 matched Reclaim on all 64 fixed-node comparisons at 50,000 n
 - Intel Mac Round 3 af09f33d5a1946d67107bab29b1a347ed2ae9a0994738128ebf6ba18839d26b8
 - Windows Round 3 de46d1c242b439e2be0bbce86e2e8c7a2b686727b5377422bc14023086f17f82
 - Opening book 771cd6a00fd622e9a3bcd7cbc21ae4c227fee7d8f51d90ef88fdd4411ac09725
+
+## Round six follow-up
+
+[Windows games](round6.pgn) from b443847 against the same P14 binary and weights scored 3 wins, 11 draws and 2 losses (53.13%, paired 95% interval 40.63–65.63%, no flags). Eight fresh opening pairs began at 33500. The sample uses the clock and settings above. It leaves strength relative to P14 unresolved.
+
+Against Reclaim, all 128 fixed-node comparisons per setting matched across 32 laptop roots at 100,000 nodes. AVX2 gained 3.12% (root bootstrap 1.46–4.79%). Native settings gained 3.26% (1.82–4.60%). These speed gains do not establish an Elo gain. Both candidates kept checkpoint 036.
+
+Windows binary SHA-256 39e7dbe54bdb24a5fb46e62d887c9383c559f3c5380174b2cb7b67741fa24e27
