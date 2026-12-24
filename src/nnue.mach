@@ -154,6 +154,8 @@ pub rec Acc {
     piece:   [CHANGES]u8;
     square:  [CHANGES]i64;
     plus:    [CHANGES]i64;
+    # Offset the next ply's two 4 KiB vectors by one more cache line.
+    pad: [8]u64;
 }
 
 # set when a move reports more changes than CHANGES allows, which the ceiling
