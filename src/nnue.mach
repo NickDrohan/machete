@@ -205,6 +205,9 @@ rec Cached {
 rec RowDelta {
     insertions: [64]i64;
     removals:   [64]i64;
+    # the same rows as pointers, for the kernel that takes them all at once
+    added:   [64]*i16;
+    removed: [64]*i16;
 }
 
 val READINGS: i64 = KING_BUCKETS * 2;
@@ -429,8 +432,7 @@ fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side
     }
     if (crossed || accs[first].ready[side] == 0) {
         val view: i64 = orient(side, bb.lsb(pieces[5 + 6 * side]));
-        refresh_side(accs, top, side, phase(men, (pieces[4] | pieces[10]) != 0) * 32 + view, board, pieces);
-        ret fused.score_avx2(?a.v[side][0], weights);
+        ret refresh_half(accs, top, side, phase(men, (pieces[4] | pieces[10]) != 0) * 32 + view, board, pieces, weights);
     }
     var at: i64 = first + 1;
     for (at < top) {
@@ -581,12 +583,18 @@ fun copy_values(to: *i16, from: *i16) {
 # All differences are expressed in the destination's coordinate system.
 # The thread owns its scratch and the cache entry across the entire update.
 fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64) {
+    val unread: i64 = refresh_half(accs, top, side, o, board, pieces, nil);
+}
+
+# the same, and with output `weights` (AVX2 and SCReLU only) also the half's readout, in one sweep
+fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64, weights: *i16) i64 {
     val a:  *Acc = ?accs[top];
     val id: i64  = owner(accs);
     if (id < 0 || ROLES) {
         # Local scratch stacks remain a full board-from-bias oracle.
         rebuild_side(a, side, o, board, 0);
-        ret;
+        if (weights != nil) { ret fused.score_avx2(?a.v[side][0], weights); }
+        ret 0;
     }
     val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
     val into:  *i16      = ?kept.v[0];
@@ -614,16 +622,25 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
                 val base: i64 = index(side, o, pc::u8, sq) * HIDDEN;
                 if ((now & bb.bit(sq)) != 0) {
                     delta.insertions[inserts] = base;
+                    delta.added[inserts]      = ?FEATURE_WEIGHTS[base];
                     inserts                   = inserts + 1;
                 }
                 or {
                     delta.removals[removes] = base;
+                    delta.removed[removes]  = ?FEATURE_WEIGHTS[base];
                     removes                 = removes + 1;
                 }
                 changed = changed & (changed - 1);
             }
         }
         pc = pc + 1;
+    }
+
+    a.king[side]    = o;
+    a.ready[side]   = 1;
+    a.refresh[side] = 0;
+    if (weights != nil) {
+        ret fused.refresh_score_avx2(into, ?a.v[side][0], ?delta.added[0], inserts, ?delta.removed[0], removes, weights);
     }
 
     # Each carry kernel loads one vector before writing its own destination
@@ -655,9 +672,7 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
         apply_column(into, delta.insertions[inserts], true);
     }
     copy_values(?a.v[side][0], into);
-    a.king[side]    = o;
-    a.ready[side]   = 1;
-    a.refresh[side] = 0;
+    ret 0;
 }
 
 # one half from the bias and every piece on `board`, oriented to `king`
