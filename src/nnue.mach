@@ -211,6 +211,45 @@ var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
 #[align(64)]
 var DELTAS:   [STACK_COUNT]RowDelta;
 
+# The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
+# position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
+# node searches a quarter of all evaluations were of a position evaluated before, and a fifth in 1,000,000 node ones,
+# each costing up to four 4 KB weight rows and two multiplies a lane. So every output is kept, one word an entry: the
+# key's high 48 bits and the score. 32 MB, one table for all threads.
+#
+# The index is the key's low bits, 16 of them at least, so index and tag together are the whole key and an entry can
+# only answer for the position it was written for. A word is read and written whole, so search threads share the
+# cache with no locks: a reader sees one entry or another, never a mixture. An entry a score does not fit is not kept.
+val KEPT:    i64 = 4194304;
+#[align(64)]
+var OUTPUTS: [KEPT]u64;
+
+# forget every kept output: another network's, or, at ucinewgame, another game's, as the transposition table is
+pub fun forget_outputs() {
+    var i: i64 = 0;
+    for (i < KEPT) {
+        OUTPUTS[i] = 0;
+        i          = i + 1;
+    }
+}
+
+pub fun prefetch_output(key: u64) {
+    bb.prefetch((?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8);
+}
+
+# the output kept for this key, into out; false when there is none
+pub fun kept_output(key: u64, out: *i64) bool {
+    val word: u64 = OUTPUTS[(key & (KEPT - 1)::u64)::i64];
+    if (word == 0 || ((word ^ key) >> 16) != 0) { ret false; }
+    @out = (word & 0xFFFF)::i64 - 32768;
+    ret true;
+}
+
+pub fun keep_output(key: u64, score: i64) {
+    if (score < 0 - 32767 || score > 32767) { ret; }
+    OUTPUTS[(key & (KEPT - 1)::u64)::i64] = (key & ~(0xFFFF::u64)) | (score + 32768)::u64;
+}
+
 # every kept half is for the weights loaded when it was built
 fun forget() {
     var i: i64 = 0;
@@ -943,6 +982,7 @@ pub fun load(path: str) bool {
     loaded = false;
     timed  = false;
     forget();
+    forget_outputs();
     val opened: res[fs.File, io_error.Error] = fs.open(path);
     if (sel opened.err) { ret false; }
     var f:    fs.File             = opened.ok;

@@ -388,6 +388,7 @@ pub fun loop(exe: str) i64 {
         or (str_equals(command, "ucinewgame")) {
             halt();
             tt.clear();
+            nn.forget_outputs();
             # a new game draws new variety bonuses (search.root_bonus)
             search.VARIETY_SEED = search.VARIETY_SEED * 6364136223846793005 + clock.now_ms()::u64 + 1442695040888963407;
             # and its repertoire systems (repertoire.choose)

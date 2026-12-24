@@ -239,9 +239,14 @@ pub fun evaluate(p: *Position) i64 {
             if (bank < 0) { ret classical(p) + mop_up(p); }
             ret turn_score(p, bank) + mop_up(p) + passers(p);
         }
-        val men: i64 = bb.count(p.occ[0] | p.occ[1]);
-        nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men);
-        ret nn.output(?p.accs[p.acc_top], p.side, men) + mop_up(p) + passers(p);
+        var output: i64 = 0;
+        if (!nn.kept_output(p.key, ?output)) {
+            val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+            nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men);
+            output = nn.output(?p.accs[p.acc_top], p.side, men);
+            nn.keep_output(p.key, output);
+        }
+        ret output + mop_up(p) + passers(p);
     }
     if (nn.loaded) { print.println("info string unintended classical fallback"); }
     ret classical(p) + mop_up(p);

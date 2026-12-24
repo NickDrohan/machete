@@ -17,6 +17,7 @@ use machete.magic;
 use mv: machete.move;
 use machete.move.Move;
 use nn: machete.nnue;
+use machete.tt;
 use machete.turnbook;
 
 pub val WHITE: u8 = 0;
@@ -418,6 +419,8 @@ pub fun make(p: *Position, m: Move) {
 
     p.side = p.side ^ 1;
     p.key  = p.key ^ Z_SIDE;
+    nn.prefetch_output(p.key);
+    tt.prefetch(p.key);
     if (us == BLACK) { p.fullmove = p.fullmove + 1; }
 
     # Track real history even before EvalFile is set. -2 means no start
@@ -526,6 +529,8 @@ pub fun make_null(p: *Position) {
     if (p.turn_age == 0 - 1) { p.turn_age = 0 - 2; }
     p.side = p.side ^ 1;
     p.key  = p.key ^ Z_SIDE;
+    nn.prefetch_output(p.key);
+    tt.prefetch(p.key);
 }
 
 pub fun unmake_null(p: *Position) {

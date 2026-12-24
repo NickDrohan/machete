@@ -29,6 +29,7 @@ use std.types.error.err;
 use std.types.result.res;
 use std.types.size.usize;
 
+use bb: machete.bitboard;
 use mv: machete.move;
 use machete.move.Move;
 
@@ -171,6 +172,12 @@ pub fun clear() {
 # the first slot of the bucket a key belongs to
 fun bucket(key: u64) i64 {
     ret (key & (BUCKETS - 1)::u64)::i64 * WAYS;
+}
+
+# the line a key's bucket is on, asked for as soon as the key is known: a bucket is one cache line, and the probe
+# that follows a move is a cache miss nearly every time
+pub fun prefetch(key: u64) {
+    if (TABLE != nil) { bb.prefetch((?TABLE[bucket(key)])::*u8); }
 }
 
 # copy the entry for key into out; false when this position is not stored, or
