@@ -218,9 +218,8 @@ var DELTAS:   [STACK_COUNT]RowDelta;
 
 # The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
 # position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
-# node searches a quarter of all evaluations were of a position evaluated before, and a fifth in 1,000,000 node ones,
-# each costing up to four 4 KB weight rows and two multiplies a lane. So every output is kept, one word an entry: the
-# key's high 48 bits and the score. 32 MB, one table for all threads.
+# node searches 54% of all evaluations were of a position evaluated before, each costing up to four 4 KB weight rows
+# and two multiplies a lane. So every output is kept, one word an entry: the key's high 48 bits and the score.
 #
 # The index is the key's low 22 bits and the word holds its high 48, so a match is a match of all 64 bits: what the
 # transposition table asks before it trusts a score. A word is read and written whole, so search threads share the
@@ -239,11 +238,13 @@ pub fun forget_outputs() {
 }
 
 # the line a key's kept output is on (position.make)
+#[inline("always")]
 pub fun output_line(key: u64) *u8 {
     ret (?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8;
 }
 
 # the output kept for this key, into out; false when there is none
+#[inline("always")]
 pub fun kept_output(key: u64, out: *i64) bool {
     val word: u64 = OUTPUTS[(key & (KEPT - 1)::u64)::i64];
     if (word == 0 || ((word ^ key) >> 16) != 0) { ret false; }
@@ -251,6 +252,7 @@ pub fun kept_output(key: u64, out: *i64) bool {
     ret true;
 }
 
+#[inline("always")]
 pub fun keep_output(key: u64, score: i64) {
     if (score < 0 - 32767 || score > 32767) { ret; }
     OUTPUTS[(key & (KEPT - 1)::u64)::i64] = (key & ~(0xFFFF::u64)) | (score + 32768)::u64;
@@ -265,19 +267,21 @@ fun forget() {
     }
 }
 
-# which thread's stack this is, or -1 for an accumulator that is not one of
-# STACKS (a test's own), which then has no cache
+# O(1) owner lookup by pointer arithmetic against STACKS
+#[inline("always")]
 fun owner(accs: *Acc) i64 {
-    var id: i64 = 0;
-    for (id < STACK_COUNT) {
-        if (accs == ?STACKS[id][0]) { ret id; }
-        id = id + 1;
-    }
-    ret 0 - 1;
+    val base:   u64 = (?STACKS[0][0])::u64;
+    val addr:   u64 = accs::u64;
+    val stride: u64 = SLOTS::u64 * $size_of(Acc);
+    if (addr < base) { ret 0 - 1; }
+    val diff: u64 = addr - base;
+    if (diff >= STACK_COUNT::u64 * stride || diff % stride != 0) { ret 0 - 1; }
+    ret (diff / stride)::i64;
 }
 
 # how one side reads the board with its king on `king`: the zone times two,
 # plus one when the board is mirrored left-right to put that king on a-d
+#[inline("always")]
 pub fun orient(perspective: i64, king: i64) i64 {
     var rel: i64 = king;
     if (perspective == 1) { rel = rel ^ 56; }
@@ -303,6 +307,7 @@ val SWAPPED: [12]i64 = [12]i64{6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5};
 
 # where (piece, square) lands in the inputs, seen from one side oriented `o`.
 # The stored code is colour * 6 + kind already, so white's row is the code
+#[inline("always")]
 fun index(perspective: i64, o: i64, pc: u8, sq: i64) i64 {
     var row:    i64 = pc::i64;
     var square: i64 = sq;
@@ -327,6 +332,7 @@ fun store8(p: *i16, at: i64, v: i16x8) {
 }
 
 # mark a slot as owing its contents to its parent plus the changes it records
+#[inline("always")]
 pub fun defer(a: *Acc) {
     a.ready[0]   = 0;
     a.ready[1]   = 0;
@@ -337,18 +343,22 @@ pub fun defer(a: *Acc) {
 
 # Only make() records changes, on the fresh child after defer(). Both
 # halves are still pending. Unmake pops this slot without recording.
+#[inline("always")]
+#[param("a", "mut")]
 pub fun record_change(a: *Acc, pc: u8, sq: i64, plus: i64) {
-    if (a.count >= CHANGES) {
+    val c: i64 = a.count;
+    if (c >= CHANGES) {
         OVERFLOW = OVERFLOW + 1;
         ret;
     }
-    a.piece[a.count]  = pc;
-    a.square[a.count] = sq;
-    a.plus[a.count]   = plus;
-    a.count           = a.count + 1;
+    a.piece[c]  = pc;
+    a.square[c] = sq;
+    a.plus[c]   = plus;
+    a.count     = c + 1;
 }
 
 # the move into this slot took `side`'s king into another zone
+#[inline("always")]
 pub fun mark_refresh(a: *Acc, side: i64) {
     a.refresh[side] = 1;
 }
@@ -410,12 +420,79 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
         materialise(accs, top, board, pieces, men);
         ret output(?accs[top], side, men);
     }
-    val b:     i64 = bucket(men);
+    val b:        i64  = bucket(men);
+    val us:       i64  = side::i64;
+    val out_base: i64  = b * 2 * HIDDEN;
+    val a:        *Acc = ?accs[top];
+
+    # Fast path (~66% of cache misses): parent ready on both halves, no zone/phase refresh,
+    # ordinary quiet/promotion (1a1s) or capture (1a2s) -> run both halves in one fused call.
+    if (top > 0 && a.ready[0] == 0 && a.ready[1] == 0 && a.refresh[0] == 0 && a.refresh[1] == 0) {
+        val parent: *Acc = ?accs[top - 1];
+        if (parent.ready[0] != 0 && parent.ready[1] != 0) {
+            val count: i64 = a.count;
+            if (count == 2 && a.plus[0] == 0 && a.plus[1] != 0) {
+                val v0: i64 = parent.king[0];
+                val v1: i64 = parent.king[1];
+                val p0: u8  = a.piece[0];
+                val q0: i64 = a.square[0];
+                val p1: u8  = a.piece[1];
+                val q1: i64 = a.square[1];
+                a.king[0]  = v0;
+                a.king[1]  = v1;
+                a.ready[0] = 1;
+                a.ready[1] = 1;
+                var dctx: fused.DualStepCtx;
+                dctx.to0 = ?a.v[0][0];
+                dctx.fr0 = ?parent.v[0][0];
+                dctx.a0  = ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN];
+                dctx.s0  = ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN];
+                dctx.w0  = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
+                dctx.to1 = ?a.v[1][0];
+                dctx.fr1 = ?parent.v[1][0];
+                dctx.a1  = ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN];
+                dctx.s1  = ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN];
+                dctx.w1  = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+                val total: i64 = fused.step_score_pair_avx2(?dctx);
+                ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+            }
+            or (count == 3 && a.plus[0] == 0 && a.plus[1] == 0 && a.plus[2] != 0) {
+                val v0: i64 = parent.king[0];
+                val v1: i64 = parent.king[1];
+                val p0: u8  = a.piece[0];
+                val q0: i64 = a.square[0];
+                val p1: u8  = a.piece[1];
+                val q1: i64 = a.square[1];
+                val p2: u8  = a.piece[2];
+                val q2: i64 = a.square[2];
+                a.king[0]  = v0;
+                a.king[1]  = v1;
+                a.ready[0] = 1;
+                a.ready[1] = 1;
+                var dctx: fused.DualStepCtx;
+                dctx.to0 = ?a.v[0][0];
+                dctx.fr0 = ?parent.v[0][0];
+                dctx.a0  = ?FEATURE_WEIGHTS[index(0, v0, p2, q2) * HIDDEN];
+                dctx.s0  = ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN];
+                dctx.s0b = ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN];
+                dctx.w0  = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
+                dctx.to1 = ?a.v[1][0];
+                dctx.fr1 = ?parent.v[1][0];
+                dctx.a1  = ?FEATURE_WEIGHTS[index(1, v1, p2, q2) * HIDDEN];
+                dctx.s1  = ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN];
+                dctx.s1b = ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN];
+                dctx.w1  = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+                val total: i64 = fused.capture_score_pair_avx2(?dctx);
+                ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+            }
+        }
+    }
+
     var total: i64 = 0;
     var half:  i64 = 0;
     for (half < 2) {
         # the mover's half is weighed by the first 2,048 output weights, the other side's by the next
-        val weights: *i16 = ?OUTPUT_WEIGHTS[(b * 2 + (half ^ side::i64)) * HIDDEN];
+        val weights: *i16 = ?OUTPUT_WEIGHTS[(b * 2 + (half ^ us)) * HIDDEN];
         total = total + evaluate_half(accs, top, board, pieces, men, half, weights);
         half  = half + 1;
     }
@@ -494,6 +571,7 @@ pub fun layer(side: i64, board: *u8) i64 {
     ret phase(men, queens);
 }
 
+#[inline("always")]
 pub fun phase(men: i64, queens: bool) i64 {
     if (queens) {
         if (men >= 28) { ret 0; }
@@ -867,6 +945,7 @@ fun accumulate_portable(values: *i16, weights: *i16, running: i32x4) i32x4 {
 }
 
 # which output layer a position with `pieces` pieces on the board uses
+#[inline("always")]
 pub fun bucket(pieces: i64) i64 {
     var b: i64 = (pieces - 2) / 4;
     if (b < 0)           { b = 0; }
@@ -1369,6 +1448,79 @@ test titan_both_king_orientations {
     ret 0;
 }
 
+test fused_dual_step_sweeps_match_the_plain_loops {
+    if (!kernels.detect_avx2()) { ret 0; }
+    var r:     rng.Rng = rng.seeded(20261225);
+    var fr0:   [HIDDEN]i16;
+    var fr1:   [HIDDEN]i16;
+    var to0:   [HIDDEN]i16;
+    var to1:   [HIDDEN]i16;
+    var w0:    [HIDDEN]i16;
+    var w1:    [HIDDEN]i16;
+    var rows:  [6][HIDDEN]i16;
+    var want0: [HIDDEN]i16;
+    var want1: [HIDDEN]i16;
+    var round: i64     = 0;
+    for (round < 80) {
+        val wide: bool = round % 2 == 0;
+        var i:    i64  = 0;
+        for (i < HIDDEN) {
+            if (wide) {
+                fr0[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+                fr1[i] = (rng.below(?r, 65536)::i64 - 32768)::i16;
+            }
+            or {
+                fr0[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+                fr1[i] = (rng.below(?r, 700)::i64 - 220)::i16;
+            }
+            w0[i] = (rng.below(?r, 1015)::i64 - 507)::i16;
+            w1[i] = (rng.below(?r, 1015)::i64 - 507)::i16;
+            var k: i64 = 0;
+            for (k < 6) {
+                if (wide) { rows[k][i] = (rng.below(?r, 65536)::i64 - 32768)::i16; }
+                or        { rows[k][i] = (rng.below(?r, 201)::i64 - 100)::i16; }
+                k = k + 1;
+            }
+            want0[i] = fr0[i] + rows[0][i] - rows[1][i];
+            want1[i] = fr1[i] + rows[3][i] - rows[4][i];
+            i        = i + 1;
+        }
+        var dctx: fused.DualStepCtx;
+        dctx.to0 = ?to0[0];
+        dctx.fr0 = ?fr0[0];
+        dctx.a0  = ?rows[0][0];
+        dctx.s0  = ?rows[1][0];
+        dctx.s0b = ?rows[2][0];
+        dctx.w0  = ?w0[0];
+        dctx.to1 = ?to1[0];
+        dctx.fr1 = ?fr1[0];
+        dctx.a1  = ?rows[3][0];
+        dctx.s1  = ?rows[4][0];
+        dctx.s1b = ?rows[5][0];
+        dctx.w1  = ?w1[0];
+        val expect_step: i64 = screlu_portable(?want0[0], ?w0[0]) + screlu_portable(?want1[0], ?w1[0]);
+        if (fused.step_score_pair_avx2(?dctx) != expect_step) { ret 1; }
+        i = 0;
+        for (i < HIDDEN) {
+            if (to0[i] != want0[i] || to1[i] != want1[i]) { ret 2; }
+            want0[i] = want0[i] - rows[2][i];
+            want1[i] = want1[i] - rows[5][i];
+            i        = i + 1;
+        }
+        val expect_cap: i64 = screlu_portable(?want0[0], ?w0[0]) + screlu_portable(?want1[0], ?w1[0]);
+        if (fused.capture_score_pair_avx2(?dctx) != expect_cap) { ret 3; }
+        i = 0;
+        for (i < HIDDEN) {
+            if (to0[i] != want0[i] || to1[i] != want1[i]) { ret 4; }
+            i = i + 1;
+        }
+        round = round + 1;
+    }
+    ret 0;
+}
+
+# Compare the hot bitboard path with the independent square-by-square
+# rebuild, including exact hits, a cold bank and repeated sibling changes.
 # the network's answer worked out from the board alone, with no accumulator, cache or kernel: what every faster way
 # must give. For tests; `random` fills a network with small random weights.
 pub fun from_scratch(board: *u8, pieces: *u64, men: i64, side: u8) i64 {
@@ -1410,8 +1562,6 @@ pub fun random(seed: u64) {
     forget_outputs();
 }
 
-# Compare the hot bitboard path with the independent square-by-square
-# rebuild, including exact hits, a cold bank and repeated sibling changes.
 fun titan_reference_check(board: *u8, id: i64) bool {
     var pieces: [12]u64;
     var men:    i64 = 0;

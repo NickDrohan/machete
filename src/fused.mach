@@ -16,6 +16,472 @@
 # largest weight is 507, so a half's sum is at most 254 * 507 * 2048 = 2.6e8 and fits the 32-bit lanes it is added in.
 # Every kernel here gives bit for bit what the portable loops give; nnue.mach's tests hold them to that.
 
+pub rec DualStepCtx {
+    to0: *i16;  # 0
+    fr0: *i16;  # 8
+    a0:  *i16;  # 16
+    s0:  *i16;  # 24
+    s0b: *i16;  # 32
+    w0:  *i16;  # 40
+    to1: *i16;  # 48
+    fr1: *i16;  # 56
+    a1:  *i16;  # 64
+    s1:  *i16;  # 72
+    s1b: *i16;  # 80
+    w1:  *i16;  # 88
+}
+
+# Both halves for a quiet move or promotion in one call, one horizontal reduction, and one vzeroupper.
+# Runs side 0 then side 1 sequentially using vpackuswb clamping (256-byte tiles) to stay within 5 L1D streams.
+pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
+    var sum: i32 = 0;
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx2 {
+            mov rsi, {ctx}
+            vpxor ymm3, ymm3, ymm3
+            vpxor ymm4, ymm4, ymm4
+            vpxor ymm5, ymm5, ymm5
+
+            mov rdx, [rsi]
+            mov rcx, [rsi + 8]
+            mov rax, [rsi + 16]
+            mov r8, [rsi + 24]
+            mov r9, [rsi + 40]
+            mov r11d, 16
+        1:
+            vmovdqu ymm0, [rcx]
+            vpaddw ymm0, ymm0, [rax]
+            vpsubw ymm0, ymm0, [r8]
+            vmovdqu [rdx], ymm0
+            vmovdqu ymm1, [rcx + 32]
+            vpaddw ymm1, ymm1, [rax + 32]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vmovdqu [rdx + 32], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9]
+            vpmaddwd ymm1, ymm1, [r9 + 32]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 64]
+            vpaddw ymm0, ymm0, [rax + 64]
+            vpsubw ymm0, ymm0, [r8 + 64]
+            vmovdqu [rdx + 64], ymm0
+            vmovdqu ymm1, [rcx + 96]
+            vpaddw ymm1, ymm1, [rax + 96]
+            vpsubw ymm1, ymm1, [r8 + 96]
+            vmovdqu [rdx + 96], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 64]
+            vpmaddwd ymm1, ymm1, [r9 + 96]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 128]
+            vpaddw ymm0, ymm0, [rax + 128]
+            vpsubw ymm0, ymm0, [r8 + 128]
+            vmovdqu [rdx + 128], ymm0
+            vmovdqu ymm1, [rcx + 160]
+            vpaddw ymm1, ymm1, [rax + 160]
+            vpsubw ymm1, ymm1, [r8 + 160]
+            vmovdqu [rdx + 160], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 128]
+            vpmaddwd ymm1, ymm1, [r9 + 160]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 192]
+            vpaddw ymm0, ymm0, [rax + 192]
+            vpsubw ymm0, ymm0, [r8 + 192]
+            vmovdqu [rdx + 192], ymm0
+            vmovdqu ymm1, [rcx + 224]
+            vpaddw ymm1, ymm1, [rax + 224]
+            vpsubw ymm1, ymm1, [r8 + 224]
+            vmovdqu [rdx + 224], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 192]
+            vpmaddwd ymm1, ymm1, [r9 + 224]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            add rdx, 256
+            add rcx, 256
+            add rax, 256
+            add r8, 256
+            add r9, 256
+            dec r11d
+            jnz 1b
+
+            mov rdx, [rsi + 48]
+            mov rcx, [rsi + 56]
+            mov rax, [rsi + 64]
+            mov r8, [rsi + 72]
+            mov r9, [rsi + 88]
+            mov r11d, 16
+        2:
+            vmovdqu ymm0, [rcx]
+            vpaddw ymm0, ymm0, [rax]
+            vpsubw ymm0, ymm0, [r8]
+            vmovdqu [rdx], ymm0
+            vmovdqu ymm1, [rcx + 32]
+            vpaddw ymm1, ymm1, [rax + 32]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vmovdqu [rdx + 32], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9]
+            vpmaddwd ymm1, ymm1, [r9 + 32]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 64]
+            vpaddw ymm0, ymm0, [rax + 64]
+            vpsubw ymm0, ymm0, [r8 + 64]
+            vmovdqu [rdx + 64], ymm0
+            vmovdqu ymm1, [rcx + 96]
+            vpaddw ymm1, ymm1, [rax + 96]
+            vpsubw ymm1, ymm1, [r8 + 96]
+            vmovdqu [rdx + 96], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 64]
+            vpmaddwd ymm1, ymm1, [r9 + 96]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 128]
+            vpaddw ymm0, ymm0, [rax + 128]
+            vpsubw ymm0, ymm0, [r8 + 128]
+            vmovdqu [rdx + 128], ymm0
+            vmovdqu ymm1, [rcx + 160]
+            vpaddw ymm1, ymm1, [rax + 160]
+            vpsubw ymm1, ymm1, [r8 + 160]
+            vmovdqu [rdx + 160], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 128]
+            vpmaddwd ymm1, ymm1, [r9 + 160]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 192]
+            vpaddw ymm0, ymm0, [rax + 192]
+            vpsubw ymm0, ymm0, [r8 + 192]
+            vmovdqu [rdx + 192], ymm0
+            vmovdqu ymm1, [rcx + 224]
+            vpaddw ymm1, ymm1, [rax + 224]
+            vpsubw ymm1, ymm1, [r8 + 224]
+            vmovdqu [rdx + 224], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 192]
+            vpmaddwd ymm1, ymm1, [r9 + 224]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            add rdx, 256
+            add rcx, 256
+            add rax, 256
+            add r8, 256
+            add r9, 256
+            dec r11d
+            jnz 2b
+
+            vpaddd ymm3, ymm3, ymm4
+            vextracti128 xmm0, ymm3, 1
+            vpaddd xmm0, xmm0, xmm3
+            vpshufd xmm1, xmm0, 78
+            vpaddd xmm0, xmm0, xmm1
+            vpshufd xmm1, xmm0, 177
+            vpaddd xmm0, xmm0, xmm1
+            vmovd eax, xmm0
+            vzeroupper
+            mov {sum}, eax
+        }
+    }
+    ret sum::i64;
+}
+
+# Both halves for a capture in one call, one horizontal reduction, and one vzeroupper.
+pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
+    var sum: i32 = 0;
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,avx2 {
+            mov rsi, {ctx}
+            vpxor ymm3, ymm3, ymm3
+            vpxor ymm4, ymm4, ymm4
+            vpxor ymm5, ymm5, ymm5
+
+            mov rdx, [rsi]
+            mov rcx, [rsi + 8]
+            mov rax, [rsi + 16]
+            mov r8, [rsi + 24]
+            mov r10, [rsi + 32]
+            mov r9, [rsi + 40]
+            mov r11d, 16
+        1:
+            vmovdqu ymm0, [rcx]
+            vpaddw ymm0, ymm0, [rax]
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm0, ymm0, [r10]
+            vmovdqu [rdx], ymm0
+            vmovdqu ymm1, [rcx + 32]
+            vpaddw ymm1, ymm1, [rax + 32]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm1, ymm1, [r10 + 32]
+            vmovdqu [rdx + 32], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9]
+            vpmaddwd ymm1, ymm1, [r9 + 32]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 64]
+            vpaddw ymm0, ymm0, [rax + 64]
+            vpsubw ymm0, ymm0, [r8 + 64]
+            vpsubw ymm0, ymm0, [r10 + 64]
+            vmovdqu [rdx + 64], ymm0
+            vmovdqu ymm1, [rcx + 96]
+            vpaddw ymm1, ymm1, [rax + 96]
+            vpsubw ymm1, ymm1, [r8 + 96]
+            vpsubw ymm1, ymm1, [r10 + 96]
+            vmovdqu [rdx + 96], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 64]
+            vpmaddwd ymm1, ymm1, [r9 + 96]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 128]
+            vpaddw ymm0, ymm0, [rax + 128]
+            vpsubw ymm0, ymm0, [r8 + 128]
+            vpsubw ymm0, ymm0, [r10 + 128]
+            vmovdqu [rdx + 128], ymm0
+            vmovdqu ymm1, [rcx + 160]
+            vpaddw ymm1, ymm1, [rax + 160]
+            vpsubw ymm1, ymm1, [r8 + 160]
+            vpsubw ymm1, ymm1, [r10 + 160]
+            vmovdqu [rdx + 160], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 128]
+            vpmaddwd ymm1, ymm1, [r9 + 160]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 192]
+            vpaddw ymm0, ymm0, [rax + 192]
+            vpsubw ymm0, ymm0, [r8 + 192]
+            vpsubw ymm0, ymm0, [r10 + 192]
+            vmovdqu [rdx + 192], ymm0
+            vmovdqu ymm1, [rcx + 224]
+            vpaddw ymm1, ymm1, [rax + 224]
+            vpsubw ymm1, ymm1, [r8 + 224]
+            vpsubw ymm1, ymm1, [r10 + 224]
+            vmovdqu [rdx + 224], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 192]
+            vpmaddwd ymm1, ymm1, [r9 + 224]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            add rdx, 256
+            add rcx, 256
+            add rax, 256
+            add r8, 256
+            add r10, 256
+            add r9, 256
+            dec r11d
+            jnz 1b
+
+            mov rdx, [rsi + 48]
+            mov rcx, [rsi + 56]
+            mov rax, [rsi + 64]
+            mov r8, [rsi + 72]
+            mov r10, [rsi + 80]
+            mov r9, [rsi + 88]
+            mov r11d, 16
+        2:
+            vmovdqu ymm0, [rcx]
+            vpaddw ymm0, ymm0, [rax]
+            vpsubw ymm0, ymm0, [r8]
+            vpsubw ymm0, ymm0, [r10]
+            vmovdqu [rdx], ymm0
+            vmovdqu ymm1, [rcx + 32]
+            vpaddw ymm1, ymm1, [rax + 32]
+            vpsubw ymm1, ymm1, [r8 + 32]
+            vpsubw ymm1, ymm1, [r10 + 32]
+            vmovdqu [rdx + 32], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9]
+            vpmaddwd ymm1, ymm1, [r9 + 32]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 64]
+            vpaddw ymm0, ymm0, [rax + 64]
+            vpsubw ymm0, ymm0, [r8 + 64]
+            vpsubw ymm0, ymm0, [r10 + 64]
+            vmovdqu [rdx + 64], ymm0
+            vmovdqu ymm1, [rcx + 96]
+            vpaddw ymm1, ymm1, [rax + 96]
+            vpsubw ymm1, ymm1, [r8 + 96]
+            vpsubw ymm1, ymm1, [r10 + 96]
+            vmovdqu [rdx + 96], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 64]
+            vpmaddwd ymm1, ymm1, [r9 + 96]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 128]
+            vpaddw ymm0, ymm0, [rax + 128]
+            vpsubw ymm0, ymm0, [r8 + 128]
+            vpsubw ymm0, ymm0, [r10 + 128]
+            vmovdqu [rdx + 128], ymm0
+            vmovdqu ymm1, [rcx + 160]
+            vpaddw ymm1, ymm1, [rax + 160]
+            vpsubw ymm1, ymm1, [r8 + 160]
+            vpsubw ymm1, ymm1, [r10 + 160]
+            vmovdqu [rdx + 160], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 128]
+            vpmaddwd ymm1, ymm1, [r9 + 160]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            vmovdqu ymm0, [rcx + 192]
+            vpaddw ymm0, ymm0, [rax + 192]
+            vpsubw ymm0, ymm0, [r8 + 192]
+            vpsubw ymm0, ymm0, [r10 + 192]
+            vmovdqu [rdx + 192], ymm0
+            vmovdqu ymm1, [rcx + 224]
+            vpaddw ymm1, ymm1, [rax + 224]
+            vpsubw ymm1, ymm1, [r8 + 224]
+            vpsubw ymm1, ymm1, [r10 + 224]
+            vmovdqu [rdx + 224], ymm1
+            vpackuswb ymm2, ymm0, ymm1
+            vpunpcklbw ymm0, ymm2, ymm5
+            vpunpckhbw ymm1, ymm2, ymm5
+            vpmullw ymm0, ymm0, ymm0
+            vpmullw ymm1, ymm1, ymm1
+            vpsrlw ymm0, ymm0, 8
+            vpsrlw ymm1, ymm1, 8
+            vpmaddwd ymm0, ymm0, [r9 + 192]
+            vpmaddwd ymm1, ymm1, [r9 + 224]
+            vpaddd ymm3, ymm3, ymm0
+            vpaddd ymm4, ymm4, ymm1
+
+            add rdx, 256
+            add rcx, 256
+            add rax, 256
+            add r8, 256
+            add r10, 256
+            add r9, 256
+            dec r11d
+            jnz 2b
+
+            vpaddd ymm3, ymm3, ymm4
+            vextracti128 xmm0, ymm3, 1
+            vpaddd xmm0, xmm0, xmm3
+            vpshufd xmm1, xmm0, 78
+            vpaddd xmm0, xmm0, xmm1
+            vpshufd xmm1, xmm0, 177
+            vpaddd xmm0, xmm0, xmm1
+            vmovd eax, xmm0
+            vzeroupper
+            mov {sum}, eax
+        }
+    }
+    ret sum::i64;
+}
+
 # one half read out: the sum over 2,048 lanes of (clip(values) ^ 2 >> 8) * weights
 pub fun score_avx2(values: *i16, weights: *i16) i64 {
     var sum: i32 = 0;
