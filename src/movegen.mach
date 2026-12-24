@@ -218,6 +218,70 @@ pub fun parse_uci(p: *Position, text: str) Move {
     ret mv.NONE;
 }
 
+# The network's fast answer against one worked out from the board alone, at every node of random games: each node's
+# siblings one after another (what the refresh cache is built around), some evaluated two moves deep with the move
+# between left unevaluated, and the game going on from nodes evaluated and not. The openings start near material
+# thresholds, with castling, en passant and promotions in reach, on a network of random weights where any row missed,
+# doubled or read from the wrong bank changes the answer.
+test the_fused_network_answer_is_the_from_scratch_answer {
+    pos.init();
+    nn.random(0xD1B54A32D192ED03);
+    val starts: [8]str = [8]str{
+        pos.START_FEN,
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "r3k2r/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R3K2R w KQkq - 0 14",
+        "3q2k1/pp3p1p/3p4/4p3/4P3/3P4/PP3P1P/3Q2K1 w - - 1 23",
+        "8/P2k1P2/8/3pP3/2p5/8/1p1K2p1/8 w - d6 0 1",
+        "2kr3r/ppp2ppp/2n1bn2/2b1p1q1/4P3/2NP1N2/PPP1BPPP/R1BQK2R w KQ - 4 9"
+    };
+    var r:       rng.Rng = rng.seeded(1224);
+    var checked: i64     = 0;
+    var game:    i64     = 0;
+    for (game < 32) {
+        var p: Position;
+        if (!pos.set_fen(?p, starts[game % 8])) { ret 1; }
+        pos.attach(?p, nn.stack(0));
+        var ply: i64 = 0;
+        for (ply < 60) {
+            var list: MoveList;
+            generate_legal(?p, ?list);
+            if (list.count == 0) { brk; }
+            var k: i64 = 0;
+            for (k < 4) {
+                pos.make(?p, list.moves[rng.below(?r, list.count::u64)::i64]);
+                var deeper: bool = false;
+                if (rng.below(?r, 3) == 0) {
+                    var replies: MoveList;
+                    generate_legal(?p, ?replies);
+                    if (replies.count > 0) {
+                        pos.make(?p, replies.moves[rng.below(?r, replies.count::u64)::i64]);
+                        deeper = true;
+                    }
+                }
+                val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+                val got: i64 = nn.evaluate(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, p.side);
+                if (got != nn.from_scratch(?p.board[0], ?p.pieces[0], men, p.side)) { ret 2; }
+                checked = checked + 1;
+                if (deeper) { pos.unmake(?p); }
+                pos.unmake(?p);
+                k = k + 1;
+            }
+            pos.make(?p, list.moves[rng.below(?r, list.count::u64)::i64]);
+            if (rng.below(?r, 2) == 0) {
+                val men: i64 = bb.count(p.occ[0] | p.occ[1]);
+                if (nn.evaluate(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, p.side) != nn.from_scratch(?p.board[0], ?p.pieces[0], men, p.side)) { ret 3; }
+            }
+            ply = ply + 1;
+        }
+        game = game + 1;
+    }
+    nn.loaded = false;
+    if (checked < 4000) { ret 4; }
+    ret 0;
+}
+
 test twenty_moves_from_start {
     var p: Position;
     if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }

@@ -1,0 +1,341 @@
+# machete.tools.speed: which build searches faster, and whether it searches the same tree
+#
+#   speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--option K=V]... <engine>...
+#
+# Every engine searches the same sixteen positions (two or more in each of Titan's eight material phases: the ones
+# Astra's perf/bench.py timed) to the same node limit, on one thread, from a cleared table. The engines take turns
+# position by position and the order turns round every round, so a slow drift of the clock speed falls on all of them.
+# What is timed is go to bestmove; loading and clearing are not.
+#
+# The whole trace is compared, not only the last line: a hash over every info line (depth, score, nodes, pv) without
+# its time and nps words, and the bestmove. An engine whose trace differs from the first one's searched a different
+# tree, so its speed says nothing about the same work: the tool names the position and exits 3.
+#
+# The speed of an engine against the first is the geometric mean over positions of the ratio of their fastest rounds,
+# which noise can only make slower.
+
+use std.chrono.time;
+use std.print;
+use std.runtime;
+use std.text.parse;
+use std.types.bool.bool;
+use std.types.bool.false;
+use std.types.bool.true;
+use std.types.result.res;
+use std.types.string.str;
+use std.types.string.str_equals;
+
+use uci: machete.uci_driver;
+
+val EXIT_USAGE:  i64 = 1;
+val EXIT_FAIL:   i64 = 2;
+val EXIT_DIFFER: i64 = 3;
+
+val MAX_ENGINES: i64 = 8;
+val MAX_OPTIONS: i64 = 8;
+val POSITIONS:   i64 = 16;
+
+val FENS: [16]str = [16]str{
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "r2q1rk1/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R2Q1RK1 w - - 0 12",
+    "3q1rk1/pp3ppp/3p4/2p1p3/2P1P3/3P4/PP3PPP/3Q1RK1 b - - 0 18",
+    "3q2k1/pp3p1p/3p4/4p3/4P3/3P4/PP3P1P/3Q2K1 w - - 1 23",
+    "r4rk1/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R4RK1 w - - 0 14",
+    "5rk1/pp3ppp/3p4/4p3/4P3/3P4/PP3PPP/5RK1 w - - 0 23",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "8/8/4k3/3p4/1P1P4/3K3r/8/1R6 w - - 0 42",
+    "rnbqkbnr/ppp1ppp1/7p/3p4/8/2N1P2P/PPPP1PP1/R1BQKBNR w KQkq - 0 1",
+    "r1b1kb1r/1pqn1ppp/p2ppn2/8/2PQP3/5N2/PP2BPPP/RNB2RK1 w kq - 0 1",
+    "r1bq1rk1/pp3pbp/2np1np1/2p1p3/4P3/N1P2N2/PP1P1PPP/R1BQRBK1 w - - 0 1",
+    "rnbqkbnr/1p1ppp1p/p5p1/2p5/4P3/P4N2/1PPP1PPP/RNBQKB1R w KQkq - 0 1",
+    "r1bq1rk1/pp2ppb1/2np1npp/2p5/2P5/P1NP1NP1/1P2PPBP/R1BQ1RK1 w - - 0 1",
+    "r2q1rk1/pppnppbp/3p1np1/8/3PP3/2P2b1P/PP1NBPP1/R1BQ1RK1 w - - 0 1",
+    "rnb1kb1r/1p3ppp/p2ppn2/6B1/3NPP2/2NQ4/PqP3PP/R3KB1R w KQkq - 0 1",
+    "r2qk2r/ppp1bppp/4pn2/4nb2/2pP4/2N3P1/PP2PPBP/R1BQ1RK1 w kq - 0 1"
+};
+
+var ENGINES: [8]uci.Engine;
+var NAMES:   [8]str;
+var COUNT:   i64 = 0;
+var OPTIONS: [8]str;
+var NOPT:    i64 = 0;
+
+# by engine and position: the fastest round in ns, the trace of the first round, and the nodes it reported
+var BEST:  [8][16]i64;
+var TRACE: [8][16]u64;
+var NODES: [8][16]i64;
+
+fun usage() i64 {
+    print.eprintln("usage: speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--option K=V]... <engine>...");
+    ret EXIT_USAGE;
+}
+
+fun now_ns() i64 {
+    val c: time.InstantClock = time.instant();
+    if (sel c.err) { ret 0; }
+    ret c.ok.sec * 1000000000 + c.ok.nsec;
+}
+
+fun int_arg(text: str, fallback: i64) i64 {
+    val parsed: res[i64, parse.ParseError] = parse.parse_i64_exact(text, 10);
+    if (sel parsed.err) { ret fallback; }
+    ret parsed.ok;
+}
+
+fun cat(out: *u8, at: i64, text: *u8) i64 {
+    var n: i64 = at;
+    var i: i64 = 0;
+    for (text[i] != 0) {
+        out[n] = text[i];
+        n      = n + 1;
+        i      = i + 1;
+    }
+    out[n] = 0;
+    ret n;
+}
+
+fun starts(line: *u8, w: str) bool {
+    var i: i64 = 0;
+    for (w[i] != 0) {
+        if (line[i] != w[i]) { ret false; }
+        i = i + 1;
+    }
+    ret line[i] == ' ' || line[i] == 0;
+}
+
+# fold a line into the trace word by word, leaving out the words time and nps and the number after each; the nodes
+# word's number is also kept
+fun fold(trace: u64, line: *u8, nodes: *i64) u64 {
+    var h:    u64  = trace;
+    var i:    i64  = 0;
+    var skip: bool = false;
+    var take: bool = false;
+    for (line[i] != 0) {
+        for (line[i] == ' ') { i = i + 1; }
+        if (line[i] == 0) { brk; }
+        val w: *u8 = ?line[i];
+        if (skip) {
+            skip = false;
+            for (line[i] != 0 && line[i] != ' ') { i = i + 1; }
+            cnt;
+        }
+        if (starts(w, "time") || starts(w, "nps")) {
+            skip = true;
+            for (line[i] != 0 && line[i] != ' ') { i = i + 1; }
+            cnt;
+        }
+        if (take) {
+            var v: i64 = 0;
+            var k: i64 = 0;
+            for (w[k] >= '0' && w[k] <= '9') {
+                v = v * 10 + (w[k] - '0')::i64;
+                k = k + 1;
+            }
+            @nodes = v;
+            take   = false;
+        }
+        if (starts(w, "nodes")) { take = true; }
+        for (line[i] != 0 && line[i] != ' ') {
+            h = (h ^ line[i]::u64) * 1099511628211;
+            i = i + 1;
+        }
+        h = (h ^ 32) * 1099511628211;
+    }
+    ret h;
+}
+
+# one search on engine e: its time in ns, trace and nodes; false if the engine failed
+fun one(e: i64, fen: str, limit: *u8, ns: *i64, trace: *u64, nodes: *i64) bool {
+    val g: *uci.Engine = ?ENGINES[e];
+    if (!uci.send(g, "ucinewgame") || !uci.ready(g)) { ret false; }
+    var cmd: [256]u8;
+    var n:   i64 = cat(?cmd[0], 0, "position fen ");
+    n = cat(?cmd[0], n, fen);
+    if (!uci.send(g, ?cmd[0]) || !uci.ready(g)) { ret false; }
+    var h:    u64 = 14695981039346656037;
+    val from: i64 = now_ns();
+    if (!uci.send(g, limit)) { ret false; }
+    for (uci.read_line(g)) {
+        val line: *u8 = ?g.line[0];
+        if (starts(line, "bestmove")) {
+            @ns    = now_ns() - from;
+            @trace = fold(h, line, nodes);
+            ret true;
+        }
+        if (starts(line, "info")) { h = fold(h, line, nodes); }
+    }
+    ret false;
+}
+
+fun ln(x: f64) f64 {
+    # x = m * 2^k with m in [1, 2); ln m by the series of artanh
+    var m: f64 = x;
+    var k: f64 = 0.0;
+    for (m >= 2.0) {
+        m = m / 2.0;
+        k = k + 1.0;
+    }
+    for (m < 1.0) {
+        m = m * 2.0;
+        k = k - 1.0;
+    }
+    val t:    f64 = (m - 1.0) / (m + 1.0);
+    var term: f64 = t;
+    var sum:  f64 = 0.0;
+    var i:    i64 = 0;
+    for (i < 40) {
+        sum  = sum + term / (2 * i + 1)::f64;
+        term = term * t * t;
+        i    = i + 1;
+    }
+    ret 2.0 * sum + k * 0.6931471805599453;
+}
+
+fun exp(x: f64) f64 {
+    var term: f64 = 1.0;
+    var sum:  f64 = 1.0;
+    var i:    i64 = 1;
+    for (i < 40) {
+        term = term * x / i::f64;
+        sum  = sum + term;
+        i    = i + 1;
+    }
+    ret sum;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    if (argc < 3) { ret usage(); }
+    var nodes:  i64 = 100000;
+    var rounds: i64 = 5;
+    var hash:   i64 = 64;
+    var i:      i64 = 2;
+    for (i < argc) {
+        val more: bool = i + 1 < argc;
+        if (str_equals(argv[i], "--nodes") && more) {
+            nodes = int_arg(argv[i + 1], nodes);
+            i     = i + 2;
+        }
+        or (str_equals(argv[i], "--rounds") && more) {
+            rounds = int_arg(argv[i + 1], rounds);
+            i      = i + 2;
+        }
+        or (str_equals(argv[i], "--hash") && more) {
+            hash = int_arg(argv[i + 1], hash);
+            i    = i + 2;
+        }
+        or (str_equals(argv[i], "--option") && more && NOPT < MAX_OPTIONS) {
+            OPTIONS[NOPT] = argv[i + 1];
+            NOPT          = NOPT + 1;
+            i             = i + 2;
+        }
+        or {
+            if (COUNT >= MAX_ENGINES) { ret usage(); }
+            NAMES[COUNT] = argv[i];
+            COUNT        = COUNT + 1;
+            i            = i + 1;
+        }
+    }
+    if (COUNT < 1) { ret usage(); }
+    var e: i64 = 0;
+    for (e < COUNT) {
+        val g: *uci.Engine = ?ENGINES[e];
+        if (!uci.start(g, NAMES[e], nil) || !uci.init(g, 1, hash)) {
+            print.eprintlnf("cannot start {}", NAMES[e]);
+            ret EXIT_FAIL;
+        }
+        var cmd: [600]u8;
+        var n:   i64 = cat(?cmd[0], 0, "setoption name EvalFile value ");
+        n = cat(?cmd[0], n, argv[1]);
+        if (!uci.send(g, ?cmd[0])) { ret EXIT_FAIL; }
+        var k: i64 = 0;
+        for (k < NOPT) {
+            n = cat(?cmd[0], 0, "setoption name ");
+            var j: i64 = 0;
+            for (OPTIONS[k][j] != 0 && OPTIONS[k][j] != '=') {
+                cmd[n] = OPTIONS[k][j];
+                n      = n + 1;
+                j      = j + 1;
+            }
+            cmd[n] = 0;
+            if (OPTIONS[k][j] == '=') {
+                n = cat(?cmd[0], n, " value ");
+                n = cat(?cmd[0], n, ?OPTIONS[k][j + 1]);
+            }
+            if (!uci.send(g, ?cmd[0])) { ret EXIT_FAIL; }
+            k = k + 1;
+        }
+        # opening-book and variety moves would end a search before it starts
+        if (!uci.send(g, "setoption name Repertoire value 0") || !uci.ready(g)) { ret EXIT_FAIL; }
+        e = e + 1;
+    }
+    var limit: [64]u8;
+    uci.fill(?limit[0], "go nodes ", nodes);
+    var differ: i64 = 0;
+    var r:      i64 = 0;
+    # round 0 warms the caches and the page tables; its times are not kept
+    for (r <= rounds) {
+        var p: i64 = 0;
+        for (p < POSITIONS) {
+            var t: i64 = 0;
+            for (t < COUNT) {
+                # who goes first turns round with the round and the position
+                val who:   i64 = (t + r + p) % COUNT;
+                var ns:    i64 = 0;
+                var trace: u64 = 0;
+                var seen:  i64 = 0;
+                if (!one(who, FENS[p], ?limit[0], ?ns, ?trace, ?seen)) {
+                    print.eprintlnf("{} failed on {}", NAMES[who], FENS[p]);
+                    ret EXIT_FAIL;
+                }
+                if (r == 0) {
+                    TRACE[who][p] = trace;
+                    NODES[who][p] = seen;
+                    BEST[who][p]  = 0;
+                }
+                or {
+                    if (BEST[who][p] == 0 || ns < BEST[who][p]) { BEST[who][p] = ns; }
+                    if (TRACE[who][p] != trace) {
+                        print.printlnf("{} is not repeatable on {}", NAMES[who], FENS[p]);
+                        differ = differ + 1;
+                    }
+                }
+                t = t + 1;
+            }
+            p = p + 1;
+        }
+        r = r + 1;
+    }
+    e = 0;
+    for (e < COUNT) {
+        uci.stop(?ENGINES[e]);
+        var total: i64 = 0;
+        var logs:  f64 = 0.0;
+        var least: f64 = 1000.0;
+        var most:  f64 = 0.0;
+        var same:  i64 = 0;
+        var p:     i64 = 0;
+        for (p < POSITIONS) {
+            total = total + BEST[e][p];
+            val ratio: f64 = BEST[0][p]::f64 / BEST[e][p]::f64;
+            logs = logs + ln(ratio);
+            if (ratio < least)              { least = ratio; }
+            if (ratio > most)               { most = ratio; }
+            if (TRACE[e][p] == TRACE[0][p]) { same = same + 1; }
+            or {
+                print.printlnf("{} searched a different tree on {} ({} nodes, {} by the first)", NAMES[e], FENS[p], NODES[e][p], NODES[0][p]);
+                differ = differ + 1;
+            }
+            p = p + 1;
+        }
+        val mean: i64 = (exp(logs / POSITIONS::f64) * 1000.0 + 0.5)::i64;
+        val lo:   i64 = (least * 1000.0 + 0.5)::i64;
+        val hi:   i64 = (most * 1000.0 + 0.5)::i64;
+        val nps:  i64 = nodes * POSITIONS * 1000000 / (total / 1000);
+        print.printlnf("{}: {} nodes/s, speed {}.{:03} ({}.{:03} to {}.{:03} by position), same tree {}/{}",
+            NAMES[e], nps, mean / 1000, mean % 1000, lo / 1000, lo % 1000, hi / 1000, hi % 1000, same, POSITIONS);
+        e = e + 1;
+    }
+    if (differ > 0) { ret EXIT_DIFFER; }
+    ret 0;
+}

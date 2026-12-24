@@ -42,6 +42,7 @@ use std.simd.shuffle.splat_i16x8;
 use std.simd.shuffle.splat_i32x4;
 
 use bb: machete.bitboard;
+use machete.fused;
 use machete.kernels;
 use machete.rng;
 
@@ -99,8 +100,9 @@ val     RULES:        i64  = 40;
 #[align(64)]
 var     RULE_WEIGHTS: [TURNS * RULES * HIDDEN]i16;
 
-# Keep 32-byte AVX2 loads within a cache line. Rows are multiples of 64 bytes.
-#[align(64)]
+# A row is 4,096 bytes and starts a page, so reading one takes one address translation and one hardware prefetch
+# stream, not two of each (+1.2% on the clock). RULE_WEIGHTS and the readout keep to cache lines.
+#[align(4096)]
 pub var FEATURE_WEIGHTS: [KING_BUCKETS * INPUTS * HIDDEN]i16;
 #[align(64)]
 pub var FEATURE_BIAS:    [TURNS * HIDDEN]i16;
@@ -203,6 +205,9 @@ rec Cached {
 rec RowDelta {
     insertions: [64]i64;
     removals:   [64]i64;
+    # the same rows as pointers, for the kernel that takes them all at once
+    added:   [64]*i16;
+    removed: [64]*i16;
 }
 
 val READINGS: i64 = KING_BUCKETS * 2;
@@ -210,6 +215,45 @@ val READINGS: i64 = KING_BUCKETS * 2;
 var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
 #[align(64)]
 var DELTAS:   [STACK_COUNT]RowDelta;
+
+# The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
+# position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
+# node searches 54% of all evaluations were of a position evaluated before, each costing up to four 4 KB weight rows
+# and two multiplies a lane. So every output is kept, one word an entry: the key's high 48 bits and the score.
+#
+# The index is the key's low 22 bits and the word holds its high 48, so a match is a match of all 64 bits: what the
+# transposition table asks before it trusts a score. A word is read and written whole, so search threads share the
+# cache with no locks: a reader sees one entry or another, never a mixture. A score that does not fit is not kept.
+val KEPT:    i64 = 4194304;
+#[align(64)]
+var OUTPUTS: [KEPT]u64;
+
+# forget every kept output: another network's, or, at ucinewgame, another game's, as the transposition table is
+pub fun forget_outputs() {
+    var i: i64 = 0;
+    for (i < KEPT) {
+        OUTPUTS[i] = 0;
+        i          = i + 1;
+    }
+}
+
+# the line a key's kept output is on (position.make)
+pub fun output_line(key: u64) *u8 {
+    ret (?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8;
+}
+
+# the output kept for this key, into out; false when there is none
+pub fun kept_output(key: u64, out: *i64) bool {
+    val word: u64 = OUTPUTS[(key & (KEPT - 1)::u64)::i64];
+    if (word == 0 || ((word ^ key) >> 16) != 0) { ret false; }
+    @out = (word & 0xFFFF)::i64 - 32768;
+    ret true;
+}
+
+pub fun keep_output(key: u64, score: i64) {
+    if (score < 0 - 32767 || score > 32767) { ret; }
+    OUTPUTS[(key & (KEPT - 1)::u64)::i64] = (key & ~(0xFFFF::u64)) | (score + 32768)::u64;
+}
 
 # every kept half is for the weights loaded when it was built
 fun forget() {
@@ -349,22 +393,87 @@ pub fun materialise_bank(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i6
         or {
             var at: i64 = first + 1;
             for (at <= top) {
-                val a: *Acc = ?accs[at];
-                if (!carry_fused(a, ?accs[at - 1], side)) {
-                    carry_side(a, ?accs[at - 1], side);
-                    var c: i64 = 0;
-                    for (c < a.count) {
-                        if (a.plus[c] != 0) { add_side(a, side, a.piece[c], a.square[c]); }
-                        or                  { sub_side(a, side, a.piece[c], a.square[c]); }
-                        c = c + 1;
-                    }
-                }
-                a.ready[side] = 1;
-                at            = at + 1;
+                carry_step(?accs[at], ?accs[at - 1], side);
+                at = at + 1;
             }
         }
         side = side + 1;
     }
+}
+
+# the network's answer for the position whose accumulator is accs[top], in centipawns for `side` to move: the same as
+# materialise and then output, bit for bit, and what the search calls. With the SCReLU network on AVX2 the last step
+# of each half's carry and its readout are one sweep (fused.mach); anything else goes through the two calls.
+pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side: u8) i64 {
+    if (!AVX2 || !SCRELU || ROLES) {
+        materialise(accs, top, board, pieces, men);
+        ret output(?accs[top], side, men);
+    }
+    val b:     i64 = bucket(men);
+    var total: i64 = 0;
+    var half:  i64 = 0;
+    for (half < 2) {
+        # the mover's half is weighed by the first 2,048 output weights, the other side's by the next
+        val weights: *i16 = ?OUTPUT_WEIGHTS[(b * 2 + (half ^ side::i64)) * HIDDEN];
+        total = total + evaluate_half(accs, top, board, pieces, men, half, weights);
+        half  = half + 1;
+    }
+    ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+}
+
+fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side: i64, weights: *i16) i64 {
+    val a: *Acc = ?accs[top];
+    if (a.ready[side] != 0) { ret fused.score_avx2(?a.v[side][0], weights); }
+    var first:   i64  = top;
+    var crossed: bool = false;
+    for (first > 0 && accs[first].ready[side] == 0) {
+        if (accs[first].refresh[side] != 0) { crossed = true; }
+        first = first - 1;
+    }
+    if (crossed || accs[first].ready[side] == 0) {
+        val view: i64 = orient(side, bb.lsb(pieces[5 + 6 * side]));
+        ret refresh_half(accs, top, side, phase(men, (pieces[4] | pieces[10]) != 0) * 32 + view, board, pieces, weights);
+    }
+    var at: i64 = first + 1;
+    for (at < top) {
+        carry_step(?accs[at], ?accs[at - 1], side);
+        at = at + 1;
+    }
+    ret last_step(a, ?accs[top - 1], side, weights);
+}
+
+# the last carry of a half with its readout in the same sweep, for the moves carry_fused knows: a quiet move or a
+# promotion (one row added, one taken away) and a capture (one added, two taken away)
+fun last_step(child: *Acc, parent: *Acc, side: i64, weights: *i16) i64 {
+    val last: i64 = child.count - 1;
+    if ((last != 1 && last != 2) || child.plus[0] != 0 || child.plus[last] == 0 || (last == 2 && child.plus[1] != 0)) {
+        carry_step(child, parent, side);
+        ret fused.score_avx2(?child.v[side][0], weights);
+    }
+    val view: i64  = parent.king[side];
+    val to:   *i16 = ?child.v[side][0];
+    val from: *i16 = ?parent.v[side][0];
+    val sub:  *i16 = ?FEATURE_WEIGHTS[index(side, view, child.piece[0], child.square[0]) * HIDDEN];
+    val add:  *i16 = ?FEATURE_WEIGHTS[index(side, view, child.piece[last], child.square[last]) * HIDDEN];
+    child.king[side]  = view;
+    child.ready[side] = 1;
+    if (last == 1) { ret fused.step_score_avx2(to, from, add, sub, weights); }
+    val sub2: *i16 = ?FEATURE_WEIGHTS[index(side, view, child.piece[1], child.square[1]) * HIDDEN];
+    ret fused.capture_score_avx2(to, from, add, sub, sub2, weights);
+}
+
+# one slot's half from its parent's and the changes its move recorded
+fun carry_step(a: *Acc, parent: *Acc, side: i64) {
+    if (!carry_fused(a, parent, side)) {
+        carry_side(a, parent, side);
+        var c: i64 = 0;
+        for (c < a.count) {
+            if (a.plus[c] != 0) { add_side(a, side, a.piece[c], a.square[c]); }
+            or                  { sub_side(a, side, a.piece[c], a.square[c]); }
+            c = c + 1;
+        }
+    }
+    a.ready[side] = 1;
 }
 
 # Independent square-by-square reference retained for diagnostics.
@@ -474,12 +583,18 @@ fun copy_values(to: *i16, from: *i16) {
 # All differences are expressed in the destination's coordinate system.
 # The thread owns its scratch and the cache entry across the entire update.
 fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64) {
+    val unread: i64 = refresh_half(accs, top, side, o, board, pieces, nil);
+}
+
+# the same, and with output `weights` (AVX2 and SCReLU only) also the half's readout, in one sweep
+fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64, weights: *i16) i64 {
     val a:  *Acc = ?accs[top];
     val id: i64  = owner(accs);
     if (id < 0 || ROLES) {
         # Local scratch stacks remain a full board-from-bias oracle.
         rebuild_side(a, side, o, board, 0);
-        ret;
+        if (weights != nil) { ret fused.score_avx2(?a.v[side][0], weights); }
+        ret 0;
     }
     val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
     val into:  *i16      = ?kept.v[0];
@@ -507,16 +622,25 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
                 val base: i64 = index(side, o, pc::u8, sq) * HIDDEN;
                 if ((now & bb.bit(sq)) != 0) {
                     delta.insertions[inserts] = base;
+                    delta.added[inserts]      = ?FEATURE_WEIGHTS[base];
                     inserts                   = inserts + 1;
                 }
                 or {
                     delta.removals[removes] = base;
+                    delta.removed[removes]  = ?FEATURE_WEIGHTS[base];
                     removes                 = removes + 1;
                 }
                 changed = changed & (changed - 1);
             }
         }
         pc = pc + 1;
+    }
+
+    a.king[side]    = o;
+    a.ready[side]   = 1;
+    a.refresh[side] = 0;
+    if (weights != nil) {
+        ret fused.refresh_score_avx2(into, ?a.v[side][0], ?delta.added[0], inserts, ?delta.removed[0], removes, weights);
     }
 
     # Each carry kernel loads one vector before writing its own destination
@@ -548,9 +672,7 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
         apply_column(into, delta.insertions[inserts], true);
     }
     copy_values(?a.v[side][0], into);
-    a.king[side]    = o;
-    a.ready[side]   = 1;
-    a.refresh[side] = 0;
+    ret 0;
 }
 
 # one half from the bias and every piece on `board`, oriented to `king`
@@ -943,6 +1065,7 @@ pub fun load(path: str) bool {
     loaded = false;
     timed  = false;
     forget();
+    forget_outputs();
     val opened: res[fs.File, io_error.Error] = fs.open(path);
     if (sel opened.err) { ret false; }
     var f:    fs.File             = opened.ok;
@@ -1010,6 +1133,109 @@ test the_screlu_kernel_sums_exactly_what_the_portable_path_does {
         }
         trial = trial + 1;
     }
+    ret 0;
+}
+
+# every fused kernel gives the half and the sum the plain loops give, over the whole range of a half's values and the
+# range of Titan's output weights; the refresh with every mixture of rows it can be handed
+test fused_sweeps_match_the_plain_loops {
+    if (!kernels.detect_avx2()) { ret 0; }
+    var r:     rng.Rng = rng.seeded(20261224);
+    var rows:  [4][HIDDEN]i16;
+    var from:  [HIDDEN]i16;
+    var to:    [HIDDEN]i16;
+    var kept:  [HIDDEN]i16;
+    var want:  [HIDDEN]i16;
+    var out:   [HIDDEN]i16;
+    var adds:  [2]*i16;
+    var subs:  [2]*i16;
+    var round: i64     = 0;
+    for (round < 120) {
+        # half the rounds take any 16-bit value, half the range real halves live in, where the clamp works both ways
+        val wide: bool = round % 2 == 0;
+        var i:    i64  = 0;
+        for (i < HIDDEN) {
+            if (wide) { from[i] = (rng.below(?r, 65536)::i64 - 32768)::i16; }
+            or        { from[i] = (rng.below(?r, 700)::i64 - 220)::i16; }
+            out[i] = (rng.below(?r, 1015)::i64 - 507)::i16;
+            var k: i64 = 0;
+            for (k < 4) {
+                if (wide) { rows[k][i] = (rng.below(?r, 65536)::i64 - 32768)::i16; }
+                or        { rows[k][i] = (rng.below(?r, 201)::i64 - 100)::i16; }
+                k = k + 1;
+            }
+            i = i + 1;
+        }
+        if (fused.score_avx2(?from[0], ?out[0]) != screlu_portable(?from[0], ?out[0])) { ret 1; }
+        i = 0;
+        for (i < HIDDEN) {
+            want[i] = from[i] + rows[0][i] - rows[1][i];
+            i       = i + 1;
+        }
+        if (fused.step_score_avx2(?to[0], ?from[0], ?rows[0][0], ?rows[1][0], ?out[0]) != screlu_portable(?want[0], ?out[0])) { ret 2; }
+        i = 0;
+        for (i < HIDDEN) {
+            if (to[i] != want[i]) { ret 3; }
+            want[i] = want[i] - rows[2][i];
+            i       = i + 1;
+        }
+        if (fused.capture_score_avx2(?to[0], ?from[0], ?rows[0][0], ?rows[1][0], ?rows[2][0], ?out[0]) != screlu_portable(?want[0], ?out[0])) { ret 4; }
+        i = 0;
+        for (i < HIDDEN) {
+            if (to[i] != want[i]) { ret 5; }
+            i = i + 1;
+        }
+        # the refresh: 0 to 2 rows in each of its lists
+        val na: i64 = rng.below(?r, 3)::i64;
+        val ns: i64 = rng.below(?r, 3)::i64;
+        var k:  i64 = 0;
+        for (k < 2) {
+            adds[k] = ?rows[k][0];
+            subs[k] = ?rows[2 + k][0];
+            k       = k + 1;
+        }
+        i = 0;
+        for (i < HIDDEN) {
+            kept[i] = from[i];
+            want[i] = from[i];
+            k       = 0;
+            for (k < 2) {
+                if (k < na) { want[i] = want[i] + rows[k][i]; }
+                if (k < ns) { want[i] = want[i] - rows[2 + k][i]; }
+                k = k + 1;
+            }
+            i = i + 1;
+        }
+        if (fused.refresh_score_avx2(?kept[0], ?to[0], ?adds[0], na, ?subs[0], ns, ?out[0]) != screlu_portable(?want[0], ?out[0])) { ret 6; }
+        i = 0;
+        for (i < HIDDEN) {
+            if (kept[i] != want[i]) { ret 7; }
+            if (to[i] != want[i])   { ret 8; }
+            i = i + 1;
+        }
+        round = round + 1;
+    }
+    ret 0;
+}
+
+# a kept output is the one written for the key, and another key of the same entry does not read it
+test a_kept_output_answers_only_its_own_key {
+    var got: i64 = 0;
+    val key: u64 = 0x9E3779B97F4A7C15;
+    forget_outputs();
+    if (kept_output(key, ?got)) { ret 1; }
+    keep_output(key, 0 - 1234);
+    if (!kept_output(key, ?got) || got != 0 - 1234)                                                                       { ret 2; }
+    if (kept_output(key ^ (1::u64 << 63), ?got) || kept_output(key ^ (1::u64 << 22), ?got) || kept_output(key ^ 1, ?got)) { ret 3; }
+    # a score of 16 bits' lowest value would read as an empty entry for key 0, and past them does not fit: not kept
+    keep_output(0, 0 - 32768);
+    if (kept_output(0, ?got)) { ret 4; }
+    keep_output(key, 40000);
+    if (!kept_output(key, ?got) || got != 0 - 1234) { ret 5; }
+    keep_output(key, 32767);
+    if (!kept_output(key, ?got) || got != 32767) { ret 6; }
+    forget_outputs();
+    if (kept_output(key, ?got)) { ret 7; }
     ret 0;
 }
 
@@ -1144,6 +1370,47 @@ test titan_both_king_orientations {
 
 # Compare the hot bitboard path with the independent square-by-square
 # rebuild, including exact hits, a cold bank and repeated sibling changes.
+# the network's answer worked out from the board alone, with no accumulator, cache or kernel: what every faster way
+# must give. For tests; `random` fills a network with small random weights.
+pub fun from_scratch(board: *u8, pieces: *u64, men: i64, side: u8) i64 {
+    var a:    Acc;
+    val bank: i64  = phase(men, (pieces[4] | pieces[10]) != 0);
+    val fast: bool = AVX2;
+    AVX2 = false;
+    rebuild_side(?a, 0, bank * 32 + orient(0, bb.lsb(pieces[5])), board, 0);
+    rebuild_side(?a, 1, bank * 32 + orient(1, bb.lsb(pieces[11])), board, 0);
+    val score: i64 = output(?a, side, men);
+    AVX2 = fast;
+    ret score;
+}
+
+pub fun random(seed: u64) {
+    var s: u64 = seed;
+    var i: i64 = 0;
+    for (i < KING_BUCKETS * INPUTS * HIDDEN) {
+        s                  = s * 6364136223846793005 + 1442695040888963407;
+        FEATURE_WEIGHTS[i] = ((s >> 57)::i64 - 64)::i16;
+        i                  = i + 1;
+    }
+    i = 0;
+    for (i < HIDDEN) {
+        s               = s * 6364136223846793005 + 1442695040888963407;
+        FEATURE_BIAS[i] = ((s >> 56)::i64 - 100)::i16;
+        i               = i + 1;
+    }
+    i = 0;
+    for (i < BUCKETS * 2 * HIDDEN) {
+        s                 = s * 6364136223846793005 + 1442695040888963407;
+        OUTPUT_WEIGHTS[i] = ((s >> 55)::i64 - 256)::i16;
+        i                 = i + 1;
+    }
+    SCRELU = true;
+    loaded = true;
+    allow_avx2(true);
+    forget();
+    forget_outputs();
+}
+
 fun titan_reference_check(board: *u8, id: i64) bool {
     var pieces: [12]u64;
     var men:    i64 = 0;
