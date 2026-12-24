@@ -129,6 +129,7 @@ pub fun init() bool {
 
 # bonus: full for a position of this game's systems, half for the rest of
 # the repertoire, 0 outside it
+#[cold]
 pub fun bonus(key: u64, full: i64) i64 {
     var i: i64 = 0;
     for (i < COUNT) {

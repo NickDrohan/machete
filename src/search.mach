@@ -858,6 +858,7 @@ val LOSING_CAPTURE: i64 = 0 - 50000000;
 #[param("p", "ref")]
 #[param("list", "ref")]
 #[param("scores", "apart")]
+#[align(64)]
 fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move: Move, ply: i64) {
     val count: i64 = list.count;
     if (count == 0) { ret; }
@@ -1004,6 +1005,7 @@ fun check_at(p: *Position, noted: i64) bool {
     ret pos.in_check(p);
 }
 
+#[align(64)]
 fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val noted: i64 = s.known_check[ply];
     s.known_check[ply] = 0;
@@ -1164,6 +1166,7 @@ fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
     ret bb.has(hints.ray, from) || bb.has(hints.direct[pos.kind_of(p.board[from])], mv.to(m));
 }
 
+#[align(64)]
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
     val noted: i64 = s.known_check[ply];

@@ -30,6 +30,7 @@ pub fun piece_value(kind: u8) i64 {
 }
 
 # every piece of either colour attacking sq, given an occupancy
+#[param("p", "ref")]
 pub fun attackers_to(p: *Position, sq: i64, occ: u64) u64 {
     var set: u64 = 0;
     set = set | (attacks.PAWN[pos.WHITE][sq] & p.pieces[pos.code(pos.BLACK, pos.PAWN)]);
@@ -63,10 +64,10 @@ fun least_valuable(p: *Position, set: u64, side: u8, kind_out: *u8) u64 {
 #
 # a positive score means the capture wins material even if every recapture is
 # played; zero means it trades evenly.
+#[param("p", "ref")]
 pub fun evaluate(p: *Position, m: Move) i64 {
     val from: i64 = mv.from(m);
     val to:   i64 = mv.to(m);
-    var gain: [32]i64;
 
     var captured: i64 = 0;
     var occ:      u64 = pos.all(p);
@@ -80,11 +81,11 @@ pub fun evaluate(p: *Position, m: Move) i64 {
         captured = VALUE[pos.kind_of(p.board[to])];
     }
 
-    gain[0] = captured;
+    var gain0:     i64 = captured;
     var on_square: i64 = VALUE[pos.kind_of(p.board[from])];
     if (mv.is_promotion(m)) {
         # the pawn leaves as the promoted piece, and the gain includes the swap
-        gain[0]   = gain[0] + VALUE[mv.promotion_type(m)] - VALUE[pos.PAWN];
+        gain0     = gain0 + VALUE[mv.promotion_type(m)] - VALUE[pos.PAWN];
         on_square = VALUE[mv.promotion_type(m)];
     }
 
@@ -112,7 +113,7 @@ pub fun evaluate(p: *Position, m: Move) i64 {
     }
     them_set = them_set & occ;
     # Fast exit on undefended captures (~22% of all SEE calls): skips all friendly attacker work
-    if (them_set == 0) { ret gain[0]; }
+    if (them_set == 0) { ret gain0; }
 
     val us_diag: u64 = (p.pieces[pos.code(us, pos.BISHOP)] | p.pieces[pos.code(us, pos.QUEEN)]) & pos.BISHOP_RAYS[to];
     val us_str:  u64 = (p.pieces[pos.code(us, pos.ROOK)] | p.pieces[pos.code(us, pos.QUEEN)]) & pos.ROOK_RAYS[to];
@@ -131,13 +132,15 @@ pub fun evaluate(p: *Position, m: Move) i64 {
         set = set | (r_att & us_str);
     }
     set = set & occ;
+    var gain: [32]i32;
+    gain[0] = gain0::i32;
     var side:  u8  = them;
     var depth: i64 = 0;
 
     for {
         depth = depth + 1;
         if (depth >= 31) { brk; }
-        gain[depth] = on_square - gain[depth - 1];
+        gain[depth] = on_square::i32 - gain[depth - 1];
 
         var kind:     u8  = pos.PAWN;
         val attacker: u64 = least_valuable(p, set, side, ?kind);
@@ -159,11 +162,11 @@ pub fun evaluate(p: *Position, m: Move) i64 {
     # walk back: at each step the side to move stops if continuing is worse
     depth = depth - 1;
     for (depth > 0) {
-        if (gain[depth] > 0 - gain[depth - 1]) { gain[depth - 1] = 0 - gain[depth]; }
-        or                                     { gain[depth - 1] = gain[depth - 1]; }
+        val g: i32 = 0 - gain[depth];
+        if (g < gain[depth - 1]) { gain[depth - 1] = g; }
         depth = depth - 1;
     }
-    ret gain[0];
+    ret gain[0]::i64;
 }
 
 # whether a capture does not lose material (exact early exit when victim >= attacker)
