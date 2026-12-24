@@ -218,8 +218,9 @@ var DELTAS:   [STACK_COUNT]RowDelta;
 
 # The evaluation cache. The network's output is a function of the position alone, and a search evaluates the same
 # position again and again: iterative deepening walks the tree of the last iteration, and moves transpose. In 100,000
-# node searches 54% of all evaluations were of a position evaluated before, each costing up to four 4 KB weight rows
-# and two multiplies a lane. So every output is kept, one word an entry: the key's high 48 bits and the score.
+# node searches a quarter of all evaluations were of a position evaluated before, and a fifth in 1,000,000 node ones,
+# each costing up to four 4 KB weight rows and two multiplies a lane. So every output is kept, one word an entry: the
+# key's high 48 bits and the score. 32 MB, one table for all threads.
 #
 # The index is the key's low 22 bits and the word holds its high 48, so a match is a match of all 64 bits: what the
 # transposition table asks before it trusts a score. A word is read and written whole, so search threads share the
@@ -1368,8 +1369,6 @@ test titan_both_king_orientations {
     ret 0;
 }
 
-# Compare the hot bitboard path with the independent square-by-square
-# rebuild, including exact hits, a cold bank and repeated sibling changes.
 # the network's answer worked out from the board alone, with no accumulator, cache or kernel: what every faster way
 # must give. For tests; `random` fills a network with small random weights.
 pub fun from_scratch(board: *u8, pieces: *u64, men: i64, side: u8) i64 {
@@ -1411,6 +1410,8 @@ pub fun random(seed: u64) {
     forget_outputs();
 }
 
+# Compare the hot bitboard path with the independent square-by-square
+# rebuild, including exact hits, a cold bank and repeated sibling changes.
 fun titan_reference_check(board: *u8, id: i64) bool {
     var pieces: [12]u64;
     var men:    i64 = 0;

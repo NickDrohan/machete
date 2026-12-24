@@ -1,6 +1,6 @@
 # machete.tools.speed: which build searches faster, and whether it searches the same tree
 #
-#   speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--option K=V]... <engine>...
+#   speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--option K=V]... <engine>...
 #
 # Every engine searches the same sixteen positions (two or more in each of Titan's eight material phases: the ones
 # Astra's perf/bench.py timed) to the same node limit, on one thread, from a cleared table. The engines take turns
@@ -13,6 +13,10 @@
 #
 # The speed of an engine against the first is the geometric mean over positions of the ratio of their fastest rounds,
 # which noise can only make slower.
+#
+# With --threads above 1 no search repeats itself, so there is no tree to compare: the speed is then the ratio of the
+# nodes all threads reported over the time they took, all rounds together, and says nothing about whether the builds
+# agree. Show that on one thread first.
 
 use std.chrono.time;
 use std.print;
@@ -64,9 +68,12 @@ var NOPT:    i64 = 0;
 var BEST:  [8][16]i64;
 var TRACE: [8][16]u64;
 var NODES: [8][16]i64;
+# with many threads: nodes and ns over every round kept
+var SUM_NODES: [8][16]i64;
+var SUM_NS:    [8][16]i64;
 
 fun usage() i64 {
-    print.eprintln("usage: speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--option K=V]... <engine>...");
+    print.eprintln("usage: speed <net.nnue> [--nodes N] [--rounds N] [--hash MB] [--threads N] [--option K=V]... <engine>...");
     ret EXIT_USAGE;
 }
 
@@ -206,10 +213,11 @@ fun exp(x: f64) f64 {
 #[symbol("main")]
 fun main(argc: i64, argv: **u8) i64 {
     if (argc < 3) { ret usage(); }
-    var nodes:  i64 = 100000;
-    var rounds: i64 = 5;
-    var hash:   i64 = 64;
-    var i:      i64 = 2;
+    var nodes:   i64 = 100000;
+    var rounds:  i64 = 5;
+    var hash:    i64 = 64;
+    var threads: i64 = 1;
+    var i:       i64 = 2;
     for (i < argc) {
         val more: bool = i + 1 < argc;
         if (str_equals(argv[i], "--nodes") && more) {
@@ -223,6 +231,10 @@ fun main(argc: i64, argv: **u8) i64 {
         or (str_equals(argv[i], "--hash") && more) {
             hash = int_arg(argv[i + 1], hash);
             i    = i + 2;
+        }
+        or (str_equals(argv[i], "--threads") && more) {
+            threads = int_arg(argv[i + 1], threads);
+            i       = i + 2;
         }
         or (str_equals(argv[i], "--option") && more && NOPT < MAX_OPTIONS) {
             OPTIONS[NOPT] = argv[i + 1];
@@ -240,7 +252,7 @@ fun main(argc: i64, argv: **u8) i64 {
     var e: i64 = 0;
     for (e < COUNT) {
         val g: *uci.Engine = ?ENGINES[e];
-        if (!uci.start(g, NAMES[e], nil) || !uci.init(g, 1, hash)) {
+        if (!uci.start(g, NAMES[e], nil) || !uci.init(g, threads, hash)) {
             print.eprintlnf("cannot start {}", NAMES[e]);
             ret EXIT_FAIL;
         }
@@ -295,7 +307,9 @@ fun main(argc: i64, argv: **u8) i64 {
                 }
                 or {
                     if (BEST[who][p] == 0 || ns < BEST[who][p]) { BEST[who][p] = ns; }
-                    if (TRACE[who][p] != trace) {
+                    SUM_NODES[who][p] = SUM_NODES[who][p] + seen;
+                    SUM_NS[who][p]    = SUM_NS[who][p] + ns;
+                    if (threads == 1 && TRACE[who][p] != trace) {
                         print.printlnf("{} is not repeatable on {}", NAMES[who], FENS[p]);
                         differ = differ + 1;
                     }
@@ -314,15 +328,24 @@ fun main(argc: i64, argv: **u8) i64 {
         var least: f64 = 1000.0;
         var most:  f64 = 0.0;
         var same:  i64 = 0;
+        var seen:  i64 = 0;
         var p:     i64 = 0;
         for (p < POSITIONS) {
-            total = total + BEST[e][p];
-            val ratio: f64 = BEST[0][p]::f64 / BEST[e][p]::f64;
+            var ratio: f64 = BEST[0][p]::f64 / BEST[e][p]::f64;
+            if (threads == 1) {
+                total = total + BEST[e][p];
+                seen  = seen + nodes;
+            }
+            or {
+                total = total + SUM_NS[e][p];
+                seen  = seen + SUM_NODES[e][p];
+                ratio = SUM_NODES[e][p]::f64 / SUM_NS[e][p]::f64 / (SUM_NODES[0][p]::f64 / SUM_NS[0][p]::f64);
+            }
             logs = logs + ln(ratio);
             if (ratio < least)              { least = ratio; }
             if (ratio > most)               { most = ratio; }
             if (TRACE[e][p] == TRACE[0][p]) { same = same + 1; }
-            or {
+            or (threads == 1) {
                 print.printlnf("{} searched a different tree on {} ({} nodes, {} by the first)", NAMES[e], FENS[p], NODES[e][p], NODES[0][p]);
                 differ = differ + 1;
             }
@@ -331,9 +354,11 @@ fun main(argc: i64, argv: **u8) i64 {
         val mean: i64 = (exp(logs / POSITIONS::f64) * 1000.0 + 0.5)::i64;
         val lo:   i64 = (least * 1000.0 + 0.5)::i64;
         val hi:   i64 = (most * 1000.0 + 0.5)::i64;
-        val nps:  i64 = nodes * POSITIONS * 1000000 / (total / 1000);
-        print.printlnf("{}: {} nodes/s, speed {}.{:03} ({}.{:03} to {}.{:03} by position), same tree {}/{}",
-            NAMES[e], nps, mean / 1000, mean % 1000, lo / 1000, lo % 1000, hi / 1000, hi % 1000, same, POSITIONS);
+        val nps:  i64 = seen * 1000000 / (total / 1000);
+        print.printf("{}: {} nodes/s, speed {}.{:03} ({}.{:03} to {}.{:03} by position)",
+            NAMES[e], nps, mean / 1000, mean % 1000, lo / 1000, lo % 1000, hi / 1000, hi % 1000);
+        if (threads == 1) { print.printlnf(", same tree {}/{}", same, POSITIONS); }
+        or                { print.printlnf(", {} threads", threads); }
         e = e + 1;
     }
     if (differ > 0) { ret EXIT_DIFFER; }
