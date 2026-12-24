@@ -1,5 +1,7 @@
 # Search speed after 0.7.0
 
+Measured on the eight search commits that 0.7.1-rc.1 merged. Its own additions are in the tools, not in the engine.
+
 The same search, faster: on every position and at every node limit tried, the released 0.7.0 and this branch print the same depths, scores, node counts, lines and moves. Only the clock differs. The network file is unchanged.
 
 ## Results
@@ -48,9 +50,10 @@ Each step was measured alone on the machine above or on a Threadripper 2920X, an
 
 ## How it was checked
 
-- `titan_parity.py`, unchanged, on the Windows x86-64 build: 5,464 checks on each of the AVX2 and SSE2 paths, no mismatch, network reload included. Validation and audit files were those of the 0.7.0 study. On Windows it was started through a wrapper that supplies the missing `SIGALRM`.
+- `titan_parity.py`, unchanged, on the Windows x86-64 build: 5,464 checks on each of the AVX2 and SSE2 paths, no mismatch, network reload included. Validation and audit files were those of the 0.7.0 study. It ran before that script had its portable watchdog, through a wrapper that supplied the missing `SIGALRM`.
 - 99 unit tests pass in debug and in release on macOS x86-64. Four are new. One plays 32 random games, over 4,000 positions with captures, promotions, castling, en passant and bank changes, and holds every evaluation to one worked out from the board alone. Three faults planted in the kernels were each caught.
-- The perft counts of `fixtures/perft.epd`, the mate fixtures, and 100 random positions against python-chess pass on Windows x86-64. All five targets build. ARM64 was built and not run.
+- The perft counts of `fixtures/perft.epd`, the mate fixtures, and 100 random positions against python-chess pass on Windows x86-64. All five targets build.
+- CI runs the unit tests natively, debug and release, on Linux x86-64, Linux ARM64 and Windows x86-64. ARM64 speed is not measured, and Titan itself has not been run there.
 
 `bench` in the engine reads no network: it times the hand-written evaluation. Its count is 126169 in the released 0.7.0 and here, and `fixtures/bench.expected` still says 131342, from before 0.7.0. This branch leaves that file alone.
 
