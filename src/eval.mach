@@ -15,6 +15,7 @@ use bb:  machete.bitboard;
 use nn:  machete.nnue;
 use pos: machete.position;
 use machete.position.Position;
+use machete.tt;
 use std.print;
 
 pub val PAWN_VALUE:   i64 = 100;
@@ -247,10 +248,10 @@ pub fun evaluate(p: *Position) i64 {
     if (!nn.loaded || p.accs == nil) { ret evaluate_fallback(p); }
     if (nn.timed)                    { ret evaluate_timed(p); }
     var output: i64 = 0;
-    if (!nn.kept_output(p.key, ?output)) {
+    if (!tt.kept_output(p.key, ?output)) {
         val men: i64 = bb.count(p.occ[0] | p.occ[1]);
         output = nn.evaluate(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], men, p.side);
-        nn.keep_output(p.key, output);
+        tt.keep_output(p.key, output);
     }
     if (p.occ[0] == p.pieces[5] || p.occ[1] == p.pieces[11]) { output = output + mop_up(p); }
     if (PASSER_BONUS != 0)                                   { output = output + passers(p); }
