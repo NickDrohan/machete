@@ -833,7 +833,7 @@ val LOSING_CAPTURE: i64 = 0 - 50000000;
 
 # Previous moves select two rows of the continuation table. Those rows,
 # the killers and the counter move are fixed until the first move is tried.
-fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move: Move, ply: i64) {
+fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move: Move, ply: i64) {
     val count: i64 = list.count;
     if (count == 0) { ret; }
     val counter: Move = counter_slot(s, ply);
@@ -854,7 +854,7 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
         val m: Move = list.moves[i];
         if (m == tt_move)                                            { scores[i] = 1000000000; }
         or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
-        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m); }
+        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m)::i32; }
         or (m == first)                                              { scores[i] = 700000000; }
         or (m == second)                                             { scores[i] = 600000000; }
         or (m == counter)                                            { scores[i] = 550000000; }
@@ -865,7 +865,7 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i64, tt_move
             var value:  i64 = s.history[pc][to];
             if (one != nil) { value = value + one[offset]::i64; }
             if (two != nil) { value = value + two[offset]::i64; }
-            scores[i] = value;
+            scores[i] = value::i32;
         }
         i = i + 1;
     }
@@ -894,17 +894,34 @@ fun root_may_play(s: *Search, m: Move) bool {
     ret false;
 }
 
+# A node's moves, their scores and the quiet moves it has tried, one frame a ply for each search thread. As locals they
+# were 3.3 KB that every node cleared before writing the forty-odd entries it uses, and cleared out of the cache as it
+# went. A node uses its ply's frame only from generating its moves on, and everything it runs at its own ply - the
+# quiescence it hands over to, ProbCut's captures, the singular search - is over by then, so one frame is enough.
+rec Frame {
+    list:   MoveList;
+    scores: [256]i32;
+    quiets: [64]Move;
+}
+
+#[align(64)]
+var FRAMES: [nn.STACK_COUNT * MAX_PLY]Frame;
+
+fun frame(s: *Search, ply: i64) *Frame {
+    ret ?FRAMES[s.thread_id * MAX_PLY + ply];
+}
+
 # selection sort one move at a time: most searches never look at the tail.
 # The count and the best score so far are held in locals: mach 6.5 reloads
 # both from memory every iteration though nothing in the loop stores, and
 # holding them here is 3.9% of the whole engine's speed (SPEED-PICK).
-fun pick(list: *MoveList, scores: *i64, index: i64) {
+fun pick(list: *MoveList, scores: *i32, index: i64) {
     var best:  i64 = index;
-    var top:   i64 = scores[index];
+    var top:   i32 = scores[index];
     val count: i64 = list.count;
     var i:     i64 = index + 1;
     for (i < count) {
-        val v: i64 = scores[i];
+        val v: i32 = scores[i];
         if (v > top) {
             best = i;
             top  = v;
@@ -915,7 +932,7 @@ fun pick(list: *MoveList, scores: *i64, index: i64) {
         val m: Move = list.moves[index];
         list.moves[index] = list.moves[best];
         list.moves[best]  = m;
-        val v: i64 = scores[index];
+        val v: i32 = scores[index];
         scores[index] = scores[best];
         scores[best]  = v;
     }
@@ -980,10 +997,11 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     }
     if (ply >= MAX_PLY - 1) { ret eval.evaluate(p); }
 
-    var list: MoveList;
-    movegen.generate(p, ?list, !in_check);
-    var scores: [256]i64;
-    score_moves(s, p, ?list, ?scores[0], tt_move, ply);
+    val own:    *Frame    = frame(s, ply);
+    val list:   *MoveList = ?own.list;
+    val scores: *i32      = ?own.scores[0];
+    movegen.generate(p, list, !in_check);
+    score_moves(s, p, list, scores, tt_move, ply);
     var i: i64 = 0;
 
     var best:      i64  = stand;
@@ -992,7 +1010,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
     val pins:      u64  = pos.pinned(p, p.side);
     i = 0;
     for (i < list.count) {
-        pick(?list, ?scores[0], i);
+        pick(list, scores, i);
         val m: Move = list.moves[i];
         # losing captures do not improve a quiescence score, and searching them
         # is most of the work in a noisy position. score_moves already ran the
@@ -1000,7 +1018,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
         # LOSING_CAPTURE; only the table's move and promotions were scored
         # without it, so only they are exchanged again here.
         if (!in_check && mv.is_capture(m)) {
-            var losing: bool = scores[i] < LOSING_CAPTURE;
+            var losing: bool = scores[i]::i64 < LOSING_CAPTURE;
             if (m == tt_move || mv.is_promotion(m)) { losing = see.evaluate(p, m) < 0; }
             if (losing) {
                 i = i + 1;
@@ -1244,12 +1262,14 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         if (score >= beta) { ret beta; }
     }
 
+    val own: *Frame = frame(s, ply);
+
     # ProbCut: a capture that beats beta by PROBCUT at a much reduced depth almost surely beats it at this one
     if (!is_pv && !in_check && excluded == mv.NONE && depth >= 5 && beta < MATE_FOUND && beta > 0 - MATE_FOUND
         && !(tt_hit && entry.depth >= depth - 3 && entry.flag != tt.LOWER && entry.score < beta + PROBCUT)) {
-        val high: i64 = beta + PROBCUT;
-        var caps: MoveList;
-        movegen.generate(p, ?caps, true);
+        val high: i64       = beta + PROBCUT;
+        val caps: *MoveList = ?own.list;
+        movegen.generate(p, caps, true);
         val cap_pins: u64 = pos.pinned(p, p.side);
         var c:        i64 = 0;
         for (c < caps.count) {
@@ -1300,18 +1320,18 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         or (bar >= beta) { ret bar; }
     }
 
-    var list: MoveList;
-    movegen.generate(p, ?list, false);
-    var scores: [256]i64;
-    score_moves(s, p, ?list, ?scores[0], tt_move, ply);
+    val list:   *MoveList = ?own.list;
+    val scores: *i32      = ?own.scores[0];
+    movegen.generate(p, list, false);
+    score_moves(s, p, list, scores, tt_move, ply);
     var i: i64 = 0;
 
-    var best:      i64  = 0 - INFINITE;
-    var best_move: Move = mv.NONE;
-    var legal:     i64  = 0;
-    var flag:      u8   = tt.UPPER;
-    var quiets:    [64]Move;
-    var quiet_n:   i64  = 0;
+    var best:      i64   = 0 - INFINITE;
+    var best_move: Move  = mv.NONE;
+    var legal:     i64   = 0;
+    var flag:      u8    = tt.UPPER;
+    val quiets:    *Move = ?own.quiets[0];
+    var quiet_n:   i64   = 0;
 
     # futility: near the horizon, a quiet move that cannot lift a losing
     # position to alpha is not worth a node. captures, promotions and checks
@@ -1339,7 +1359,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     if (!is_pv && !in_check && !attacking && depth <= 4) { late = LMP_BASE + depth * depth; }
     i = 0;
     for (i < list.count) {
-        pick(?list, ?scores[0], i);
+        pick(list, scores, i);
         val m: Move = list.moves[i];
         if (m == excluded || (ply == 0 && s.only_count > 0 && !root_may_play(s, m))) {
             i = i + 1;
@@ -1460,7 +1480,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 flag  = tt.EXACT;
                 copy_pv(s, m, ply);
                 if (alpha >= beta) {
-                    count_cut(s, legal, scores[i], m);
+                    count_cut(s, legal, scores[i]::i64, m);
                     if (!mv.is_capture(m) && !mv.is_promotion(m)) {
                         s.killers[ply][1] = s.killers[ply][0];
                         s.killers[ply][0] = m;
@@ -2412,13 +2432,13 @@ test move_order_uses_the_right_history_rows {
     var list: MoveList;
     list.moves[0] = m;
     list.count    = 1;
-    var scores: [1]i64;
+    var scores: [1]i32;
     var mode:   i64 = 0;
     var failed: i32 = 0;
     for (mode <= 2) {
         CONT_HIST = mode;
         score_moves(?s, ?p, ?list, ?scores[0], mv.NONE, 2);
-        if (scores[0] != quiet_history(?s, 2, 1, 21)) { failed = 2; }
+        if (scores[0]::i64 != quiet_history(?s, 2, 1, 21)) { failed = 2; }
         mode = mode + 1;
     }
     CONT_HIST            = old;
