@@ -9,7 +9,7 @@ One thread per player, 64 MiB each and 16 seconds plus 160 ms per move. Each ope
 
 Reclaim combines Claude c5ae7e4 and Gemini 05fce76 at 0ae8d07, formatted in 213742c. Round 3 combines 502a48c and adcff50 at c95c17e, formatted in bfea2c5. These exploratory samples use different hosts, binaries and openings. They cannot rank the candidates against each other or predict rapid and classical ratings.
 
-On Windows, Round 3 matched Reclaim on all 64 fixed-node comparisons at 50,000 nodes over 32 roots. Its total wall speed ratio was 0.980 (root bootstrap 0.959–1.001). Reclaim is the Windows trial choice because its exact executable played the longer Windows sample and the newer build has no demonstrated Windows speed advantage. The laptop supports AVX-512. The live CPU uses AVX2. Recheck the speed ranking on AVX2 before inferring a production gain.
+On Windows, Round 3 matched Reclaim on all 64 fixed-node comparisons at 50,000 nodes over 32 roots. Its total wall speed ratio was 0.980 (root bootstrap 0.959–1.001). Reclaim is the Windows trial choice because its exact executable played the longer Windows sample and the newer build has no demonstrated Windows speed advantage. The laptop supports AVX-512. The live CPU uses AVX2. With Avx512 disabled and Avx2 enabled on both laptop engines, all 128 comparisons matched at 100,000 nodes across the same 32 roots. Round 3 ran at 0.9935 times Reclaim speed (0.9810–1.0065). The laptop still differs from the live processor.
 
 ## SHA-256
 
