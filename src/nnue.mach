@@ -156,9 +156,9 @@ pub rec Acc {
     square:  [CHANGES]i64;
     plus:    [CHANGES]i64;
     # Per-side bypass counter for parent-repair barrier breaking; keeps Acc size at 8,384 bytes.
-    seen:    [2]u32;
+    seen: [2]u32;
     # Offset the next ply's two 4 KiB vectors by one more cache line.
-    pad:     [7]u64;
+    pad: [7]u64;
 }
 
 # set when a move reports more changes than CHANGES allows, which the ceiling
@@ -470,9 +470,9 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
 
     # Fast path: both halves already materialised (e.g. null moves) -> single pair readout.
     if (a.ready[0] != 0 && a.ready[1] != 0) {
-        val w0: *i16 = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
-        val w1: *i16 = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
-        var total: i64 = 0;
+        val w0:    *i16 = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
+        val w1:    *i16 = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+        var total: i64  = 0;
         if (AVX512) { total = fused.score_pair_avx512(?a.v[0][0], w0, ?a.v[1][0], w1); }
         or          { total = fused.score_pair_avx2(?a.v[0][0], w0, ?a.v[1][0], w1); }
         ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
@@ -949,10 +949,10 @@ fun collect_refresh_pair_same(k0: *Cached, k1: *Cached, o0: i64, o1: i64, pieces
     var ns1:   i64  = 0;
     var m:     u64  = mask;
     for (m != 0) {
-        val pc:   i64  = bb.lsb(m);
-        val now:  u64  = pieces[pc];
-        val old0: u64  = k0.pieces[pc];
-        val old1: u64  = k1.pieces[pc];
+        val pc:   i64 = bb.lsb(m);
+        val now:  u64 = pieces[pc];
+        val old0: u64 = k0.pieces[pc];
+        val old1: u64 = k1.pieces[pc];
         k0.pieces[pc] = now;
         k1.pieces[pc] = now;
         val row0: *i16 = ?bank0[pc * 64 * HIDDEN];
@@ -1051,7 +1051,7 @@ fun collect_refresh_from_mask(kept: *Cached, side: i64, o: i64, pieces: *u64, ma
         var pc_row: i64 = pc;
         if (side == 1) { pc_row = SWAPPED[pc]; }
         val row_base: *i16 = ?bank_base[pc_row * 64 * HIDDEN];
-        var add_b: u64 = now & ~old;
+        var add_b:    u64  = now & ~old;
         for (add_b != 0) {
             val sq: i64 = bb.lsb(add_b);
             added[inserts] = ?row_base[(sq ^ sq_flip) * HIDDEN];
@@ -1231,12 +1231,12 @@ pub fun reset(a: *Acc, white_king: i64, black_king: i64) {
 # both. Integer arithmetic is exact at either width, so the results are bit
 # for bit the same (tests below hold each kernel to its portable loop).
 # Set by load from kernels.detect_avx2.
-pub var AVX2: bool = false;
+pub var AVX2:   bool = false;
 pub var AVX512: bool = false;
 
 # the UCI option Avx2: false keeps the SSE2 kernels on a CPU that has AVX2,
 # so the two can be timed in one binary on one search tree
-pub var ALLOW_AVX2: bool = true;
+pub var ALLOW_AVX2:   bool = true;
 pub var ALLOW_AVX512: bool = true;
 
 pub fun allow_avx2(on: bool) {
