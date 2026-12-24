@@ -75,6 +75,15 @@ targets = ["*"]
 link = ["kernel32"]
 need = []
 
+# times engine builds against each other on the same tree (src/tools/speed.mach)
+[artifact.speed]
+kind = "bin"
+entry = "tools/speed.mach"
+out = "{project.work}/bin/speed{artifact.suffix}"
+targets = ["*"]
+link = ["kernel32"]
+need = []
+
 # holds the Syzygy prober to python-chess's answers (src/tools/tbcheck.mach; harness/syzygy_reference.py writes them)
 [artifact.tbcheck]
 kind = "bin"
