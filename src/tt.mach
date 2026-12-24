@@ -66,9 +66,8 @@ pub rec Entry {
 # several threads share the table with no atomics on the common path.
 #
 # `kept` is the network's output for one position (kept_output). It is here, and not in a table of its own as it first
-# was, because every node reads both: one line to fetch, and one address to translate, where there were two. In a table
-# of any size the translation alone is a trip to memory, and a prefetch waits for it: with the table at 64 MB a tenth of
-# the engine's time went on it.
+# was, because every node reads both: one line to fetch, and one address to translate, where there were two (+0.4 to
+# 0.8% on the clock, and 32 MB less).
 rec Bucket {
     guard: [4]u64;
     low:   [4]u32;
