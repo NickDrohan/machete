@@ -154,10 +154,8 @@ pub rec Acc {
     piece:   [CHANGES]u8;
     square:  [CHANGES]i64;
     plus:    [CHANGES]i64;
-    # Per-side bypass counter for parent-repair barrier breaking; keeps Acc size at 8,384 bytes.
-    seen:    [2]u32;
     # Offset the next ply's two 4 KiB vectors by one more cache line.
-    pad:     [7]u64;
+    pad:     [8]u64;
 }
 
 # set when a move reports more changes than CHANGES allows, which the ceiling
@@ -344,8 +342,6 @@ pub fun defer(a: *Acc) {
     a.refresh[0] = 0;
     a.refresh[1] = 0;
     a.count      = 0;
-    a.seen[0]    = 0;
-    a.seen[1]    = 0;
 }
 
 # Only make() records changes, on the fresh child after defer(). Both
@@ -544,12 +540,8 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
                 val o1: i64 = ph + orient(1, bb.lsb(pieces[11]));
                 if (top > 0 && (a.refresh[0] | a.refresh[1]) == 0 && a.count >= 2 && a.count <= 4) {
                     val parent: *Acc = ?accs[top - 1];
-                    if ((parent.seen[0] | parent.seen[1]) != 0) {
-                        val total: i64 = repair_and_step_pair(id, parent, a, o0, o1, pieces, out_base, us);
-                        ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
-                    }
-                    parent.seen[0] = 1;
-                    parent.seen[1] = 1;
+                    val total:  i64  = repair_and_step_pair(id, parent, a, o0, o1, pieces, out_base, us);
+                    ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
                 }
                 val total: i64 = dual_refresh_score(id, a, o0, o1, pieces, out_base, us);
                 ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
@@ -762,10 +754,7 @@ fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side
             if (parent.ready[side] == 0) {
                 val id: i64 = owner(accs);
                 if (id >= 0) {
-                    if (parent.seen[side] != 0) {
-                        ret repair_and_step_one(id, parent, a, side, o, pieces, weights);
-                    }
-                    parent.seen[side] = 1;
+                    ret repair_and_step_one(id, parent, a, side, o, pieces, weights);
                 }
             }
         }
