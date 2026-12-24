@@ -375,9 +375,10 @@ fun prefetch(key: u64) {
     }
 }
 
-# apply a pseudo-legal move and record how to take it back
+# make for castling, promotions and en passant captures
+#[cold]
 #[param("p", "mut")]
-pub fun make(p: *Position, m: Move) {
+fun make_special(p: *Position, m: Move) {
     val u: *Undo = ?p.hist[p.ply];
     u.move     = m;
     u.captured = EMPTY;
@@ -482,6 +483,89 @@ pub fun make(p: *Position, m: Move) {
             nn.mark_refresh(?p.accs[p.acc_top], 1);
         }
     }
+}
+
+# Apply a pseudo-legal move and record how to take it back.
+#
+# Nearly all are plain moves and captures, which change the key in ways known at once: so it is worked out first, in a
+# register, and the table line asked for before the board is touched, not after.
+#[param("p", "mut")]
+pub fun make(p: *Position, m: Move) {
+    val flag: u32 = mv.flag(m);
+    if (flag != mv.QUIET && flag != mv.CAPTURE && flag != mv.DOUBLE_PUSH) {
+        make_special(p, m);
+        ret;
+    }
+    val us:     u8  = p.side;
+    val from:   i64 = mv.from(m);
+    val to:     i64 = mv.to(m);
+    val pc:     u8  = p.board[from];
+    val victim: u8  = p.board[to];
+    val rights: u8  = p.castling & p.keep[from] & p.keep[to];
+    var key:    u64 = p.key ^ Z_SIDE ^ Z_PIECE[pc][from] ^ Z_PIECE[pc][to];
+    var ep:     i64 = NO_SQ;
+    if (p.ep != NO_SQ)        { key = key ^ Z_EP[p.ep & 7]; }
+    if (rights != p.castling) { key = key ^ Z_CASTLE[p.castling] ^ Z_CASTLE[rights]; }
+    if (flag == mv.DOUBLE_PUSH) {
+        ep  = (from + to) / 2;
+        key = key ^ Z_EP[ep & 7];
+    }
+    if (flag == mv.CAPTURE) { key = key ^ Z_PIECE[victim][to]; }
+    prefetch(key);
+
+    val u: *Undo = ?p.hist[p.ply];
+    u.move     = m;
+    u.captured = victim;
+    u.castling = p.castling;
+    u.ep       = p.ep;
+    u.halfmove = p.halfmove;
+    u.turn_age = p.turn_age;
+    u.key      = p.key;
+    p.ply      = p.ply + 1;
+    p.key      = key;
+    p.ep       = ep;
+    p.castling = rights;
+    p.side     = us ^ 1;
+    p.halfmove = p.halfmove + 1;
+    p.fullmove = p.fullmove + us::i64;
+
+    val both: u64 = bb.bit(from) | bb.bit(to);
+    val men:  i64 = bb.count(p.occ[0] | p.occ[1]);
+    val lady: u64 = p.pieces[4] | p.pieces[10];
+    if (flag == mv.CAPTURE) {
+        p.pieces[victim] = p.pieces[victim] ^ bb.bit(to);
+        p.occ[us ^ 1]    = p.occ[us ^ 1] ^ bb.bit(to);
+        p.halfmove       = 0;
+    }
+    if (kind_of(pc) == PAWN) { p.halfmove = 0; }
+    p.pieces[pc]  = p.pieces[pc] ^ both;
+    p.occ[us]     = p.occ[us] ^ both;
+    p.board[from] = EMPTY;
+    p.board[to]   = pc;
+
+    # Track real history even before EvalFile is set. -2 means no start
+    # witness, -1 still covered, 0 the first uncovered board. Never re-enter.
+    if (p.turn_age >= 0)                                { p.turn_age = p.turn_age + 1; }
+    or (p.turn_age == 0 - 1 && !turnbook.contains(key)) { p.turn_age = 0; }
+
+    if (p.accs == nil) { ret; }
+    p.acc_top = p.acc_top + 1;
+    val a: *nn.Acc = ?p.accs[p.acc_top];
+    nn.defer(a);
+    # only captures can change phase(men, queens) here
+    if (flag == mv.CAPTURE) {
+        nn.record_change(a, victim, to, 0);
+        if (!nn.timed && nn.phase(men, lady != 0) != nn.phase(men - 1, (p.pieces[4] | p.pieces[10]) != 0)) {
+            nn.mark_refresh(a, 0);
+            nn.mark_refresh(a, 1);
+        }
+    }
+    nn.record_change(a, pc, from, 0);
+    nn.record_change(a, pc, to, 1);
+    # a king that changes zone or crosses the d/e line changes which inputs
+    # its whole side reads: that half cannot be carried across this move, and
+    # is rebuilt from the board when a position at or above it is evaluated
+    if (kind_of(pc) == KING && nn.orient(us::i64, from) != nn.orient(us::i64, to)) { nn.mark_refresh(a, us::i64); }
 }
 
 # Undo restores the saved key and pops the accumulator. Only restore board
