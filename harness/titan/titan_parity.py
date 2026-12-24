@@ -10,7 +10,7 @@ import argparse
 import hashlib
 import json
 import os
-import signal
+from watchdog_uci import watchdog
 import struct
 import subprocess
 from pathlib import Path
@@ -350,8 +350,7 @@ def smoke_test(exe, path, mode, fixture, cp, nodes):
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
 
     def query(cmd, marker):
-        signal.alarm(90)
-        try:
+        with watchdog(proc, 90):
             proc.stdin.write(cmd.rstrip() + "\n")
             proc.stdin.flush()
             lines = []
@@ -362,8 +361,6 @@ def smoke_test(exe, path, mode, fixture, cp, nodes):
                 if line.startswith(marker):
                     return lines
             raise EOFError("Engine exited during UCI check")
-        finally:
-            signal.alarm(0)
 
     def score(idx):
         out = query("directeval", DIRECT)[-1]
@@ -403,10 +400,6 @@ def smoke_test(exe, path, mode, fixture, cp, nodes):
     return results
 
 
-def timeout(*_):
-    raise TimeoutError("UCI watchdog")
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("models", nargs="+", type=Path)
@@ -421,7 +414,6 @@ def main():
     ap.add_argument("--width", type=int, default=2048)
     args = ap.parse_args()
     require(args.nodes > 0 and args.width > 0 and args.width % 16 == 0, "Invalid node count or width")
-    signal.signal(signal.SIGALRM, timeout)
     exe = args.engine.resolve(strict=True)
     doc = dict(engine=str(exe), engine_sha256=sha(exe), nodes=args.nodes, models={}, passed=False)
 

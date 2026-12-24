@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serial, fixed-work Titan A/B. Requires python-chess on a Linux worker."""
+"""Serial, fixed-work Titan A/B. Requires python-chess."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import random
 import re
-import signal
+from watchdog_uci import watchdog
 from statistics import median
 import struct
 import subprocess
@@ -76,10 +76,6 @@ def get_positions(args):
     return roots
 
 
-def timeout(signum, frame):
-    raise TimeoutError("UCI reply timeout")
-
-
 class Engine:
     def __init__(self, path, args):
         self.path = path
@@ -103,8 +99,7 @@ class Engine:
 
     def ask(self, cmd, end="readyok", *, negative=False):
         lines = []
-        signal.alarm(self.args.timeout)
-        try:
+        with watchdog(self.proc, self.args.timeout):
             self.proc.stdin.write(cmd + "\n")
             self.proc.stdin.flush()
             while True:
@@ -116,8 +111,6 @@ class Engine:
                 lines.append(line)
                 if line.startswith(end):
                     return lines
-        finally:
-            signal.alarm(0)
 
     def load(self):
         net = self.args.net
@@ -191,7 +184,6 @@ def summarize(pairs):
 
 
 def run(args, report):
-    signal.signal(signal.SIGALRM, timeout)
     args.net = args.net.resolve(strict=True)
     with args.net.open("rb") as f:
         header = f.read(32)
@@ -201,9 +193,11 @@ def run(args, report):
         paths["book"] = args.book
     need(not args.base.samefile(args.fast), "two paths resolve to the same engine")
     if args.cpu is not None:
+        need(hasattr(os, "sched_setaffinity"), "--cpu requires CPU affinity support")
         os.sched_setaffinity(0, {args.cpu})
     roots = get_positions(args)
-    report.update(cpu_affinity=sorted(os.sched_getaffinity(0)), positions=roots,
+    affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
+    report.update(cpu_affinity=affinity, positions=roots,
                   files={name: dict(path=str(path.resolve()), sha256=digest(path)) for name, path in paths.items()},
                   setup={}, pairs=[], warmup=[], command=sys.argv, nodes_requested=args.nodes, rounds=args.rounds)
     with ExitStack() as stack:
