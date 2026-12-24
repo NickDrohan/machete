@@ -238,8 +238,9 @@ pub fun forget_outputs() {
     }
 }
 
-pub fun prefetch_output(key: u64) {
-    bb.prefetch((?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8);
+# the line a key's kept output is on (position.make)
+pub fun output_line(key: u64) *u8 {
+    ret (?OUTPUTS[(key & (KEPT - 1)::u64)::i64])::*u8;
 }
 
 # the output kept for this key, into out; false when there is none

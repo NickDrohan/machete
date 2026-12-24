@@ -339,6 +339,22 @@ pub fun castle_rook_to(m: Move) i64 {
     ret (mv.from(m) & 56) + 3;
 }
 
+# Ask for the two cache lines the next node reads first, its table bucket and its kept evaluation, as soon as its key
+# is known: each is a miss nearly every time, and there is a move's work to do before either is read. A hint: it
+# changes no result and a bad address is no fault (tt.line is nil before there is a table).
+fun prefetch(key: u64) {
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        val bucket: *u8 = tt.line(key);
+        val kept:   *u8 = nn.output_line(key);
+        asm x86-64 {
+            mov rax, {bucket}
+            mov rdx, {kept}
+            prefetcht0 [rax]
+            prefetcht0 [rdx]
+        }
+    }
+}
+
 # apply a pseudo-legal move and record how to take it back
 pub fun make(p: *Position, m: Move) {
     val u: *Undo = ?p.hist[p.ply];
@@ -419,8 +435,7 @@ pub fun make(p: *Position, m: Move) {
 
     p.side = p.side ^ 1;
     p.key  = p.key ^ Z_SIDE;
-    nn.prefetch_output(p.key);
-    tt.prefetch(p.key);
+    prefetch(p.key);
     if (us == BLACK) { p.fullmove = p.fullmove + 1; }
 
     # Track real history even before EvalFile is set. -2 means no start
@@ -529,8 +544,7 @@ pub fun make_null(p: *Position) {
     if (p.turn_age == 0 - 1) { p.turn_age = 0 - 2; }
     p.side = p.side ^ 1;
     p.key  = p.key ^ Z_SIDE;
-    nn.prefetch_output(p.key);
-    tt.prefetch(p.key);
+    prefetch(p.key);
 }
 
 pub fun unmake_null(p: *Position) {

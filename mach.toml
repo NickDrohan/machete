@@ -7,11 +7,13 @@ work = "out/{target.name}/{profile.name}"
 
 [target.windows-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "windows"
 abi  = "win64"
 
 [target.linux-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "linux"
 abi  = "sysv64"
 
@@ -22,6 +24,7 @@ abi  = "aapcs64"
 
 [target.darwin-x86_64]
 arch = "x86_64"
+ext  = ["popcnt"]
 sys  = "darwin"
 abi  = "sysv64"
 
