@@ -431,7 +431,7 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
 
     # Fast path (~66% of cache misses): parent ready on both halves, no zone/phase refresh,
     # ordinary quiet/promotion (1a1s) or capture (1a2s) -> run both halves in one fused call.
-    if (top > 0 && a.ready[0] == 0 && a.ready[1] == 0 && a.refresh[0] == 0 && a.refresh[1] == 0) {
+    if (top > 0 && (a.ready[0] | a.ready[1] | a.refresh[0] | a.refresh[1]) == 0) {
         val parent: *Acc = ?accs[top - 1];
         if (parent.ready[0] != 0 && parent.ready[1] != 0) {
             val count: i64 = a.count;
@@ -527,12 +527,15 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
             val delta: *RowDelta = ?DELTAS[id];
             val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
             val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+            if (k0.valid == 0) { init_cached(k0); }
+            if (k1.valid == 0) { init_cached(k1); }
+            val masks: u64       = fused.diff_pair_masks(pieces, ?k0.pieces[0], ?k1.pieces[0]);
             var na0:   i64       = 0;
             var nr0:   i64       = 0;
             var na1:   i64       = 0;
             var nr1:   i64       = 0;
-            collect_refresh_ptrs(k0, 0, o0, pieces, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
-            collect_refresh_ptrs(k1, 1, o1, pieces, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+            collect_refresh_from_mask(k0, 0, o0, pieces, masks & 0xFFF, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
+            collect_refresh_from_mask(k1, 1, o1, pieces, (masks >> 16) & 0xFFF, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
             a.king[0]    = o0;
             a.king[1]    = o1;
             a.ready[0]   = 1;
@@ -603,6 +606,7 @@ fun last_step(child: *Acc, parent: *Acc, side: i64, weights: *i16) i64 {
     val last: i64 = child.count - 1;
     if ((last != 1 && last != 2) || child.plus[0] != 0 || child.plus[last] == 0 || (last == 2 && child.plus[1] != 0)) {
         carry_step(child, parent, side);
+        if (AVX512) { ret fused.score_avx512(?child.v[side][0], weights); }
         ret fused.score_avx2(?child.v[side][0], weights);
     }
     val view: i64  = parent.king[side];
@@ -713,6 +717,11 @@ fun column(into: *i16, side: i64, o: i64, row: u8, sq: i64, plus: bool) {
 }
 
 fun apply_column(into: *i16, base: i64, plus: bool) {
+    if (AVX512) {
+        if (plus) { kernels.add_column_avx512(into, ?FEATURE_WEIGHTS[base]); }
+        or        { kernels.sub_column_avx512(into, ?FEATURE_WEIGHTS[base]); }
+        ret;
+    }
     if (AVX2) {
         if (plus) { kernels.add_column_avx2(into, ?FEATURE_WEIGHTS[base]); }
         or        { kernels.sub_column_avx2(into, ?FEATURE_WEIGHTS[base]); }
@@ -729,6 +738,10 @@ fun apply_column(into: *i16, base: i64, plus: bool) {
 # The stashed and live halves must be independent. Child writes can never
 # overwrite a cache entry. Also use this for the first bias copy of a bank.
 fun copy_values(to: *i16, from: *i16) {
+    if (AVX512) {
+        kernels.copy_half_avx512(to, from);
+        ret;
+    }
     if (AVX2) {
         kernels.copy_half_avx2(to, from);
         ret;
@@ -746,53 +759,71 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
     val unread: i64 = refresh_half(accs, top, side, o, board, pieces, nil);
 }
 
-# Zero-branch Finny cache diff for AVX2/AVX-512: separates add/remove bitmasks, hoists bank/row base and flip.
+#[cold]
+fun init_cached(kept: *Cached) {
+    copy_values(?kept.v[0], ?FEATURE_BIAS[0]);
+    var z: i64 = 0;
+    for (z < 12) {
+        kept.pieces[z] = 0;
+        z              = z + 1;
+    }
+    kept.valid = 1;
+}
+
+# Emit Finny cache delta pointers strictly for the piece types present in `mask` (from branchless diff).
+#[inline("always")]
 #[param("kept", "mut")]
 #[param("pieces", "ref")]
 #[param("added", "mut")]
 #[param("removed", "mut")]
-fun collect_refresh_ptrs(kept: *Cached, side: i64, o: i64, pieces: *u64, added: **i16, removed: **i16, out_adds: *i64, out_subs: *i64) {
-    if (kept.valid == 0) {
-        copy_values(?kept.v[0], ?FEATURE_BIAS[0]);
-        var z: i64 = 0;
-        for (z < 12) {
-            kept.pieces[z] = 0;
-            z              = z + 1;
-        }
-        kept.valid = 1;
+fun collect_refresh_from_mask(kept: *Cached, side: i64, o: i64, pieces: *u64, mask: u64, added: **i16, removed: **i16, out_adds: *i64, out_subs: *i64) {
+    if (mask == 0) {
+        @out_adds = 0;
+        @out_subs = 0;
+        ret;
     }
     val bank_base: *i16 = ?FEATURE_WEIGHTS[(o >> 1) * INPUTS * HIDDEN];
     val sq_flip:   i64  = (side * 56) ^ ((o & 1) * 7);
     var inserts:   i64  = 0;
     var removes:   i64  = 0;
-    var pc:        i64  = 0;
-    for (pc < 12) {
+    var m:         u64  = mask;
+    for (m != 0) {
+        val pc:  i64 = bb.lsb(m);
         val now: u64 = pieces[pc];
         val old: u64 = kept.pieces[pc];
-        if (now != old) {
-            kept.pieces[pc] = now;
-            var pc_row: i64 = pc;
-            if (side == 1) { pc_row = SWAPPED[pc]; }
-            val row_base: *i16 = ?bank_base[pc_row * 64 * HIDDEN];
-            var add_b: u64 = now & ~old;
-            for (add_b != 0) {
-                val sq: i64 = bb.lsb(add_b);
-                added[inserts] = ?row_base[(sq ^ sq_flip) * HIDDEN];
-                inserts        = inserts + 1;
-                add_b          = add_b & (add_b - 1);
-            }
-            var rem_b: u64 = old & ~now;
-            for (rem_b != 0) {
-                val sq: i64 = bb.lsb(rem_b);
-                removed[removes] = ?row_base[(sq ^ sq_flip) * HIDDEN];
-                removes          = removes + 1;
-                rem_b            = rem_b & (rem_b - 1);
-            }
+        kept.pieces[pc] = now;
+        var pc_row: i64 = pc;
+        if (side == 1) { pc_row = SWAPPED[pc]; }
+        val row_base: *i16 = ?bank_base[pc_row * 64 * HIDDEN];
+        var add_b: u64 = now & ~old;
+        for (add_b != 0) {
+            val sq: i64 = bb.lsb(add_b);
+            added[inserts] = ?row_base[(sq ^ sq_flip) * HIDDEN];
+            inserts        = inserts + 1;
+            add_b          = add_b & (add_b - 1);
         }
-        pc = pc + 1;
+        var rem_b: u64 = old & ~now;
+        for (rem_b != 0) {
+            val sq: i64 = bb.lsb(rem_b);
+            removed[removes] = ?row_base[(sq ^ sq_flip) * HIDDEN];
+            removes          = removes + 1;
+            rem_b            = rem_b & (rem_b - 1);
+        }
+        m = m & (m - 1);
     }
     @out_adds = inserts;
     @out_subs = removes;
+}
+
+# Zero-branch Finny cache diff for single-half refresh: branchless diff_one_mask + collect_refresh_from_mask.
+#[param("kept", "mut")]
+#[param("pieces", "ref")]
+#[param("added", "mut")]
+#[param("removed", "mut")]
+fun collect_refresh_ptrs(kept: *Cached, side: i64, o: i64, pieces: *u64, added: **i16, removed: **i16, out_adds: *i64, out_subs: *i64) {
+    if (kept.valid == 0) { init_cached(kept); }
+    val mask: u64 = fused.diff_one_mask(pieces, ?kept.pieces[0]);
+    collect_refresh_from_mask(kept, side, o, pieces, mask, added, removed, out_adds, out_subs);
 }
 
 # the same, and with output `weights` (AVX2 and SCReLU only) also the half's readout, in one sweep
