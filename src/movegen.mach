@@ -54,14 +54,17 @@ fun add_pawn_at(moves: *Move, n: i64, from: i64, to: i64, capture: bool) i64 {
 
 #[inline("always")]
 fun add_targets_at(moves: *Move, n_in: i64, from: i64, targets: u64, enemy: u64) i64 {
+    # two at a time, the second counted only if there is one: half as many turns to guess the end of
     var t: u64 = targets;
     var n: i64 = n_in;
     for (t != 0) {
-        val to: i64 = bb.lsb(t);
-        if (bb.has(enemy, to)) { moves[n] = mv.make(from, to, mv.CAPTURE); }
-        or                     { moves[n] = mv.make(from, to, mv.QUIET); }
-        n = n + 1;
-        t = t & (t - 1);
+        val a: i64 = bb.lsb(t);
+        moves[n] = mv.make(from, a, (((enemy >> (a & 63)::u64) & 1) << 2)::u32);
+        t        = t & (t - 1);
+        val b: i64 = bb.lsb(t) & 63;
+        moves[n + 1] = mv.make(from, b, (((enemy >> b::u64) & 1) << 2)::u32);
+        n            = n + 1 + (t != 0)::i64;
+        t            = t & (t - 1);
     }
     ret n;
 }
