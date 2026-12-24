@@ -51,6 +51,13 @@ Notes for the owners of other parts:
 - **Table regions (Astra).** With the high bits of the bucket taken from pawns and kings only, a subtree stays in one 64th of the table and its translations stay cached. It measured +0.5 to +1.7% at 64 MiB and nothing certain at 512. It changes which positions share a bucket, so it is not exact. Not pursued.
 - **Large pages.** The address translation of the table line is the largest single wait outside the kernels, 6% of samples, but see the next section. The Mac refused every 2 MiB page (no contiguous memory), so what they would give is unknown.
 
+## Changes to the search itself
+
+Kept apart, and none proposed.
+
+- **Moves in stages** (branch `claude/titan-staged`). 64% of the main nodes that generate moves are over before any quiet move ranked by history is needed, so generating those only then makes a node 2.04% ± 0.10 cheaper. But the search needs 2.5% more nodes to depth 11 (600 positions), because the quiet moves are then ranked by the history that the first moves have just changed. With ties in their old order it is the same, 2.6%. A net loss. No games were played.
+- **Skipping the network where material decides.** Taking the parent's evaluation and what was just captured as an estimate, only 2.5% of quiescence evaluations stand 200 centipawns clear of beta, and 0.5% stand 300 clear. Worth less than 1%, and not built.
+
 ## A wait is not a saving
 
 The profile put 11% of the samples at the prefetch in `make` and the two probes. Asking for two lines at once brought that down to 7%, and ran 1.1% slower: while the oldest instruction waits, the processor has already done much of the work behind it. What paid was shortening chains of dependent work and branches that cannot be guessed (`pick`), and having the address earlier (`make`).
