@@ -587,9 +587,10 @@ fun lift_piece(p: *Position, sq: i64) {
     p.board[sq]         = EMPTY;
 }
 
-# take back the most recent make()
+# take back castling, a promotion or an en passant capture
+#[cold]
 #[param("p", "mut")]
-pub fun unmake(p: *Position) {
+fun unmake_special(p: *Position) {
     p.ply = p.ply - 1;
     val u: *Undo = ?p.hist[p.ply];
     val m: Move  = u.move;
@@ -636,6 +637,41 @@ pub fun unmake(p: *Position) {
     p.turn_age = u.turn_age;
     p.key      = u.key;
     if (us == BLACK)   { p.fullmove = p.fullmove - 1; }
+    if (p.accs != nil) { p.acc_top = p.acc_top - 1; }
+}
+
+# take back the most recent make()
+#[param("p", "mut")]
+pub fun unmake(p: *Position) {
+    val u:    *Undo = ?p.hist[p.ply - 1];
+    val m:    Move  = u.move;
+    val flag: u32   = mv.flag(m);
+    if (flag != mv.QUIET && flag != mv.CAPTURE && flag != mv.DOUBLE_PUSH) {
+        unmake_special(p);
+        ret;
+    }
+    val us:     u8  = p.side ^ 1;
+    val from:   i64 = mv.from(m);
+    val to:     i64 = mv.to(m);
+    val pc:     u8  = p.board[to];
+    val victim: u8  = u.captured;
+    val both:   u64 = bb.bit(from) | bb.bit(to);
+    p.ply         = p.ply - 1;
+    p.side        = us;
+    p.pieces[pc]  = p.pieces[pc] ^ both;
+    p.occ[us]     = p.occ[us] ^ both;
+    p.board[from] = pc;
+    p.board[to]   = victim;
+    if (flag == mv.CAPTURE) {
+        p.pieces[victim] = p.pieces[victim] | bb.bit(to);
+        p.occ[us ^ 1]    = p.occ[us ^ 1] | bb.bit(to);
+    }
+    p.castling = u.castling;
+    p.ep       = u.ep;
+    p.halfmove = u.halfmove;
+    p.turn_age = u.turn_age;
+    p.key      = u.key;
+    p.fullmove = p.fullmove - us::i64;
     if (p.accs != nil) { p.acc_top = p.acc_top - 1; }
 }
 
