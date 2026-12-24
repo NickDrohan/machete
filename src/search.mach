@@ -434,7 +434,8 @@ pub rec Search {
     # which accumulator stack this search owns; every thread needs its own
     thread_id: i64;
     killers:   [64][2]Move;
-    history:   [12][64]i64;
+    # 16-bit, as the continuation history is: gravity keeps both within +/-HISTORY_MAX
+    history: [12][64]i16;
     # the quiet move that refuted the same reply last time, indexed by the
     # piece the opponent just moved and where it landed
     counter: [12][64]Move;
@@ -615,7 +616,7 @@ fun cont_index(s: *Search, ply: i64, back: i64, piece: u8, to: i64) i64 {
 
 # a quiet move's whole history: the plain table and the two continuation readings
 fun quiet_history(s: *Search, ply: i64, piece: u8, to: i64) i64 {
-    var total: i64 = s.history[piece][to];
+    var total: i64 = s.history[piece][to]::i64;
     if (CONT_HIST != 0) {
         val one: i64 = cont_index(s, ply, 1, piece, to);
         if (one >= 0) { total = total + CONT[s.thread_id][one]::i64; }
@@ -685,7 +686,7 @@ fun history_update(s: *Search, p: *Position, m: Move, depth: i64, good: bool, pl
     val piece: u8  = p.board[mv.from(m)];
     val to:    i64 = mv.to(m);
     val bonus: i64 = history_bonus(depth, good);
-    s.history[piece][to] = gravity(s.history[piece][to], bonus);
+    s.history[piece][to] = gravity(s.history[piece][to]::i64, bonus)::i16;
     if (CONT_HIST != 0) {
         val one: i64 = cont_index(s, ply, 1, piece, to);
         if (one >= 0) { CONT[s.thread_id][one] = gravity(CONT[s.thread_id][one]::i64, bonus)::i16; }
@@ -883,8 +884,32 @@ fun end_scores(scores: *i32, count: i64) {
     scores[count + 2] = -2147483648;
 }
 
-# Previous moves select two rows of the continuation table. Those rows,
-# the killers and the counter move are fixed until the first move is tried.
+# the rows of the continuation table a node's quiet moves are scored from, by the moves one and two plies back; a row of
+# zeros where there is no such move
+rec Rows {
+    one: *i16;
+    two: *i16;
+}
+
+#[align(64)]
+var NO_ROW: [768]i16;
+
+#[inline("always")]
+fun history_rows(s: *Search, ply: i64, out: *Rows) {
+    out.one = ?NO_ROW[0];
+    out.two = ?NO_ROW[0];
+    if (CONT_HIST != 0) {
+        val a: i64 = cont_index(s, ply, 1, 0, 0);
+        if (a >= 0) { out.one = ?CONT[s.thread_id][a]; }
+        if (CONT_HIST == 1) {
+            val b: i64 = cont_index(s, ply, 2, 0, 0);
+            if (b >= 0) { out.two = ?CONT[s.thread_id][b]; }
+        }
+    }
+}
+
+# The rows, the killers and the counter move are fixed until the first move is tried. (Looking the piece up once for
+# its run of moves in the list was slower: where a run ends is a branch no predictor guesses.)
 #[param("s", "ref")]
 #[param("p", "ref")]
 #[param("list", "ref")]
@@ -896,34 +921,28 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move
     val counter: Move = counter_slot(s, ply);
     val first:   Move = s.killers[ply][0];
     val second:  Move = s.killers[ply][1];
-    var one:     *i16 = nil;
-    var two:     *i16 = nil;
-    if (CONT_HIST != 0) {
-        val a: i64 = cont_index(s, ply, 1, 0, 0);
-        if (a >= 0) { one = ?CONT[s.thread_id][a]; }
-        if (CONT_HIST == 1) {
-            val b: i64 = cont_index(s, ply, 2, 0, 0);
-            if (b >= 0) { two = ?CONT[s.thread_id][b]; }
-        }
-    }
-    var i: i64 = 0;
+    var rows:    Rows;
+    history_rows(s, ply, ?rows);
+    val plain: *i16 = ?s.history[0][0];
+    var i:     i64  = 0;
     for (i < count) {
         val m: Move = list.moves[i];
-        if (m == tt_move)                                            { scores[i] = rank(TABLE_MOVE, i); }
+        if (m == tt_move) { scores[i] = rank(TABLE_MOVE, i); }
+        or (mv.flag(m) <= mv.QUEEN_CASTLE) {
+            if (m == first)   { scores[i] = rank(FIRST_KILLER, i); }
+            or (m == second)  { scores[i] = rank(SECOND_KILLER, i); }
+            or (m == counter) { scores[i] = rank(COUNTER_MOVE, i); }
+            or {
+                val at: i64 = p.board[mv.from(m)]::i64 * 64 + mv.to(m);
+                scores[i] = rank(plain[at]::i64 + rows.one[at]::i64 + rows.two[at]::i64, i);
+            }
+        }
         or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = rank(QUEEN_PROMOTION, i); }
         or (mv.is_capture(m))                                        { scores[i] = rank(exchange_score(p, m), i); }
         or (m == first)                                              { scores[i] = rank(FIRST_KILLER, i); }
         or (m == second)                                             { scores[i] = rank(SECOND_KILLER, i); }
         or (m == counter)                                            { scores[i] = rank(COUNTER_MOVE, i); }
-        or {
-            val pc:     u8  = p.board[mv.from(m)];
-            val to:     i64 = mv.to(m);
-            val offset: i64 = pc::i64 * 64 + to;
-            var value:  i64 = s.history[pc][to];
-            if (one != nil) { value = value + one[offset]::i64; }
-            if (two != nil) { value = value + two[offset]::i64; }
-            scores[i] = rank(value, i);
-        }
+        or                                                           { scores[i] = rank(quiet_history(s, ply, p.board[mv.from(m)], mv.to(m)), i); }
         i = i + 1;
     }
     end_scores(scores, count);
