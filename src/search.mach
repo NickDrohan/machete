@@ -896,6 +896,7 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move
     }
 }
 
+#[inline("always")]
 fun exchange_score(p: *Position, m: Move) i64 {
     val gain: i64 = see.evaluate(p, m);
     if (gain >= 0) { ret GOOD_CAPTURE + gain * 100 + capture_score(p, m); }
@@ -971,6 +972,7 @@ fun frame(s: *Search, ply: i64) *Frame {
 # holding them here is 3.9% of the whole engine's speed (SPEED-PICK).
 #[param("list", "mut")]
 #[param("scores", "apart")]
+#[inline("always")]
 fun pick(list: *MoveList, scores: *i32, index: i64) {
     var best:  i64 = index;
     var top:   i32 = scores[index];

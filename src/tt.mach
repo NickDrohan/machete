@@ -187,6 +187,7 @@ pub fun line(key: u64) *u8 {
 # copy the entry for key into out; false when this position is not stored, or
 # when its slot was caught mid-write by another thread
 #[param("out", "apart")]
+#[inline("always")]
 pub fun probe(key: u64, out: *Entry) bool {
     val base: *Slot = ?TABLE[bucket(key)];
     var way:  i64   = 0;

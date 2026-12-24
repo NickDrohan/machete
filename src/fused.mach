@@ -33,6 +33,8 @@ pub rec DualStepCtx {
 
 # Both halves for a quiet move or promotion in one call, one horizontal reduction, and one vzeroupper.
 # Runs side 0 then side 1 sequentially using vpackuswb clamping (256-byte tiles) to stay within 5 L1D streams.
+# In both pair kernels ymm6 through ymm13 hold a complete updated tile.
+# Finish its loads before storing the child, then clamp and score each pair.
 pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
     var sum: i32 = 0;
     $if ($mach.build.arch == $mach.arch.x86_64) {
@@ -49,15 +51,33 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov r9, [rsi + 40]
             mov r11d, 16
         1:
-            vmovdqu ymm0, [rcx]
-            vpaddw ymm0, ymm0, [rax]
-            vpsubw ymm0, ymm0, [r8]
-            vmovdqu [rdx], ymm0
-            vmovdqu ymm1, [rcx + 32]
-            vpaddw ymm1, ymm1, [rax + 32]
-            vpsubw ymm1, ymm1, [r8 + 32]
-            vmovdqu [rdx + 32], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu ymm6, [rcx]
+            vpaddw ymm6, ymm6, [rax]
+            vpsubw ymm6, ymm6, [r8]
+            vmovdqu ymm7, [rcx + 32]
+            vpaddw ymm7, ymm7, [rax + 32]
+            vpsubw ymm7, ymm7, [r8 + 32]
+            vmovdqu ymm8, [rcx + 64]
+            vpaddw ymm8, ymm8, [rax + 64]
+            vpsubw ymm8, ymm8, [r8 + 64]
+            vmovdqu ymm9, [rcx + 96]
+            vpaddw ymm9, ymm9, [rax + 96]
+            vpsubw ymm9, ymm9, [r8 + 96]
+            vmovdqu ymm10, [rcx + 128]
+            vpaddw ymm10, ymm10, [rax + 128]
+            vpsubw ymm10, ymm10, [r8 + 128]
+            vmovdqu ymm11, [rcx + 160]
+            vpaddw ymm11, ymm11, [rax + 160]
+            vpsubw ymm11, ymm11, [r8 + 160]
+            vmovdqu ymm12, [rcx + 192]
+            vpaddw ymm12, ymm12, [rax + 192]
+            vpsubw ymm12, ymm12, [r8 + 192]
+            vmovdqu ymm13, [rcx + 224]
+            vpaddw ymm13, ymm13, [rax + 224]
+            vpsubw ymm13, ymm13, [r8 + 224]
+            vmovdqu [rdx], ymm6
+            vmovdqu [rdx + 32], ymm7
+            vpackuswb ymm2, ymm6, ymm7
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -68,16 +88,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 32]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 64]
-            vpaddw ymm0, ymm0, [rax + 64]
-            vpsubw ymm0, ymm0, [r8 + 64]
-            vmovdqu [rdx + 64], ymm0
-            vmovdqu ymm1, [rcx + 96]
-            vpaddw ymm1, ymm1, [rax + 96]
-            vpsubw ymm1, ymm1, [r8 + 96]
-            vmovdqu [rdx + 96], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 64], ymm8
+            vmovdqu [rdx + 96], ymm9
+            vpackuswb ymm2, ymm8, ymm9
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -88,16 +101,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 96]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 128]
-            vpaddw ymm0, ymm0, [rax + 128]
-            vpsubw ymm0, ymm0, [r8 + 128]
-            vmovdqu [rdx + 128], ymm0
-            vmovdqu ymm1, [rcx + 160]
-            vpaddw ymm1, ymm1, [rax + 160]
-            vpsubw ymm1, ymm1, [r8 + 160]
-            vmovdqu [rdx + 160], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 128], ymm10
+            vmovdqu [rdx + 160], ymm11
+            vpackuswb ymm2, ymm10, ymm11
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -108,16 +114,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 160]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 192]
-            vpaddw ymm0, ymm0, [rax + 192]
-            vpsubw ymm0, ymm0, [r8 + 192]
-            vmovdqu [rdx + 192], ymm0
-            vmovdqu ymm1, [rcx + 224]
-            vpaddw ymm1, ymm1, [rax + 224]
-            vpsubw ymm1, ymm1, [r8 + 224]
-            vmovdqu [rdx + 224], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 192], ymm12
+            vmovdqu [rdx + 224], ymm13
+            vpackuswb ymm2, ymm12, ymm13
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -144,15 +143,33 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov r9, [rsi + 88]
             mov r11d, 16
         2:
-            vmovdqu ymm0, [rcx]
-            vpaddw ymm0, ymm0, [rax]
-            vpsubw ymm0, ymm0, [r8]
-            vmovdqu [rdx], ymm0
-            vmovdqu ymm1, [rcx + 32]
-            vpaddw ymm1, ymm1, [rax + 32]
-            vpsubw ymm1, ymm1, [r8 + 32]
-            vmovdqu [rdx + 32], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu ymm6, [rcx]
+            vpaddw ymm6, ymm6, [rax]
+            vpsubw ymm6, ymm6, [r8]
+            vmovdqu ymm7, [rcx + 32]
+            vpaddw ymm7, ymm7, [rax + 32]
+            vpsubw ymm7, ymm7, [r8 + 32]
+            vmovdqu ymm8, [rcx + 64]
+            vpaddw ymm8, ymm8, [rax + 64]
+            vpsubw ymm8, ymm8, [r8 + 64]
+            vmovdqu ymm9, [rcx + 96]
+            vpaddw ymm9, ymm9, [rax + 96]
+            vpsubw ymm9, ymm9, [r8 + 96]
+            vmovdqu ymm10, [rcx + 128]
+            vpaddw ymm10, ymm10, [rax + 128]
+            vpsubw ymm10, ymm10, [r8 + 128]
+            vmovdqu ymm11, [rcx + 160]
+            vpaddw ymm11, ymm11, [rax + 160]
+            vpsubw ymm11, ymm11, [r8 + 160]
+            vmovdqu ymm12, [rcx + 192]
+            vpaddw ymm12, ymm12, [rax + 192]
+            vpsubw ymm12, ymm12, [r8 + 192]
+            vmovdqu ymm13, [rcx + 224]
+            vpaddw ymm13, ymm13, [rax + 224]
+            vpsubw ymm13, ymm13, [r8 + 224]
+            vmovdqu [rdx], ymm6
+            vmovdqu [rdx + 32], ymm7
+            vpackuswb ymm2, ymm6, ymm7
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -163,16 +180,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 32]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 64]
-            vpaddw ymm0, ymm0, [rax + 64]
-            vpsubw ymm0, ymm0, [r8 + 64]
-            vmovdqu [rdx + 64], ymm0
-            vmovdqu ymm1, [rcx + 96]
-            vpaddw ymm1, ymm1, [rax + 96]
-            vpsubw ymm1, ymm1, [r8 + 96]
-            vmovdqu [rdx + 96], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 64], ymm8
+            vmovdqu [rdx + 96], ymm9
+            vpackuswb ymm2, ymm8, ymm9
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -183,16 +193,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 96]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 128]
-            vpaddw ymm0, ymm0, [rax + 128]
-            vpsubw ymm0, ymm0, [r8 + 128]
-            vmovdqu [rdx + 128], ymm0
-            vmovdqu ymm1, [rcx + 160]
-            vpaddw ymm1, ymm1, [rax + 160]
-            vpsubw ymm1, ymm1, [r8 + 160]
-            vmovdqu [rdx + 160], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 128], ymm10
+            vmovdqu [rdx + 160], ymm11
+            vpackuswb ymm2, ymm10, ymm11
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -203,16 +206,9 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 160]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 192]
-            vpaddw ymm0, ymm0, [rax + 192]
-            vpsubw ymm0, ymm0, [r8 + 192]
-            vmovdqu [rdx + 192], ymm0
-            vmovdqu ymm1, [rcx + 224]
-            vpaddw ymm1, ymm1, [rax + 224]
-            vpsubw ymm1, ymm1, [r8 + 224]
-            vmovdqu [rdx + 224], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 192], ymm12
+            vmovdqu [rdx + 224], ymm13
+            vpackuswb ymm2, ymm12, ymm13
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -265,17 +261,41 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov r9, [rsi + 40]
             mov r11d, 16
         1:
-            vmovdqu ymm0, [rcx]
-            vpaddw ymm0, ymm0, [rax]
-            vpsubw ymm0, ymm0, [r8]
-            vpsubw ymm0, ymm0, [r10]
-            vmovdqu [rdx], ymm0
-            vmovdqu ymm1, [rcx + 32]
-            vpaddw ymm1, ymm1, [rax + 32]
-            vpsubw ymm1, ymm1, [r8 + 32]
-            vpsubw ymm1, ymm1, [r10 + 32]
-            vmovdqu [rdx + 32], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu ymm6, [rcx]
+            vpaddw ymm6, ymm6, [rax]
+            vpsubw ymm6, ymm6, [r8]
+            vpsubw ymm6, ymm6, [r10]
+            vmovdqu ymm7, [rcx + 32]
+            vpaddw ymm7, ymm7, [rax + 32]
+            vpsubw ymm7, ymm7, [r8 + 32]
+            vpsubw ymm7, ymm7, [r10 + 32]
+            vmovdqu ymm8, [rcx + 64]
+            vpaddw ymm8, ymm8, [rax + 64]
+            vpsubw ymm8, ymm8, [r8 + 64]
+            vpsubw ymm8, ymm8, [r10 + 64]
+            vmovdqu ymm9, [rcx + 96]
+            vpaddw ymm9, ymm9, [rax + 96]
+            vpsubw ymm9, ymm9, [r8 + 96]
+            vpsubw ymm9, ymm9, [r10 + 96]
+            vmovdqu ymm10, [rcx + 128]
+            vpaddw ymm10, ymm10, [rax + 128]
+            vpsubw ymm10, ymm10, [r8 + 128]
+            vpsubw ymm10, ymm10, [r10 + 128]
+            vmovdqu ymm11, [rcx + 160]
+            vpaddw ymm11, ymm11, [rax + 160]
+            vpsubw ymm11, ymm11, [r8 + 160]
+            vpsubw ymm11, ymm11, [r10 + 160]
+            vmovdqu ymm12, [rcx + 192]
+            vpaddw ymm12, ymm12, [rax + 192]
+            vpsubw ymm12, ymm12, [r8 + 192]
+            vpsubw ymm12, ymm12, [r10 + 192]
+            vmovdqu ymm13, [rcx + 224]
+            vpaddw ymm13, ymm13, [rax + 224]
+            vpsubw ymm13, ymm13, [r8 + 224]
+            vpsubw ymm13, ymm13, [r10 + 224]
+            vmovdqu [rdx], ymm6
+            vmovdqu [rdx + 32], ymm7
+            vpackuswb ymm2, ymm6, ymm7
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -286,18 +306,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 32]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 64]
-            vpaddw ymm0, ymm0, [rax + 64]
-            vpsubw ymm0, ymm0, [r8 + 64]
-            vpsubw ymm0, ymm0, [r10 + 64]
-            vmovdqu [rdx + 64], ymm0
-            vmovdqu ymm1, [rcx + 96]
-            vpaddw ymm1, ymm1, [rax + 96]
-            vpsubw ymm1, ymm1, [r8 + 96]
-            vpsubw ymm1, ymm1, [r10 + 96]
-            vmovdqu [rdx + 96], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 64], ymm8
+            vmovdqu [rdx + 96], ymm9
+            vpackuswb ymm2, ymm8, ymm9
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -308,18 +319,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 96]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 128]
-            vpaddw ymm0, ymm0, [rax + 128]
-            vpsubw ymm0, ymm0, [r8 + 128]
-            vpsubw ymm0, ymm0, [r10 + 128]
-            vmovdqu [rdx + 128], ymm0
-            vmovdqu ymm1, [rcx + 160]
-            vpaddw ymm1, ymm1, [rax + 160]
-            vpsubw ymm1, ymm1, [r8 + 160]
-            vpsubw ymm1, ymm1, [r10 + 160]
-            vmovdqu [rdx + 160], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 128], ymm10
+            vmovdqu [rdx + 160], ymm11
+            vpackuswb ymm2, ymm10, ymm11
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -330,18 +332,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 160]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 192]
-            vpaddw ymm0, ymm0, [rax + 192]
-            vpsubw ymm0, ymm0, [r8 + 192]
-            vpsubw ymm0, ymm0, [r10 + 192]
-            vmovdqu [rdx + 192], ymm0
-            vmovdqu ymm1, [rcx + 224]
-            vpaddw ymm1, ymm1, [rax + 224]
-            vpsubw ymm1, ymm1, [r8 + 224]
-            vpsubw ymm1, ymm1, [r10 + 224]
-            vmovdqu [rdx + 224], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 192], ymm12
+            vmovdqu [rdx + 224], ymm13
+            vpackuswb ymm2, ymm12, ymm13
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -370,17 +363,41 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov r9, [rsi + 88]
             mov r11d, 16
         2:
-            vmovdqu ymm0, [rcx]
-            vpaddw ymm0, ymm0, [rax]
-            vpsubw ymm0, ymm0, [r8]
-            vpsubw ymm0, ymm0, [r10]
-            vmovdqu [rdx], ymm0
-            vmovdqu ymm1, [rcx + 32]
-            vpaddw ymm1, ymm1, [rax + 32]
-            vpsubw ymm1, ymm1, [r8 + 32]
-            vpsubw ymm1, ymm1, [r10 + 32]
-            vmovdqu [rdx + 32], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu ymm6, [rcx]
+            vpaddw ymm6, ymm6, [rax]
+            vpsubw ymm6, ymm6, [r8]
+            vpsubw ymm6, ymm6, [r10]
+            vmovdqu ymm7, [rcx + 32]
+            vpaddw ymm7, ymm7, [rax + 32]
+            vpsubw ymm7, ymm7, [r8 + 32]
+            vpsubw ymm7, ymm7, [r10 + 32]
+            vmovdqu ymm8, [rcx + 64]
+            vpaddw ymm8, ymm8, [rax + 64]
+            vpsubw ymm8, ymm8, [r8 + 64]
+            vpsubw ymm8, ymm8, [r10 + 64]
+            vmovdqu ymm9, [rcx + 96]
+            vpaddw ymm9, ymm9, [rax + 96]
+            vpsubw ymm9, ymm9, [r8 + 96]
+            vpsubw ymm9, ymm9, [r10 + 96]
+            vmovdqu ymm10, [rcx + 128]
+            vpaddw ymm10, ymm10, [rax + 128]
+            vpsubw ymm10, ymm10, [r8 + 128]
+            vpsubw ymm10, ymm10, [r10 + 128]
+            vmovdqu ymm11, [rcx + 160]
+            vpaddw ymm11, ymm11, [rax + 160]
+            vpsubw ymm11, ymm11, [r8 + 160]
+            vpsubw ymm11, ymm11, [r10 + 160]
+            vmovdqu ymm12, [rcx + 192]
+            vpaddw ymm12, ymm12, [rax + 192]
+            vpsubw ymm12, ymm12, [r8 + 192]
+            vpsubw ymm12, ymm12, [r10 + 192]
+            vmovdqu ymm13, [rcx + 224]
+            vpaddw ymm13, ymm13, [rax + 224]
+            vpsubw ymm13, ymm13, [r8 + 224]
+            vpsubw ymm13, ymm13, [r10 + 224]
+            vmovdqu [rdx], ymm6
+            vmovdqu [rdx + 32], ymm7
+            vpackuswb ymm2, ymm6, ymm7
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -391,18 +408,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 32]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 64]
-            vpaddw ymm0, ymm0, [rax + 64]
-            vpsubw ymm0, ymm0, [r8 + 64]
-            vpsubw ymm0, ymm0, [r10 + 64]
-            vmovdqu [rdx + 64], ymm0
-            vmovdqu ymm1, [rcx + 96]
-            vpaddw ymm1, ymm1, [rax + 96]
-            vpsubw ymm1, ymm1, [r8 + 96]
-            vpsubw ymm1, ymm1, [r10 + 96]
-            vmovdqu [rdx + 96], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 64], ymm8
+            vmovdqu [rdx + 96], ymm9
+            vpackuswb ymm2, ymm8, ymm9
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -413,18 +421,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 96]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 128]
-            vpaddw ymm0, ymm0, [rax + 128]
-            vpsubw ymm0, ymm0, [r8 + 128]
-            vpsubw ymm0, ymm0, [r10 + 128]
-            vmovdqu [rdx + 128], ymm0
-            vmovdqu ymm1, [rcx + 160]
-            vpaddw ymm1, ymm1, [rax + 160]
-            vpsubw ymm1, ymm1, [r8 + 160]
-            vpsubw ymm1, ymm1, [r10 + 160]
-            vmovdqu [rdx + 160], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 128], ymm10
+            vmovdqu [rdx + 160], ymm11
+            vpackuswb ymm2, ymm10, ymm11
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
@@ -435,18 +434,9 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             vpmaddwd ymm1, ymm1, [r9 + 160]
             vpaddd ymm3, ymm3, ymm0
             vpaddd ymm4, ymm4, ymm1
-
-            vmovdqu ymm0, [rcx + 192]
-            vpaddw ymm0, ymm0, [rax + 192]
-            vpsubw ymm0, ymm0, [r8 + 192]
-            vpsubw ymm0, ymm0, [r10 + 192]
-            vmovdqu [rdx + 192], ymm0
-            vmovdqu ymm1, [rcx + 224]
-            vpaddw ymm1, ymm1, [rax + 224]
-            vpsubw ymm1, ymm1, [r8 + 224]
-            vpsubw ymm1, ymm1, [r10 + 224]
-            vmovdqu [rdx + 224], ymm1
-            vpackuswb ymm2, ymm0, ymm1
+            vmovdqu [rdx + 192], ymm12
+            vmovdqu [rdx + 224], ymm13
+            vpackuswb ymm2, ymm12, ymm13
             vpunpcklbw ymm0, ymm2, ymm5
             vpunpckhbw ymm1, ymm2, ymm5
             vpmullw ymm0, ymm0, ymm0
