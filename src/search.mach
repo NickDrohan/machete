@@ -484,10 +484,10 @@ fun count_cut(s: *Search, legal: i64, score: i64, m: Move) {
     if (legal <= 3) { at = legal - 1; }
     or (legal <= 6) { at = 3; }
     var by: i64 = CUT_HISTORY;
-    if (score >= 1000000000)                    { by = CUT_TT; }
-    or (score >= GOOD_CAPTURE)                  { by = CUT_CAPTURE; }
-    or (score >= 600000000)                     { by = CUT_KILLER; }
-    or (score >= 550000000)                     { by = CUT_COUNTER; }
+    if (score >= TABLE_MOVE)                    { by = CUT_TT; }
+    or (score >= GOOD_CAPTURE - 100)            { by = CUT_CAPTURE; }
+    or (score >= SECOND_KILLER)                 { by = CUT_KILLER; }
+    or (score >= COUNTER_MOVE)                  { by = CUT_COUNTER; }
     or (mv.is_capture(m) || mv.is_promotion(m)) { by = CUT_LOSING; }
     s.cut_at[at] = s.cut_at[at] + 1;
     s.cut_by[by] = s.cut_by[by] + 1;
@@ -843,14 +843,45 @@ fun capture_score(p: *Position, m: Move) i64 {
     ret victim::i64 * 100 - attacker::i64;
 }
 
+# What a move is worth trying, in bands: the table's move, a queen promotion, a capture that survives the exchange, the
+# killers, the counter move, the quiet moves by their history (three tables of +/-HISTORY_MAX), and last the captures
+# that lose material.
+#
+# A score is held with the move's place in the list below it, score * 256 + 255 - place (rank), so the largest of them
+# is the best move and, of equals, the first: one maximum over the list finds both (pick). The bands keep every score
+# within 23 bits.
+#
 # a capture that survives the exchange scores about GOOD_CAPTURE; a losing
 # one scores LOSING_CAPTURE plus its (negative) exchange, so below LOSING_CAPTURE.
 # LOSING_CAPTURE is negative and further from zero than any history score can
 # reach (+/-16384), so a losing capture comes after every quiet move, however
 # badly its history reads. At +50,000,000 it had been ahead of all the quiet
 # moves but the killers and the counter move.
-val GOOD_CAPTURE:   i64 = 800000000;
-val LOSING_CAPTURE: i64 = 0 - 50000000;
+val TABLE_MOVE:      i64 = 3000000;
+val QUEEN_PROMOTION: i64 = 2000000;
+val GOOD_CAPTURE:    i64 = 1000000;
+val FIRST_KILLER:    i64 = 900000;
+val SECOND_KILLER:   i64 = 800000;
+val COUNTER_MOVE:    i64 = 700000;
+val LOSING_CAPTURE:  i64 = 0 - 100000;
+
+#[inline("always")]
+fun rank(score: i64, place: i64) i32 {
+    ret (score * 256 + 255 - place)::i32;
+}
+
+#[inline("always")]
+fun score_of(ranked: i32) i64 {
+    ret ranked::i64 >> 8;
+}
+
+# pick reads the list four at a time: nothing left over past its end may win
+#[inline("always")]
+fun end_scores(scores: *i32, count: i64) {
+    scores[count]     = -2147483648;
+    scores[count + 1] = -2147483648;
+    scores[count + 2] = -2147483648;
+}
 
 # Previous moves select two rows of the continuation table. Those rows,
 # the killers and the counter move are fixed until the first move is tried.
@@ -878,12 +909,12 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move
     var i: i64 = 0;
     for (i < count) {
         val m: Move = list.moves[i];
-        if (m == tt_move)                                            { scores[i] = 1000000000; }
-        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
-        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m)::i32; }
-        or (m == first)                                              { scores[i] = 700000000; }
-        or (m == second)                                             { scores[i] = 600000000; }
-        or (m == counter)                                            { scores[i] = 550000000; }
+        if (m == tt_move)                                            { scores[i] = rank(TABLE_MOVE, i); }
+        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = rank(QUEEN_PROMOTION, i); }
+        or (mv.is_capture(m))                                        { scores[i] = rank(exchange_score(p, m), i); }
+        or (m == first)                                              { scores[i] = rank(FIRST_KILLER, i); }
+        or (m == second)                                             { scores[i] = rank(SECOND_KILLER, i); }
+        or (m == counter)                                            { scores[i] = rank(COUNTER_MOVE, i); }
         or {
             val pc:     u8  = p.board[mv.from(m)];
             val to:     i64 = mv.to(m);
@@ -891,10 +922,11 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move
             var value:  i64 = s.history[pc][to];
             if (one != nil) { value = value + one[offset]::i64; }
             if (two != nil) { value = value + two[offset]::i64; }
-            scores[i] = value::i32;
+            scores[i] = rank(value, i);
         }
         i = i + 1;
     }
+    end_scores(scores, count);
 }
 
 #[inline("always")]
@@ -905,11 +937,11 @@ fun exchange_score(p: *Position, m: Move) i64 {
 }
 
 #[cold]
-fun score_quiet_one(s: *Search, p: *Position, m: Move, ply: i64) i32 {
-    if (m == s.killers[ply][0])    { ret 700000000; }
-    if (m == s.killers[ply][1])    { ret 600000000; }
-    if (m == counter_slot(s, ply)) { ret 550000000; }
-    ret quiet_history(s, ply, p.board[mv.from(m)], mv.to(m))::i32;
+fun score_quiet_one(s: *Search, p: *Position, m: Move, ply: i64) i64 {
+    if (m == s.killers[ply][0])    { ret FIRST_KILLER; }
+    if (m == s.killers[ply][1])    { ret SECOND_KILLER; }
+    if (m == counter_slot(s, ply)) { ret COUNTER_MOVE; }
+    ret quiet_history(s, ply, p.board[mv.from(m)], mv.to(m));
 }
 
 # Specialized scorer for non-check quiescence (captures and promotions only):
@@ -924,12 +956,13 @@ fun score_qmoves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_mov
     var i:     i64 = 0;
     for (i < count) {
         val m: Move = list.moves[i];
-        if (m == tt_move)                                            { scores[i] = 1000000000; }
-        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = 900000000; }
-        or (mv.is_capture(m))                                        { scores[i] = exchange_score(p, m)::i32; }
-        or                                                           { scores[i] = score_quiet_one(s, p, m, ply); }
+        if (m == tt_move)                                            { scores[i] = rank(TABLE_MOVE, i); }
+        or (mv.is_promotion(m) && mv.promotion_type(m) == pos.QUEEN) { scores[i] = rank(QUEEN_PROMOTION, i); }
+        or (mv.is_capture(m))                                        { scores[i] = rank(exchange_score(p, m), i); }
+        or                                                           { scores[i] = rank(score_quiet_one(s, p, m, ply), i); }
         i = i + 1;
     }
+    end_scores(scores, count);
 }
 
 # the square the moving piece ends on: the move's own, but a castling king's is on the g- or c-file (a castling move's
@@ -955,7 +988,7 @@ fun root_may_play(s: *Search, m: Move) bool {
 # quiescence it hands over to, ProbCut's captures, the singular search - is over by then, so one frame is enough.
 rec Frame {
     list:   MoveList;
-    scores: [256]i32;
+    scores: [260]i32;
     quiets: [64]Move;
 }
 
@@ -967,33 +1000,57 @@ fun frame(s: *Search, ply: i64) *Frame {
     ret ?FRAMES[s.thread_id * MAX_PLY + ply];
 }
 
+# the largest of the ranked scores from `at` on, n of them and three that never win (end_scores)
+#[inline("always")]
+fun largest(at: *i32, n: i64) i32 {
+    var top: i32 = at[0];
+    $if ($mach.build.arch == $mach.arch.x86_64) {
+        asm x86-64,sse41 {
+            mov rsi, {at}
+            mov rcx, {n}
+            movdqu xmm0, [rsi]
+            sub rcx, 4
+            jle 2f
+        1:
+            movdqu xmm1, [rsi + 16]
+            pmaxsd xmm0, xmm1
+            add rsi, 16
+            sub rcx, 4
+            jg 1b
+        2:
+            pshufd xmm1, xmm0, 0x4E
+            pmaxsd xmm0, xmm1
+            pshufd xmm1, xmm0, 0xB1
+            pmaxsd xmm0, xmm1
+            movd eax, xmm0
+            mov {top}, eax
+        }
+    }
+    $or {
+        var i: i64 = 1;
+        for (i < n) {
+            if (at[i] > top) { top = at[i]; }
+            i = i + 1;
+        }
+    }
+    ret top;
+}
+
 # selection sort one move at a time: most searches never look at the tail.
-# The count and the best score so far are held in locals: mach 6.5 reloads
-# both from memory every iteration though nothing in the loop stores, and
-# holding them here is 3.9% of the whole engine's speed (SPEED-PICK).
+# Swapping two moves swaps the places in their ranks as well (rank).
 #[param("list", "mut")]
 #[param("scores", "apart")]
 #[inline("always")]
 fun pick(list: *MoveList, scores: *i32, index: i64) {
-    var best:  i64 = index;
-    var top:   i32 = scores[index];
-    val count: i64 = list.count;
-    var i:     i64 = index + 1;
-    for (i < count) {
-        val v: i32 = scores[i];
-        if (v > top) {
-            best = i;
-            top  = v;
-        }
-        i = i + 1;
-    }
+    val top:  i32 = largest(?scores[index], list.count - index);
+    val best: i64 = 255 - (top & 255)::i64;
     if (best != index) {
-        val m: Move = list.moves[index];
+        val apart: i32  = (best - index)::i32;
+        val m:     Move = list.moves[index];
         list.moves[index] = list.moves[best];
         list.moves[best]  = m;
-        val v: i32 = scores[index];
-        scores[index] = scores[best];
-        scores[best]  = v;
+        scores[best]      = scores[index] - apart;
+        scores[index]     = top + apart;
     }
 }
 
@@ -1081,7 +1138,7 @@ fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
             # LOSING_CAPTURE; only the table's move and promotions were scored
             # without it, so only they are exchanged again here.
             if (!in_check && mv.is_capture(m)) {
-                var losing: bool = scores[i]::i64 < LOSING_CAPTURE;
+                var losing: bool = score_of(scores[i]) < LOSING_CAPTURE;
                 if (m == tt_move || mv.is_promotion(m)) { losing = !see.is_winning(p, m); }
                 if (losing) {
                     i = i + 1;
@@ -1550,7 +1607,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 flag  = tt.EXACT;
                 copy_pv(s, m, ply);
                 if (alpha >= beta) {
-                    count_cut(s, legal, scores[i]::i64, m);
+                    count_cut(s, legal, score_of(scores[i]), m);
                     if (!mv.is_capture(m) && !mv.is_promotion(m)) {
                         s.killers[ply][1] = s.killers[ply][0];
                         s.killers[ply][0] = m;
@@ -2197,11 +2254,66 @@ test losing_capture_orders_after_every_quiet_move {
     # the cheapest losing capture (a pawn's worth thrown away) against the
     # quiet move with the worst history there can be
     val losing: i64 = LOSING_CAPTURE - 100;
-    if (losing >= 0 - HISTORY_MAX) { ret 1; }
+    if (losing >= 0 - 3 * HISTORY_MAX) { ret 1; }
     # and still below LOSING_CAPTURE, which quiescence reads to skip them
     if (losing >= LOSING_CAPTURE) { ret 2; }
     # a winning capture still comes first
-    if (GOOD_CAPTURE <= HISTORY_MAX) { ret 3; }
+    if (COUNTER_MOVE <= 3 * HISTORY_MAX) { ret 3; }
+    # and every band has room for its scores in the 23 bits a rank gives them
+    if (score_of(rank(TABLE_MOVE, 0)) != TABLE_MOVE || score_of(rank(TABLE_MOVE, 255)) != TABLE_MOVE)                  { ret 4; }
+    if (score_of(rank(LOSING_CAPTURE - 10000, 0)) != LOSING_CAPTURE - 10000 || rank(LOSING_CAPTURE - 10000, 255) >= 0) { ret 5; }
+    if (GOOD_CAPTURE + 2000 * 100 >= QUEEN_PROMOTION || GOOD_CAPTURE - 5 <= FIRST_KILLER)                              { ret 6; }
+    ret 0;
+}
+
+# picking by ranks gives every list the order a plain selection sort with swaps gives it: ties, negative scores and
+# every length included, with nothing past the end of the list ever picked
+test picks_match_a_plain_selection_sort {
+    var r:      rng.Rng = rng.seeded(20261224);
+    var list:   MoveList;
+    var scores: [260]i32;
+    var moves:  [256]Move;
+    var plain:  [256]i64;
+    var round:  i64     = 0;
+    for (round < 3000) {
+        val n:     i64 = 1 + rng.below(?r, 218)::i64;
+        val range: u64 = 1 + rng.below(?r, 40);
+        var i:     i64 = 0;
+        # what an earlier, longer list left behind
+        for (i < 260) {
+            scores[i] = 2147483647;
+            i         = i + 1;
+        }
+        i = 0;
+        for (i < n) {
+            plain[i]      = rng.below(?r, range)::i64 * 1000 - 12000;
+            moves[i]      = i::u32 + 1;
+            list.moves[i] = moves[i];
+            scores[i]     = rank(plain[i], i);
+            i             = i + 1;
+        }
+        list.count = n;
+        end_scores(?scores[0], n);
+        i = 0;
+        for (i < n) {
+            var best: i64 = i;
+            var k:    i64 = i + 1;
+            for (k < n) {
+                if (plain[k] > plain[best]) { best = k; }
+                k = k + 1;
+            }
+            val v: i64  = plain[i];
+            val m: Move = moves[i];
+            plain[i]    = plain[best];
+            moves[i]    = moves[best];
+            plain[best] = v;
+            moves[best] = m;
+            pick(?list, ?scores[0], i);
+            if (list.moves[i] != moves[i] || score_of(scores[i]) != plain[i]) { ret 1; }
+            i = i + 1;
+        }
+        round = round + 1;
+    }
     ret 0;
 }
 
@@ -2503,19 +2615,19 @@ test move_order_uses_the_right_history_rows {
     var list: MoveList;
     list.moves[0] = m;
     list.count    = 1;
-    var scores: [1]i32;
+    var scores: [4]i32;
     var mode:   i64 = 0;
     var failed: i32 = 0;
     for (mode <= 2) {
         CONT_HIST = mode;
         score_moves(?s, ?p, ?list, ?scores[0], mv.NONE, 2);
-        if (scores[0]::i64 != quiet_history(?s, 2, 1, 21)) { failed = 2; }
+        if (score_of(scores[0]) != quiet_history(?s, 2, 1, 21)) { failed = 2; }
         mode = mode + 1;
     }
     CONT_HIST            = old;
     CONT[s.thread_id][a] = 0;
     CONT[s.thread_id][b] = 0;
     score_moves(?s, ?p, ?list, ?scores[0], m, 0);
-    if (scores[0] != 1000000000) { ret 3; }
+    if (score_of(scores[0]) != TABLE_MOVE) { ret 3; }
     ret failed;
 }
