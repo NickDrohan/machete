@@ -1,0 +1,1632 @@
+{
+  "pass": true,
+  "cpu_affinity": null,
+  "positions": {
+    "phase-0": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "phase-1": "r2q1rk1/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R2Q1RK1 w - - 0 12",
+    "phase-2": "3q1rk1/pp3ppp/3p4/2p1p3/2P1P3/3P4/PP3PPP/3Q1RK1 b - - 0 18",
+    "phase-3": "3q2k1/pp3p1p/3p4/4p3/4P3/3P4/PP3P1P/3Q2K1 w - - 1 23",
+    "phase-4": "r4rk1/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R4RK1 w - - 0 14",
+    "phase-5": "5rk1/pp3ppp/3p4/4p3/4P3/3P4/PP3PPP/5RK1 w - - 0 23",
+    "phase-6": "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "phase-7": "8/8/4k3/3p4/1P1P4/3K3r/8/1R6 w - - 0 42"
+  },
+  "files": {
+    "base": {
+      "sha256": "c5f634d8b1fcfa19c2b05453700df2b3a5e9220bb113ec8c5c07a59d464d1eb2"
+    },
+    "fast": {
+      "sha256": "7a9788969f3f7bc1a0340e474c010461cc879322f5f3e112696e523bb9f7682f"
+    },
+    "net": {
+      "sha256": "dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328"
+    }
+  },
+  "pairs": [
+    {
+      "root": "phase-0",
+      "round": 0,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 231289627,
+        "last_complete_nps": 173456,
+        "last_complete_ms": 116
+      },
+      "fast": {
+        "wall_ns": 175376873,
+        "last_complete_nps": 239535,
+        "last_complete_ms": 84
+      },
+      "trace": {
+        "direct": [
+          0,
+          30
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            16,
+            24,
+            0,
+            "g1f3"
+          ],
+          [
+            2,
+            "cp",
+            14,
+            147,
+            0,
+            "d2d4 g8f6"
+          ],
+          [
+            3,
+            "cp",
+            17,
+            356,
+            0,
+            "d2d4 d7d5 c2c4"
+          ],
+          [
+            4,
+            "cp",
+            17,
+            674,
+            0,
+            "d2d4 d7d5 c2c4 d5c4"
+          ],
+          [
+            5,
+            "cp",
+            17,
+            1516,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e4"
+          ],
+          [
+            6,
+            "cp",
+            19,
+            2762,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e3 a7a6"
+          ],
+          [
+            7,
+            "cp",
+            17,
+            4749,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e3 g8f6 g1f3"
+          ],
+          [
+            8,
+            "cp",
+            17,
+            10151,
+            0,
+            "d2d4 d7d5 c2c4 c7c6 c4d5 c6d5 b1c3 b8c6"
+          ],
+          [
+            9,
+            "cp",
+            20,
+            20121,
+            0,
+            "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 g1f3 c7c6 e2e3"
+          ]
+        ],
+        "best": "bestmove d2d4 ponder d7d5"
+      }
+    },
+    {
+      "root": "phase-1",
+      "round": 0,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 182128583,
+        "last_complete_nps": 218824,
+        "last_complete_ms": 171
+      },
+      "base": {
+        "wall_ns": 248039654,
+        "last_complete_nps": 170863,
+        "last_complete_ms": 219
+      },
+      "trace": {
+        "direct": [
+          1,
+          5
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            1,
+            34,
+            0,
+            "a1b1"
+          ],
+          [
+            2,
+            "cp",
+            5,
+            146,
+            0,
+            "a1b1 b7b6"
+          ],
+          [
+            3,
+            "cp",
+            0,
+            714,
+            0,
+            "d1d2 c6d4 f2f4"
+          ],
+          [
+            4,
+            "cp",
+            2,
+            1854,
+            0,
+            "b2b3 h7h6 a1b1 g8h7"
+          ],
+          [
+            5,
+            "cp",
+            2,
+            4037,
+            0,
+            "a1b1 a7a6 c3d5 b7b5 d5e3"
+          ],
+          [
+            6,
+            "cp",
+            9,
+            6296,
+            0,
+            "a1b1 h7h6 c3d5 g8h7 d5e3 a8b8"
+          ],
+          [
+            7,
+            "cp",
+            2,
+            11155,
+            0,
+            "a1b1 h7h6 h2h3 a8b8 a2a3 a7a6 b2b4"
+          ],
+          [
+            8,
+            "cp",
+            6,
+            19424,
+            0,
+            "a1b1 b7b6 c3d5 c6e7 d5e3 d8d7 b2b4 c5b4"
+          ],
+          [
+            9,
+            "cp",
+            3,
+            37419,
+            0,
+            "a1b1 a8b8 c3d5 c6d4 b2b4 c5b4 b1b4 d4e6 h2h3"
+          ]
+        ],
+        "best": "bestmove a1b1 ponder a8b8"
+      }
+    },
+    {
+      "root": "phase-2",
+      "round": 0,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 219902190,
+        "last_complete_nps": 178987,
+        "last_complete_ms": 159
+      },
+      "fast": {
+        "wall_ns": 167289179,
+        "last_complete_nps": 235198,
+        "last_complete_ms": 121
+      },
+      "trace": {
+        "direct": [
+          2,
+          10
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            6,
+            31,
+            0,
+            "d8b6"
+          ],
+          [
+            2,
+            "cp",
+            5,
+            179,
+            0,
+            "b7b6 b2b3"
+          ],
+          [
+            3,
+            "cp",
+            4,
+            472,
+            0,
+            "g7g6 d1a4 d8b6"
+          ],
+          [
+            4,
+            "cp",
+            6,
+            1028,
+            0,
+            "g7g6 d1a4 d8b6 b2b3"
+          ],
+          [
+            5,
+            "cp",
+            10,
+            3467,
+            0,
+            "d8d7 b2b3 b7b6 h2h3 f8d8"
+          ],
+          [
+            6,
+            "cp",
+            3,
+            4942,
+            0,
+            "d8d7 b2b3 b7b6 d1d2 f8d8 f1d1"
+          ],
+          [
+            7,
+            "cp",
+            10,
+            7126,
+            0,
+            "d8d7 b2b3 b7b6 d1d2 f8d8 f1d1 h7h6"
+          ],
+          [
+            8,
+            "cp",
+            2,
+            15891,
+            0,
+            "d8a5 d1b3 b7b6 f1d1 g7g6 g1f1 f8d8 g2g3"
+          ],
+          [
+            9,
+            "cp",
+            2,
+            28459,
+            0,
+            "g7g6 d1d2 b7b6 f1d1 d8f6 b2b3 f8b8 g2g3 h7h5"
+          ]
+        ],
+        "best": "bestmove g7g6 ponder d1d2"
+      }
+    },
+    {
+      "root": "phase-3",
+      "round": 0,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 172466850,
+        "last_complete_nps": 229666,
+        "last_complete_ms": 162
+      },
+      "base": {
+        "wall_ns": 224959201,
+        "last_complete_nps": 177171,
+        "last_complete_ms": 210
+      },
+      "trace": {
+        "direct": [
+          3,
+          13
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            9,
+            36,
+            0,
+            "d1g4 g8f8"
+          ],
+          [
+            2,
+            "cp",
+            6,
+            261,
+            0,
+            "d1g4 g8f8 g4f5"
+          ],
+          [
+            3,
+            "cp",
+            18,
+            525,
+            0,
+            "d1g4 g8f8 g4f5 h7h6"
+          ],
+          [
+            4,
+            "cp",
+            12,
+            1670,
+            0,
+            "d1g4 g8f8 g4f5 h7h6 g1f1"
+          ],
+          [
+            5,
+            "cp",
+            13,
+            2757,
+            0,
+            "d1g4 g8f8 g1f1 d8c7 g4g5 c7c2"
+          ],
+          [
+            6,
+            "cp",
+            19,
+            10498,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 a7a6 g2f3 d8c7"
+          ],
+          [
+            7,
+            "cp",
+            19,
+            12480,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 a7a6 g2f3 d8c7"
+          ],
+          [
+            8,
+            "cp",
+            11,
+            20235,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 f8g7 g2f3 d8c7 h2h3"
+          ],
+          [
+            9,
+            "cp",
+            7,
+            37206,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 f8g7 h2h3 d8c7 f5g4 g7f8 g4h4 c7c1"
+          ]
+        ],
+        "best": "bestmove d1g4 ponder g8f8"
+      }
+    },
+    {
+      "root": "phase-4",
+      "round": 0,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 230407719,
+        "last_complete_nps": 175278,
+        "last_complete_ms": 151
+      },
+      "fast": {
+        "wall_ns": 188231892,
+        "last_complete_nps": 216942,
+        "last_complete_ms": 122
+      },
+      "trace": {
+        "direct": [
+          4,
+          21
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            5,
+            31,
+            0,
+            "f1d1"
+          ],
+          [
+            2,
+            "cp",
+            17,
+            144,
+            0,
+            "f1d1 f8d8"
+          ],
+          [
+            3,
+            "cp",
+            0,
+            524,
+            0,
+            "f2f3 f7f6 a1d1"
+          ],
+          [
+            4,
+            "cp",
+            16,
+            1034,
+            0,
+            "f2f3 f7f6 a1d1 a8d8"
+          ],
+          [
+            5,
+            "cp",
+            -3,
+            2807,
+            0,
+            "f2f3 f7f6 a1d1 a8d8 g1f2"
+          ],
+          [
+            6,
+            "cp",
+            14,
+            4271,
+            0,
+            "f2f3 f7f6 a1d1 a8d8 d1d2 g8f7"
+          ],
+          [
+            7,
+            "cp",
+            -3,
+            10859,
+            0,
+            "g2g3 a8d8 a1d1 f7f6 f2f4 e5f4 g3f4"
+          ],
+          [
+            8,
+            "cp",
+            15,
+            26467,
+            0,
+            "g2g3 a8d8 g1g2 f7f6 h2h4 d8d7 c3d5 b7b6"
+          ]
+        ],
+        "best": "bestmove g2g3 ponder a8d8"
+      }
+    },
+    {
+      "root": "phase-5",
+      "round": 0,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 171377574,
+        "last_complete_nps": 236474,
+        "last_complete_ms": 116
+      },
+      "base": {
+        "wall_ns": 233314240,
+        "last_complete_nps": 173613,
+        "last_complete_ms": 158
+      },
+      "trace": {
+        "direct": [
+          5,
+          16
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            30,
+            21,
+            0,
+            "f1c1"
+          ],
+          [
+            2,
+            "cp",
+            48,
+            71,
+            0,
+            "f1c1 f8d8"
+          ],
+          [
+            3,
+            "cp",
+            67,
+            323,
+            0,
+            "f1c1 f8b8 c1c7"
+          ],
+          [
+            4,
+            "cp",
+            61,
+            667,
+            0,
+            "f1c1 f7f6 c1c7 f8f7"
+          ],
+          [
+            5,
+            "cp",
+            79,
+            1294,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1"
+          ],
+          [
+            6,
+            "cp",
+            88,
+            2183,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1 a7a5"
+          ],
+          [
+            7,
+            "cp",
+            92,
+            3388,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1 a7a5 c7d7"
+          ],
+          [
+            8,
+            "cp",
+            68,
+            10874,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 c8a8 a7a6"
+          ],
+          [
+            9,
+            "cp",
+            65,
+            18192,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 e2d2 d6d5 e4d5"
+          ],
+          [
+            10,
+            "cp",
+            65,
+            27431,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 e2d2 d6d5 e4d5 d7d5"
+          ]
+        ],
+        "best": "bestmove f1c1 ponder f7f6"
+      }
+    },
+    {
+      "root": "phase-6",
+      "round": 0,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 213988750,
+        "last_complete_nps": 188035,
+        "last_complete_ms": 196
+      },
+      "fast": {
+        "wall_ns": 131229269,
+        "last_complete_nps": 307125,
+        "last_complete_ms": 120
+      },
+      "trace": {
+        "direct": [
+          6,
+          84
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            185,
+            18,
+            0,
+            "b4f4 h4g3"
+          ],
+          [
+            2,
+            "cp",
+            171,
+            100,
+            0,
+            "b4f4 h4g3 f4c4"
+          ],
+          [
+            3,
+            "cp",
+            238,
+            220,
+            0,
+            "b4f4 h4g3 f4c4 h5h7"
+          ],
+          [
+            4,
+            "cp",
+            167,
+            651,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6"
+          ],
+          [
+            5,
+            "cp",
+            167,
+            1018,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2"
+          ],
+          [
+            6,
+            "cp",
+            159,
+            3038,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 a6b7 h7h5 b7c6 g2f2"
+          ],
+          [
+            7,
+            "cp",
+            159,
+            6901,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 a6b7 h7h5 b7c6 g2f2"
+          ],
+          [
+            8,
+            "cp",
+            148,
+            14195,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 c4c3 g2f2 e2e4 f2e2 a6b7 h7h5"
+          ],
+          [
+            9,
+            "cp",
+            114,
+            36855,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 c4c3 g2f1 a6b7 h7h5 c3b3 h5c5 e2e4"
+          ]
+        ],
+        "best": "bestmove b4f4 ponder h4g3"
+      }
+    },
+    {
+      "root": "phase-7",
+      "round": 0,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 156795455,
+        "last_complete_nps": 251204,
+        "last_complete_ms": 137
+      },
+      "base": {
+        "wall_ns": 213417319,
+        "last_complete_nps": 186027,
+        "last_complete_ms": 185
+      },
+      "trace": {
+        "direct": [
+          7,
+          59
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            19,
+            128,
+            0,
+            "d3e2 e6d7"
+          ],
+          [
+            2,
+            "cp",
+            34,
+            356,
+            0,
+            "d3d2 h3h2 d2e3 e6d7"
+          ],
+          [
+            3,
+            "cp",
+            17,
+            919,
+            0,
+            "d3c2 e6d7 b1b3 h3h4"
+          ],
+          [
+            4,
+            "cp",
+            21,
+            1389,
+            0,
+            "d3c2 e6d7 b1b3 h3h2 c2c3 h2h3 c3b2"
+          ],
+          [
+            5,
+            "cp",
+            22,
+            2173,
+            0,
+            "d3c2 e6d7 b4b5 d7c7 b1b3 h3h4"
+          ],
+          [
+            6,
+            "cp",
+            13,
+            7784,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 a1a5 h4d4 a5a7 d7d6 c2c3"
+          ],
+          [
+            7,
+            "cp",
+            13,
+            10488,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 a1a5 h4d4 a5a7 d7d6 c2c3"
+          ],
+          [
+            8,
+            "cp",
+            7,
+            20534,
+            0,
+            "d3e2 e6d7 b4b5 d7c7 b5b6 c7b7 b1b5 h3h6 e2f3 h6b6"
+          ],
+          [
+            9,
+            "cp",
+            6,
+            34415,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 c2b3 h4d4 b3a4 d4c4 a1h1 c4c8"
+          ]
+        ],
+        "best": "bestmove d3c2 ponder e6d7"
+      }
+    },
+    {
+      "root": "phase-0",
+      "round": 1,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 179060395,
+        "last_complete_nps": 228647,
+        "last_complete_ms": 88
+      },
+      "base": {
+        "wall_ns": 236686110,
+        "last_complete_nps": 171974,
+        "last_complete_ms": 117
+      },
+      "trace": {
+        "direct": [
+          0,
+          30
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            16,
+            24,
+            0,
+            "g1f3"
+          ],
+          [
+            2,
+            "cp",
+            14,
+            147,
+            0,
+            "d2d4 g8f6"
+          ],
+          [
+            3,
+            "cp",
+            17,
+            356,
+            0,
+            "d2d4 d7d5 c2c4"
+          ],
+          [
+            4,
+            "cp",
+            17,
+            674,
+            0,
+            "d2d4 d7d5 c2c4 d5c4"
+          ],
+          [
+            5,
+            "cp",
+            17,
+            1516,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e4"
+          ],
+          [
+            6,
+            "cp",
+            19,
+            2762,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e3 a7a6"
+          ],
+          [
+            7,
+            "cp",
+            17,
+            4749,
+            0,
+            "d2d4 d7d5 c2c4 d5c4 e2e3 g8f6 g1f3"
+          ],
+          [
+            8,
+            "cp",
+            17,
+            10151,
+            0,
+            "d2d4 d7d5 c2c4 c7c6 c4d5 c6d5 b1c3 b8c6"
+          ],
+          [
+            9,
+            "cp",
+            20,
+            20121,
+            0,
+            "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 g1f3 c7c6 e2e3"
+          ]
+        ],
+        "best": "bestmove d2d4 ponder d7d5"
+      }
+    },
+    {
+      "root": "phase-1",
+      "round": 1,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 238209574,
+        "last_complete_nps": 168554,
+        "last_complete_ms": 222
+      },
+      "fast": {
+        "wall_ns": 187975433,
+        "last_complete_nps": 212607,
+        "last_complete_ms": 176
+      },
+      "trace": {
+        "direct": [
+          1,
+          5
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            1,
+            34,
+            0,
+            "a1b1"
+          ],
+          [
+            2,
+            "cp",
+            5,
+            146,
+            0,
+            "a1b1 b7b6"
+          ],
+          [
+            3,
+            "cp",
+            0,
+            714,
+            0,
+            "d1d2 c6d4 f2f4"
+          ],
+          [
+            4,
+            "cp",
+            2,
+            1854,
+            0,
+            "b2b3 h7h6 a1b1 g8h7"
+          ],
+          [
+            5,
+            "cp",
+            2,
+            4037,
+            0,
+            "a1b1 a7a6 c3d5 b7b5 d5e3"
+          ],
+          [
+            6,
+            "cp",
+            9,
+            6296,
+            0,
+            "a1b1 h7h6 c3d5 g8h7 d5e3 a8b8"
+          ],
+          [
+            7,
+            "cp",
+            2,
+            11155,
+            0,
+            "a1b1 h7h6 h2h3 a8b8 a2a3 a7a6 b2b4"
+          ],
+          [
+            8,
+            "cp",
+            6,
+            19424,
+            0,
+            "a1b1 b7b6 c3d5 c6e7 d5e3 d8d7 b2b4 c5b4"
+          ],
+          [
+            9,
+            "cp",
+            3,
+            37419,
+            0,
+            "a1b1 a8b8 c3d5 c6d4 b2b4 c5b4 b1b4 d4e6 h2h3"
+          ]
+        ],
+        "best": "bestmove a1b1 ponder a8b8"
+      }
+    },
+    {
+      "root": "phase-2",
+      "round": 1,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 170993481,
+        "last_complete_nps": 231373,
+        "last_complete_ms": 123
+      },
+      "base": {
+        "wall_ns": 219500194,
+        "last_complete_nps": 182429,
+        "last_complete_ms": 156
+      },
+      "trace": {
+        "direct": [
+          2,
+          10
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            6,
+            31,
+            0,
+            "d8b6"
+          ],
+          [
+            2,
+            "cp",
+            5,
+            179,
+            0,
+            "b7b6 b2b3"
+          ],
+          [
+            3,
+            "cp",
+            4,
+            472,
+            0,
+            "g7g6 d1a4 d8b6"
+          ],
+          [
+            4,
+            "cp",
+            6,
+            1028,
+            0,
+            "g7g6 d1a4 d8b6 b2b3"
+          ],
+          [
+            5,
+            "cp",
+            10,
+            3467,
+            0,
+            "d8d7 b2b3 b7b6 h2h3 f8d8"
+          ],
+          [
+            6,
+            "cp",
+            3,
+            4942,
+            0,
+            "d8d7 b2b3 b7b6 d1d2 f8d8 f1d1"
+          ],
+          [
+            7,
+            "cp",
+            10,
+            7126,
+            0,
+            "d8d7 b2b3 b7b6 d1d2 f8d8 f1d1 h7h6"
+          ],
+          [
+            8,
+            "cp",
+            2,
+            15891,
+            0,
+            "d8a5 d1b3 b7b6 f1d1 g7g6 g1f1 f8d8 g2g3"
+          ],
+          [
+            9,
+            "cp",
+            2,
+            28459,
+            0,
+            "g7g6 d1d2 b7b6 f1d1 d8f6 b2b3 f8b8 g2g3 h7h5"
+          ]
+        ],
+        "best": "bestmove g7g6 ponder d1d2"
+      }
+    },
+    {
+      "root": "phase-3",
+      "round": 1,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 229739447,
+        "last_complete_nps": 173859,
+        "last_complete_ms": 214
+      },
+      "fast": {
+        "wall_ns": 181687896,
+        "last_complete_nps": 217578,
+        "last_complete_ms": 171
+      },
+      "trace": {
+        "direct": [
+          3,
+          13
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            9,
+            36,
+            0,
+            "d1g4 g8f8"
+          ],
+          [
+            2,
+            "cp",
+            6,
+            261,
+            0,
+            "d1g4 g8f8 g4f5"
+          ],
+          [
+            3,
+            "cp",
+            18,
+            525,
+            0,
+            "d1g4 g8f8 g4f5 h7h6"
+          ],
+          [
+            4,
+            "cp",
+            12,
+            1670,
+            0,
+            "d1g4 g8f8 g4f5 h7h6 g1f1"
+          ],
+          [
+            5,
+            "cp",
+            13,
+            2757,
+            0,
+            "d1g4 g8f8 g1f1 d8c7 g4g5 c7c2"
+          ],
+          [
+            6,
+            "cp",
+            19,
+            10498,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 a7a6 g2f3 d8c7"
+          ],
+          [
+            7,
+            "cp",
+            19,
+            12480,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 a7a6 g2f3 d8c7"
+          ],
+          [
+            8,
+            "cp",
+            11,
+            20235,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 f8g7 g2f3 d8c7 h2h3"
+          ],
+          [
+            9,
+            "cp",
+            7,
+            37206,
+            0,
+            "d1g4 g8f8 g1g2 h7h6 g4f5 f8g7 h2h3 d8c7 f5g4 g7f8 g4h4 c7c1"
+          ]
+        ],
+        "best": "bestmove d1g4 ponder g8f8"
+      }
+    },
+    {
+      "root": "phase-4",
+      "round": 1,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 183279797,
+        "last_complete_nps": 222411,
+        "last_complete_ms": 119
+      },
+      "base": {
+        "wall_ns": 228901745,
+        "last_complete_nps": 175278,
+        "last_complete_ms": 151
+      },
+      "trace": {
+        "direct": [
+          4,
+          21
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            5,
+            31,
+            0,
+            "f1d1"
+          ],
+          [
+            2,
+            "cp",
+            17,
+            144,
+            0,
+            "f1d1 f8d8"
+          ],
+          [
+            3,
+            "cp",
+            0,
+            524,
+            0,
+            "f2f3 f7f6 a1d1"
+          ],
+          [
+            4,
+            "cp",
+            16,
+            1034,
+            0,
+            "f2f3 f7f6 a1d1 a8d8"
+          ],
+          [
+            5,
+            "cp",
+            -3,
+            2807,
+            0,
+            "f2f3 f7f6 a1d1 a8d8 g1f2"
+          ],
+          [
+            6,
+            "cp",
+            14,
+            4271,
+            0,
+            "f2f3 f7f6 a1d1 a8d8 d1d2 g8f7"
+          ],
+          [
+            7,
+            "cp",
+            -3,
+            10859,
+            0,
+            "g2g3 a8d8 a1d1 f7f6 f2f4 e5f4 g3f4"
+          ],
+          [
+            8,
+            "cp",
+            15,
+            26467,
+            0,
+            "g2g3 a8d8 g1g2 f7f6 h2h4 d8d7 c3d5 b7b6"
+          ]
+        ],
+        "best": "bestmove g2g3 ponder a8d8"
+      }
+    },
+    {
+      "root": "phase-5",
+      "round": 1,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 229822956,
+        "last_complete_nps": 175839,
+        "last_complete_ms": 156
+      },
+      "fast": {
+        "wall_ns": 171237360,
+        "last_complete_nps": 240622,
+        "last_complete_ms": 114
+      },
+      "trace": {
+        "direct": [
+          5,
+          16
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            30,
+            21,
+            0,
+            "f1c1"
+          ],
+          [
+            2,
+            "cp",
+            48,
+            71,
+            0,
+            "f1c1 f8d8"
+          ],
+          [
+            3,
+            "cp",
+            67,
+            323,
+            0,
+            "f1c1 f8b8 c1c7"
+          ],
+          [
+            4,
+            "cp",
+            61,
+            667,
+            0,
+            "f1c1 f7f6 c1c7 f8f7"
+          ],
+          [
+            5,
+            "cp",
+            79,
+            1294,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1"
+          ],
+          [
+            6,
+            "cp",
+            88,
+            2183,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1 a7a5"
+          ],
+          [
+            7,
+            "cp",
+            92,
+            3388,
+            0,
+            "f1c1 f8b8 c1c7 g8f8 g1f1 a7a5 c7d7"
+          ],
+          [
+            8,
+            "cp",
+            68,
+            10874,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 c8a8 a7a6"
+          ],
+          [
+            9,
+            "cp",
+            65,
+            18192,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 e2d2 d6d5 e4d5"
+          ],
+          [
+            10,
+            "cp",
+            65,
+            27431,
+            0,
+            "f1c1 f7f6 g1f1 f8f7 f1e2 f7d7 c1c8 g8f7 e2d2 d6d5 e4d5 d7d5"
+          ]
+        ],
+        "best": "bestmove f1c1 ponder f7f6"
+      }
+    },
+    {
+      "root": "phase-6",
+      "round": 1,
+      "order": [
+        "fast",
+        "base"
+      ],
+      "fast": {
+        "wall_ns": 134206127,
+        "last_complete_nps": 302090,
+        "last_complete_ms": 122
+      },
+      "base": {
+        "wall_ns": 212927447,
+        "last_complete_nps": 188035,
+        "last_complete_ms": 196
+      },
+      "trace": {
+        "direct": [
+          6,
+          84
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            185,
+            18,
+            0,
+            "b4f4 h4g3"
+          ],
+          [
+            2,
+            "cp",
+            171,
+            100,
+            0,
+            "b4f4 h4g3 f4c4"
+          ],
+          [
+            3,
+            "cp",
+            238,
+            220,
+            0,
+            "b4f4 h4g3 f4c4 h5h7"
+          ],
+          [
+            4,
+            "cp",
+            167,
+            651,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6"
+          ],
+          [
+            5,
+            "cp",
+            167,
+            1018,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2"
+          ],
+          [
+            6,
+            "cp",
+            159,
+            3038,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 a6b7 h7h5 b7c6 g2f2"
+          ],
+          [
+            7,
+            "cp",
+            159,
+            6901,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 a6b7 h7h5 b7c6 g2f2"
+          ],
+          [
+            8,
+            "cp",
+            148,
+            14195,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 c4c3 g2f2 e2e4 f2e2 a6b7 h7h5"
+          ],
+          [
+            9,
+            "cp",
+            114,
+            36855,
+            0,
+            "b4f4 h4g3 f4c4 h5h7 a5a6 g3g2 c4c3 g2f1 a6b7 h7h5 c3b3 h5c5 e2e4"
+          ]
+        ],
+        "best": "bestmove b4f4 ponder h4g3"
+      }
+    },
+    {
+      "root": "phase-7",
+      "round": 1,
+      "order": [
+        "base",
+        "fast"
+      ],
+      "base": {
+        "wall_ns": 204467411,
+        "last_complete_nps": 194435,
+        "last_complete_ms": 177
+      },
+      "fast": {
+        "wall_ns": 150889819,
+        "last_complete_nps": 262709,
+        "last_complete_ms": 131
+      },
+      "trace": {
+        "direct": [
+          7,
+          59
+        ],
+        "depths": [
+          [
+            1,
+            "cp",
+            19,
+            128,
+            0,
+            "d3e2 e6d7"
+          ],
+          [
+            2,
+            "cp",
+            34,
+            356,
+            0,
+            "d3d2 h3h2 d2e3 e6d7"
+          ],
+          [
+            3,
+            "cp",
+            17,
+            919,
+            0,
+            "d3c2 e6d7 b1b3 h3h4"
+          ],
+          [
+            4,
+            "cp",
+            21,
+            1389,
+            0,
+            "d3c2 e6d7 b1b3 h3h2 c2c3 h2h3 c3b2"
+          ],
+          [
+            5,
+            "cp",
+            22,
+            2173,
+            0,
+            "d3c2 e6d7 b4b5 d7c7 b1b3 h3h4"
+          ],
+          [
+            6,
+            "cp",
+            13,
+            7784,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 a1a5 h4d4 a5a7 d7d6 c2c3"
+          ],
+          [
+            7,
+            "cp",
+            13,
+            10488,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 a1a5 h4d4 a5a7 d7d6 c2c3"
+          ],
+          [
+            8,
+            "cp",
+            7,
+            20534,
+            0,
+            "d3e2 e6d7 b4b5 d7c7 b5b6 c7b7 b1b5 h3h6 e2f3 h6b6"
+          ],
+          [
+            9,
+            "cp",
+            6,
+            34415,
+            0,
+            "d3c2 e6d7 b1a1 h3h4 c2b3 h4d4 b3a4 d4c4 a1h1 c4c8"
+          ]
+        ],
+        "best": "bestmove d3c2 ponder e6d7"
+      }
+    }
+  ],
+  "nodes_requested": 40000,
+  "rounds": 2,
+  "summary": {
+    "pairs": 16,
+    "speedup": 1.337008669663389,
+    "descriptive_95pct_root_bootstrap": [
+      1.2877412862534188,
+      1.411682783927559
+    ],
+    "median_pair_speedup": 1.3203188247386373,
+    "by_root": {
+      "phase-0": 1.3203344547842526,
+      "phase-1": 1.3138177565736007,
+      "phase-2": 1.298920801911632,
+      "phase-3": 1.283898220017077,
+      "phase-4": 1.2363257404802679,
+      "phase-5": 1.3517717706957864,
+      "phase-6": 1.608361972191531,
+      "phase-7": 1.3581564192766664
+    }
+  }
+}
