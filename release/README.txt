@@ -1,4 +1,4 @@
-machete 0.6.3
+machete 0.6.5
 =============
 
 A UCI chess engine written in Mach (https://github.com/briar-systems/mach),
@@ -39,6 +39,14 @@ Options:
             the king taking its own rook, as Chess960 GUIs expect.
 
 Not supported yet: opening books.
+
+
+What changed since 0.6.3
+------------------------
+p14: the d342e14 search with the phase3 network trained on 6.18 billion
+positions (format 5, SCReLU, 1,024 wide). Against the w40 kb16-h1536 network
+on 0.6.4a, phase3 scored +24.01 +/- 9.00 Elo over 1,768 games at 8+0.08
+(332 wins, 210 losses, 1,226 draws; SPRT [0,5] passed at LLR +2.97).
 
 
 What changed since 0.6.2
