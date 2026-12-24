@@ -370,6 +370,7 @@ pub fun loop(exe: str) i64 {
             print.println("option name Ponder type check default false");
             # the SSE2 kernels on a CPU with AVX2, for timing the two; results are identical
             print.println("option name Avx2 type check default true");
+            print.println("option name Avx512 type check default true");
             print.println("option name OrderingStats type check default false");
             print.println("option name UCI_Chess960 type check default false");
             print.println("option name SyzygyPath type string default <empty>");
@@ -511,6 +512,9 @@ pub fun loop(exe: str) i64 {
             }
             or (t.count >= 5 && str_equals(t.item[2], "Avx2")) {
                 nn.allow_avx2(str_equals(t.item[4], "true"));
+            }
+            or (t.count >= 5 && str_equals(t.item[2], "Avx512")) {
+                nn.allow_avx512(str_equals(t.item[4], "true"));
             }
             or (t.count >= 5 && str_equals(t.item[2], "Hash")) {
                 # between searches only: the search threads use the table

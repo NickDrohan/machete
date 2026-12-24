@@ -207,9 +207,9 @@ rec Cached {
 rec RowDelta {
     insertions: [64]i64;
     removals:   [64]i64;
-    # the same rows as pointers, for the kernel that takes them all at once
-    added:   [64]*i16;
-    removed: [64]*i16;
+    # the same rows as pointers, for the kernel that takes them all at once (2 halves for dual refresh)
+    added:   [2][64]*i16;
+    removed: [2][64]*i16;
 }
 
 val READINGS: i64 = KING_BUCKETS * 2;
@@ -436,12 +436,16 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
         if (parent.ready[0] != 0 && parent.ready[1] != 0) {
             val count: i64 = a.count;
             if (count == 2 && a.plus[0] == 0 && a.plus[1] != 0) {
-                val v0: i64 = parent.king[0];
-                val v1: i64 = parent.king[1];
-                val p0: u8  = a.piece[0];
-                val q0: i64 = a.square[0];
-                val p1: u8  = a.piece[1];
-                val q1: i64 = a.square[1];
+                val v0:    i64  = parent.king[0];
+                val v1:    i64  = parent.king[1];
+                val p0:    i64  = a.piece[0]::i64;
+                val q0:    i64  = a.square[0];
+                val p1:    i64  = a.piece[1]::i64;
+                val q1:    i64  = a.square[1];
+                val base0: *i16 = ?FEATURE_WEIGHTS[(v0 >> 1) * INPUTS * HIDDEN];
+                val base1: *i16 = ?FEATURE_WEIGHTS[(v1 >> 1) * INPUTS * HIDDEN];
+                val fl0:   i64  = (v0 & 1) * 7;
+                val fl1:   i64  = 56 ^ ((v1 & 1) * 7);
                 a.king[0]  = v0;
                 a.king[1]  = v1;
                 a.ready[0] = 1;
@@ -449,27 +453,33 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
                 var dctx: fused.DualStepCtx = fused.DualStepCtx{
                     to0: ?a.v[0][0],
                     fr0: ?parent.v[0][0],
-                    a0:  ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN],
-                    s0:  ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN],
+                    a0:  ?base0[(p1 * 64 + (q1 ^ fl0)) * HIDDEN],
+                    s0:  ?base0[(p0 * 64 + (q0 ^ fl0)) * HIDDEN],
                     w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
                     to1: ?a.v[1][0],
                     fr1: ?parent.v[1][0],
-                    a1:  ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN],
-                    s1:  ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN],
+                    a1:  ?base1[(SWAPPED[p1] * 64 + (q1 ^ fl1)) * HIDDEN],
+                    s1:  ?base1[(SWAPPED[p0] * 64 + (q0 ^ fl1)) * HIDDEN],
                     w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
                 };
-                val total: i64 = fused.step_score_pair_avx2(?dctx);
+                var total: i64 = 0;
+                if (AVX512) { total = fused.step_score_pair_avx512(?dctx); }
+                or          { total = fused.step_score_pair_avx2(?dctx); }
                 ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
             }
             or (count == 3 && a.plus[0] == 0 && a.plus[1] == 0 && a.plus[2] != 0) {
-                val v0: i64 = parent.king[0];
-                val v1: i64 = parent.king[1];
-                val p0: u8  = a.piece[0];
-                val q0: i64 = a.square[0];
-                val p1: u8  = a.piece[1];
-                val q1: i64 = a.square[1];
-                val p2: u8  = a.piece[2];
-                val q2: i64 = a.square[2];
+                val v0:    i64  = parent.king[0];
+                val v1:    i64  = parent.king[1];
+                val p0:    i64  = a.piece[0]::i64;
+                val q0:    i64  = a.square[0];
+                val p1:    i64  = a.piece[1]::i64;
+                val q1:    i64  = a.square[1];
+                val p2:    i64  = a.piece[2]::i64;
+                val q2:    i64  = a.square[2];
+                val base0: *i16 = ?FEATURE_WEIGHTS[(v0 >> 1) * INPUTS * HIDDEN];
+                val base1: *i16 = ?FEATURE_WEIGHTS[(v1 >> 1) * INPUTS * HIDDEN];
+                val fl0:   i64  = (v0 & 1) * 7;
+                val fl1:   i64  = 56 ^ ((v1 & 1) * 7);
                 a.king[0]  = v0;
                 a.king[1]  = v1;
                 a.ready[0] = 1;
@@ -477,20 +487,78 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
                 var dctx: fused.DualStepCtx = fused.DualStepCtx{
                     to0: ?a.v[0][0],
                     fr0: ?parent.v[0][0],
-                    a0:  ?FEATURE_WEIGHTS[index(0, v0, p2, q2) * HIDDEN],
-                    s0:  ?FEATURE_WEIGHTS[index(0, v0, p0, q0) * HIDDEN],
-                    s0b: ?FEATURE_WEIGHTS[index(0, v0, p1, q1) * HIDDEN],
+                    a0:  ?base0[(p2 * 64 + (q2 ^ fl0)) * HIDDEN],
+                    s0:  ?base0[(p0 * 64 + (q0 ^ fl0)) * HIDDEN],
+                    s0b: ?base0[(p1 * 64 + (q1 ^ fl0)) * HIDDEN],
                     w0:  ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
                     to1: ?a.v[1][0],
                     fr1: ?parent.v[1][0],
-                    a1:  ?FEATURE_WEIGHTS[index(1, v1, p2, q2) * HIDDEN],
-                    s1:  ?FEATURE_WEIGHTS[index(1, v1, p0, q0) * HIDDEN],
-                    s1b: ?FEATURE_WEIGHTS[index(1, v1, p1, q1) * HIDDEN],
+                    a1:  ?base1[(SWAPPED[p2] * 64 + (q2 ^ fl1)) * HIDDEN],
+                    s1:  ?base1[(SWAPPED[p0] * 64 + (q0 ^ fl1)) * HIDDEN],
+                    s1b: ?base1[(SWAPPED[p1] * 64 + (q1 ^ fl1)) * HIDDEN],
                     w1:  ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
                 };
-                val total: i64 = fused.capture_score_pair_avx2(?dctx);
+                var total: i64 = 0;
+                if (AVX512) { total = fused.capture_score_pair_avx512(?dctx); }
+                or          { total = fused.capture_score_pair_avx2(?dctx); }
                 ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
             }
+        }
+    }
+
+    # Fast path: both halves already materialised (e.g. null moves) -> single pair readout.
+    if (a.ready[0] != 0 && a.ready[1] != 0) {
+        val w0: *i16 = ?OUTPUT_WEIGHTS[out_base + us * HIDDEN];
+        val w1: *i16 = ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN];
+        var total: i64 = 0;
+        if (AVX512) { total = fused.score_pair_avx512(?a.v[0][0], w0, ?a.v[1][0], w1); }
+        or          { total = fused.score_pair_avx2(?a.v[0][0], w0, ?a.v[1][0], w1); }
+        ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
+    }
+
+    # Fast path (~86% of Finny refreshes): both halves cross a phase boundary (or root) ->
+    # share owner/phase lookup and run both halves in one fused pair refresh (one reduction, one vzeroupper).
+    if (a.ready[0] == 0 && a.ready[1] == 0 && ((a.refresh[0] != 0 && a.refresh[1] != 0) || top == 0)) {
+        val id: i64 = owner(accs);
+        if (id >= 0) {
+            val ph:    i64       = phase(men, (pieces[4] | pieces[10]) != 0) * 32;
+            val o0:    i64       = ph + orient(0, bb.lsb(pieces[5]));
+            val o1:    i64       = ph + orient(1, bb.lsb(pieces[11]));
+            val delta: *RowDelta = ?DELTAS[id];
+            val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
+            val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+            var na0:   i64       = 0;
+            var nr0:   i64       = 0;
+            var na1:   i64       = 0;
+            var nr1:   i64       = 0;
+            collect_refresh_ptrs(k0, 0, o0, pieces, ?delta.added[0][0], ?delta.removed[0][0], ?na0, ?nr0);
+            collect_refresh_ptrs(k1, 1, o1, pieces, ?delta.added[1][0], ?delta.removed[1][0], ?na1, ?nr1);
+            a.king[0]    = o0;
+            a.king[1]    = o1;
+            a.ready[0]   = 1;
+            a.ready[1]   = 1;
+            a.refresh[0] = 0;
+            a.refresh[1] = 0;
+            var rctx: fused.RefreshPairCtx = fused.RefreshPairCtx{
+                kept0: ?k0.v[0],
+                to0:   ?a.v[0][0],
+                adds0: ?delta.added[0][0],
+                na0:   na0,
+                subs0: ?delta.removed[0][0],
+                ns0:   nr0,
+                w0:    ?OUTPUT_WEIGHTS[out_base + us * HIDDEN],
+                kept1: ?k1.v[0],
+                to1:   ?a.v[1][0],
+                adds1: ?delta.added[1][0],
+                na1:   na1,
+                subs1: ?delta.removed[1][0],
+                ns1:   nr1,
+                w1:    ?OUTPUT_WEIGHTS[out_base + (us ^ 1) * HIDDEN]
+            };
+            var total: i64 = 0;
+            if (AVX512) { total = fused.refresh_score_pair_avx512(?rctx); }
+            or          { total = fused.refresh_score_pair_avx2(?rctx); }
+            ret (total * 256 + OUTPUT_BIAS[b]::i64) * SCALE / (QA * QA * QO);
         }
     }
 
@@ -507,7 +575,10 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
 
 fun evaluate_half(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side: i64, weights: *i16) i64 {
     val a: *Acc = ?accs[top];
-    if (a.ready[side] != 0) { ret fused.score_avx2(?a.v[side][0], weights); }
+    if (a.ready[side] != 0) {
+        if (AVX512) { ret fused.score_avx512(?a.v[side][0], weights); }
+        ret fused.score_avx2(?a.v[side][0], weights);
+    }
     var first:   i64  = top;
     var crossed: bool = false;
     for (first > 0 && accs[first].ready[side] == 0) {
@@ -541,8 +612,12 @@ fun last_step(child: *Acc, parent: *Acc, side: i64, weights: *i16) i64 {
     val add:  *i16 = ?FEATURE_WEIGHTS[index(side, view, child.piece[last], child.square[last]) * HIDDEN];
     child.king[side]  = view;
     child.ready[side] = 1;
-    if (last == 1) { ret fused.step_score_avx2(to, from, add, sub, weights); }
+    if (last == 1) {
+        if (AVX512) { ret fused.step_score_avx512(to, from, add, sub, weights); }
+        ret fused.step_score_avx2(to, from, add, sub, weights);
+    }
     val sub2: *i16 = ?FEATURE_WEIGHTS[index(side, view, child.piece[1], child.square[1]) * HIDDEN];
+    if (AVX512) { ret fused.capture_score_avx512(to, from, add, sub, sub2, weights); }
     ret fused.capture_score_avx2(to, from, add, sub, sub2, weights);
 }
 
@@ -671,6 +746,55 @@ fun refresh_side(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
     val unread: i64 = refresh_half(accs, top, side, o, board, pieces, nil);
 }
 
+# Zero-branch Finny cache diff for AVX2/AVX-512: separates add/remove bitmasks, hoists bank/row base and flip.
+#[param("kept", "mut")]
+#[param("pieces", "ref")]
+#[param("added", "mut")]
+#[param("removed", "mut")]
+fun collect_refresh_ptrs(kept: *Cached, side: i64, o: i64, pieces: *u64, added: **i16, removed: **i16, out_adds: *i64, out_subs: *i64) {
+    if (kept.valid == 0) {
+        copy_values(?kept.v[0], ?FEATURE_BIAS[0]);
+        var z: i64 = 0;
+        for (z < 12) {
+            kept.pieces[z] = 0;
+            z              = z + 1;
+        }
+        kept.valid = 1;
+    }
+    val bank_base: *i16 = ?FEATURE_WEIGHTS[(o >> 1) * INPUTS * HIDDEN];
+    val sq_flip:   i64  = (side * 56) ^ ((o & 1) * 7);
+    var inserts:   i64  = 0;
+    var removes:   i64  = 0;
+    var pc:        i64  = 0;
+    for (pc < 12) {
+        val now: u64 = pieces[pc];
+        val old: u64 = kept.pieces[pc];
+        if (now != old) {
+            kept.pieces[pc] = now;
+            var pc_row: i64 = pc;
+            if (side == 1) { pc_row = SWAPPED[pc]; }
+            val row_base: *i16 = ?bank_base[pc_row * 64 * HIDDEN];
+            var add_b: u64 = now & ~old;
+            for (add_b != 0) {
+                val sq: i64 = bb.lsb(add_b);
+                added[inserts] = ?row_base[(sq ^ sq_flip) * HIDDEN];
+                inserts        = inserts + 1;
+                add_b          = add_b & (add_b - 1);
+            }
+            var rem_b: u64 = old & ~now;
+            for (rem_b != 0) {
+                val sq: i64 = bb.lsb(rem_b);
+                removed[removes] = ?row_base[(sq ^ sq_flip) * HIDDEN];
+                removes          = removes + 1;
+                rem_b            = rem_b & (rem_b - 1);
+            }
+        }
+        pc = pc + 1;
+    }
+    @out_adds = inserts;
+    @out_subs = removes;
+}
+
 # the same, and with output `weights` (AVX2 and SCReLU only) also the half's readout, in one sweep
 fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u64, weights: *i16) i64 {
     val a:  *Acc = ?accs[top];
@@ -678,13 +802,28 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
     if (id < 0 || ROLES) {
         # Local scratch stacks remain a full board-from-bias oracle.
         rebuild_side(a, side, o, board, 0);
-        if (weights != nil) { ret fused.score_avx2(?a.v[side][0], weights); }
+        if (weights != nil) {
+            if (AVX512) { ret fused.score_avx512(?a.v[side][0], weights); }
+            ret fused.score_avx2(?a.v[side][0], weights);
+        }
         ret 0;
     }
     val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
     val into:  *i16      = ?kept.v[0];
     val delta: *RowDelta = ?DELTAS[id];
-    var pc:    i64       = 0;
+
+    if (weights != nil) {
+        var inserts: i64 = 0;
+        var removes: i64 = 0;
+        collect_refresh_ptrs(kept, side, o, pieces, ?delta.added[0][0], ?delta.removed[0][0], ?inserts, ?removes);
+        a.king[side]    = o;
+        a.ready[side]   = 1;
+        a.refresh[side] = 0;
+        if (AVX512) { ret fused.refresh_score_avx512(into, ?a.v[side][0], ?delta.added[0][0], inserts, ?delta.removed[0][0], removes, weights); }
+        ret fused.refresh_score_avx2(into, ?a.v[side][0], ?delta.added[0][0], inserts, ?delta.removed[0][0], removes, weights);
+    }
+
+    var pc: i64 = 0;
     if (kept.valid == 0) {
         copy_values(into, ?FEATURE_BIAS[0]);
         for (pc < 12) {
@@ -707,12 +846,10 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
                 val base: i64 = index(side, o, pc::u8, sq) * HIDDEN;
                 if ((now & bb.bit(sq)) != 0) {
                     delta.insertions[inserts] = base;
-                    delta.added[inserts]      = ?FEATURE_WEIGHTS[base];
                     inserts                   = inserts + 1;
                 }
                 or {
                     delta.removals[removes] = base;
-                    delta.removed[removes]  = ?FEATURE_WEIGHTS[base];
                     removes                 = removes + 1;
                 }
                 changed = changed & (changed - 1);
@@ -724,9 +861,6 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
     a.king[side]    = o;
     a.ready[side]   = 1;
     a.refresh[side] = 0;
-    if (weights != nil) {
-        ret fused.refresh_score_avx2(into, ?a.v[side][0], ?delta.added[0], inserts, ?delta.removed[0], removes, weights);
-    }
 
     # Each carry kernel loads one vector before writing its own destination
     # lanes. It is safe for the source and destination accumulator to alias.
@@ -811,14 +945,22 @@ pub fun reset(a: *Acc, white_king: i64, black_king: i64) {
 # for bit the same (tests below hold each kernel to its portable loop).
 # Set by load from kernels.detect_avx2.
 pub var AVX2: bool = false;
+pub var AVX512: bool = false;
 
 # the UCI option Avx2: false keeps the SSE2 kernels on a CPU that has AVX2,
 # so the two can be timed in one binary on one search tree
 pub var ALLOW_AVX2: bool = true;
+pub var ALLOW_AVX512: bool = true;
 
 pub fun allow_avx2(on: bool) {
     ALLOW_AVX2 = on;
     AVX2       = on && kernels.detect_avx2();
+    AVX512     = on && ALLOW_AVX512 && kernels.detect_avx512_vnni();
+}
+
+pub fun allow_avx512(on: bool) {
+    ALLOW_AVX512 = on;
+    AVX512       = ALLOW_AVX2 && on && kernels.detect_avx512_vnni();
 }
 
 # which accumulator code runs, for the engine's info line
@@ -897,11 +1039,13 @@ fun carry_fused(child: *Acc, parent: *Acc, side: i64) bool {
     val to:   *i16 = ?child.v[side][0];
     val from: *i16 = ?parent.v[side][0];
     if (last == 1) {
-        kernels.carry_add_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]);
+        if (AVX512) { kernels.carry_add_sub_avx512(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]); }
+        or          { kernels.carry_add_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub]); }
     }
     or {
         val sub2: i64 = index(side, view, child.piece[1], child.square[1]) * HIDDEN;
-        kernels.carry_add_sub_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]);
+        if (AVX512) { kernels.carry_add_sub_sub_avx512(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]); }
+        or          { kernels.carry_add_sub_sub_avx2(to, from, ?FEATURE_WEIGHTS[add], ?FEATURE_WEIGHTS[sub], ?FEATURE_WEIGHTS[sub2]); }
     }
     ret true;
 }
@@ -1162,6 +1306,7 @@ pub fun load(path: str) bool {
     val shut: err[io_error.Error] = fs.close(?f);
     loaded = ok;
     AVX2   = ALLOW_AVX2 && kernels.detect_avx2();
+    AVX512 = ALLOW_AVX2 && ALLOW_AVX512 && kernels.detect_avx512_vnni();
     ret ok;
 }
 
@@ -1534,11 +1679,14 @@ pub fun from_scratch(board: *u8, pieces: *u64, men: i64, side: u8) i64 {
     var a:    Acc;
     val bank: i64  = phase(men, (pieces[4] | pieces[10]) != 0);
     val fast: bool = AVX2;
-    AVX2 = false;
+    val f512: bool = AVX512;
+    AVX2   = false;
+    AVX512 = false;
     rebuild_side(?a, 0, bank * 32 + orient(0, bb.lsb(pieces[5])), board, 0);
     rebuild_side(?a, 1, bank * 32 + orient(1, bb.lsb(pieces[11])), board, 0);
     val score: i64 = output(?a, side, men);
-    AVX2 = fast;
+    AVX2   = fast;
+    AVX512 = f512;
     ret score;
 }
 
