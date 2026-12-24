@@ -42,6 +42,8 @@ Repeat with a new output folder and `--nodes 40000` in place of the base and inc
 | How often does a new king or material bank force refresh? | [position.mach](../../src/position.mach), [eval.mach](../../src/eval.mach), refresh_side and its bitboard differences |
 | What is the cost of moving 4 KiB per feature row? | [kernels.mach](../../src/kernels.mach), column updates, carries and SCReLU output |
 
-The shipped build caches each perspective and applies the changed piece columns in pairs. A later experimental cache checked the side and 12 bitboards before reusing a raw NNUE score. It measured a 1.025× fixed-work ratio on an Intel Mac over 32 comparisons. That small effect does not close the speed gap. A separate half-width readout fit lost 7 wins to 90 losses with 31 draws against P14. Neither experiment is enabled here.
+**Update:** the branch after 0.7.0 searches the same trees about a third faster on an Intel Core i5-8500B. [SPEED.md](SPEED.md) has the measurements, what each step is worth, and the ideas that lost.
+
+The 0.7.0 build caches each perspective and applies the changed piece columns in pairs. A later experimental cache checked the side and 12 bitboards before reusing a raw NNUE score. It measured a 1.025× fixed-work ratio on an Intel Mac over 32 comparisons. That small effect does not close the speed gap. A separate half-width readout fit lost 7 wins to 90 losses with 31 draws against P14. Neither experiment is enabled here.
 
 A useful contribution includes the exact commit, Mach version, CPU model, affinity, compiler profile, network digest, hash size, root-level measurements, parity report and paired game results. For cache changes, cover reloads, separate worker stacks, transpositions, en passant, promotions, castling and both sides crossing a mirror boundary. Report the extra memory per worker.
