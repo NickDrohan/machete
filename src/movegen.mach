@@ -28,34 +28,42 @@ pub rec MoveList {
     moves: [256]Move;
 }
 
+#[inline("always")]
 fun add(list: *MoveList, m: Move) {
-    list.moves[list.count] = m;
-    list.count             = list.count + 1;
+    val n: i64 = list.count;
+    list.moves[n] = m;
+    list.count    = n + 1;
 }
 
-fun add_pawn(list: *MoveList, from: i64, to: i64, capture: bool) {
+#[inline("always")]
+fun add_pawn_at(moves: *Move, n: i64, from: i64, to: i64, capture: bool) i64 {
     val last_rank: i64 = bb.rank_of(to);
     if (last_rank == 7 || last_rank == 0) {
         var base: u32 = mv.PROMO;
         if (capture) { base = mv.PROMO_CAPTURE; }
-        add(list, mv.make(from, to, base + 3));
-        add(list, mv.make(from, to, base));
-        add(list, mv.make(from, to, base + 2));
-        add(list, mv.make(from, to, base + 1));
-        ret;
+        moves[n]     = mv.make(from, to, base + 3);
+        moves[n + 1] = mv.make(from, to, base);
+        moves[n + 2] = mv.make(from, to, base + 2);
+        moves[n + 3] = mv.make(from, to, base + 1);
+        ret n + 4;
     }
-    if (capture) { add(list, mv.make(from, to, mv.CAPTURE)); }
-    or           { add(list, mv.make(from, to, mv.QUIET)); }
+    if (capture) { moves[n] = mv.make(from, to, mv.CAPTURE); }
+    or           { moves[n] = mv.make(from, to, mv.QUIET); }
+    ret n + 1;
 }
 
-fun add_targets(list: *MoveList, from: i64, targets: u64, enemy: u64) {
+#[inline("always")]
+fun add_targets_at(moves: *Move, n_in: i64, from: i64, targets: u64, enemy: u64) i64 {
     var t: u64 = targets;
+    var n: i64 = n_in;
     for (t != 0) {
         val to: i64 = bb.lsb(t);
-        if (bb.has(enemy, to)) { add(list, mv.make(from, to, mv.CAPTURE)); }
-        or                     { add(list, mv.make(from, to, mv.QUIET)); }
+        if (bb.has(enemy, to)) { moves[n] = mv.make(from, to, mv.CAPTURE); }
+        or                     { moves[n] = mv.make(from, to, mv.QUIET); }
+        n = n + 1;
         t = t & (t - 1);
     }
+    ret n;
 }
 
 # the squares from a to b on one rank, both ends included
@@ -116,14 +124,17 @@ fun add_castling(p: *Position, list: *MoveList, us: u8) {
 # p:             position to move in
 # list:          receives the moves, replacing its contents
 # tactical_only: restrict to captures, en passant and promotions (for quiescence)
+#[param("p", "ref")]
+#[param("list", "apart")]
 pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
-    list.count = 0;
-    val us:     u8  = p.side;
-    val them:   u8  = us ^ 1;
-    val own:    u64 = p.occ[us];
-    val enemy:  u64 = p.occ[them];
-    val occ:    u64 = own | enemy;
-    var target: u64 = ~own;
+    val moves:  *Move = ?list.moves[0];
+    var count:  i64   = 0;
+    val us:     u8    = p.side;
+    val them:   u8    = us ^ 1;
+    val own:    u64   = p.occ[us];
+    val enemy:  u64   = p.occ[them];
+    val occ:    u64   = own | enemy;
+    var target: u64   = ~own;
     if (tactical_only) { target = enemy; }
 
     var forward:    i64 = 8;
@@ -139,18 +150,20 @@ pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
         val to:       i64  = from + forward;
         val promotes: bool = bb.rank_of(to) == 7 || bb.rank_of(to) == 0;
         if (p.board[to] == pos.EMPTY && (!tactical_only || promotes)) {
-            add_pawn(list, from, to, false);
+            count = add_pawn_at(moves, count, from, to, false);
             if (!tactical_only && bb.has(start_rank, from) && p.board[to + forward] == pos.EMPTY) {
-                add(list, mv.make(from, to + forward, mv.DOUBLE_PUSH));
+                moves[count] = mv.make(from, to + forward, mv.DOUBLE_PUSH);
+                count        = count + 1;
             }
         }
         var hits: u64 = attacks.PAWN[us][from] & enemy;
         for (hits != 0) {
-            add_pawn(list, from, bb.lsb(hits), true);
-            hits = hits & (hits - 1);
+            count = add_pawn_at(moves, count, from, bb.lsb(hits), true);
+            hits  = hits & (hits - 1);
         }
         if (p.ep != pos.NO_SQ && bb.has(attacks.PAWN[us][from], p.ep)) {
-            add(list, mv.make(from, p.ep, mv.EP_CAPTURE));
+            moves[count] = mv.make(from, p.ep, mv.EP_CAPTURE);
+            count        = count + 1;
         }
         pawns = pawns & (pawns - 1);
     }
@@ -158,27 +171,28 @@ pub fun generate(p: *Position, list: *MoveList, tactical_only: bool) {
     var knights: u64 = p.pieces[pos.code(us, pos.KNIGHT)];
     for (knights != 0) {
         val from: i64 = bb.lsb(knights);
-        add_targets(list, from, attacks.KNIGHT[from] & target, enemy);
+        count   = add_targets_at(moves, count, from, attacks.KNIGHT[from] & target, enemy);
         knights = knights & (knights - 1);
     }
 
     var diagonal: u64 = p.pieces[pos.code(us, pos.BISHOP)] | p.pieces[pos.code(us, pos.QUEEN)];
     for (diagonal != 0) {
         val from: i64 = bb.lsb(diagonal);
-        add_targets(list, from, magic.bishop(from, occ) & target, enemy);
+        count    = add_targets_at(moves, count, from, magic.bishop(from, occ) & target, enemy);
         diagonal = diagonal & (diagonal - 1);
     }
 
     var straight: u64 = p.pieces[pos.code(us, pos.ROOK)] | p.pieces[pos.code(us, pos.QUEEN)];
     for (straight != 0) {
         val from: i64 = bb.lsb(straight);
-        add_targets(list, from, magic.rook(from, occ) & target, enemy);
+        count    = add_targets_at(moves, count, from, magic.rook(from, occ) & target, enemy);
         straight = straight & (straight - 1);
     }
 
     val king: i64 = pos.king_square(p, us);
-    add_targets(list, king, attacks.KING[king] & target, enemy);
-    if (!tactical_only) { add_castling(p, list, us); }
+    count      = add_targets_at(moves, count, king, attacks.KING[king] & target, enemy);
+    list.count = count;
+    if (!tactical_only && p.castling != 0) { add_castling(p, list, us); }
 }
 
 # every legal move
