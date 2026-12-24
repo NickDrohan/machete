@@ -827,7 +827,7 @@ fun is_draw_fifty(p: *Position) bool {
 #[inline("always")]
 fun is_draw(p: *Position, ply: i64) bool {
     if (p.halfmove >= 4) {
-        if (p.halfmove >= 100)            { ret is_draw_fifty(p); }
+        if (p.halfmove >= 100)             { ret is_draw_fifty(p); }
         if (pos.search_repetition(p, ply)) { ret true; }
     }
     if (bb.count(pos.all(p)) == 3 && pawn_distance(p) == 0) { ret true; }

@@ -252,7 +252,7 @@ pub fun evaluate(p: *Position) i64 {
         nn.keep_output(p.key, output);
     }
     if (p.occ[0] == p.pieces[5] || p.occ[1] == p.pieces[11]) { output = output + mop_up(p); }
-    if (PASSER_BONUS != 0)                                    { output = output + passers(p); }
+    if (PASSER_BONUS != 0)                                   { output = output + passers(p); }
     ret output;
 }
 

@@ -17,18 +17,18 @@
 # Every kernel here gives bit for bit what the portable loops give; nnue.mach's tests hold them to that.
 
 pub rec DualStepCtx {
-    to0:  *i16;  # 0
-    fr0:  *i16;  # 8
-    a0:   *i16;  # 16
-    s0:   *i16;  # 24
-    s0b:  *i16;  # 32
-    w0:   *i16;  # 40
-    to1:  *i16;  # 48
-    fr1:  *i16;  # 56
-    a1:   *i16;  # 64
-    s1:   *i16;  # 72
-    s1b:  *i16;  # 80
-    w1:   *i16;  # 88
+    to0: *i16;  # 0
+    fr0: *i16;  # 8
+    a0:  *i16;  # 16
+    s0:  *i16;  # 24
+    s0b: *i16;  # 32
+    w0:  *i16;  # 40
+    to1: *i16;  # 48
+    fr1: *i16;  # 56
+    a1:  *i16;  # 64
+    s1:  *i16;  # 72
+    s1b: *i16;  # 80
+    w1:  *i16;  # 88
 }
 
 # Both halves for a quiet move or promotion in one call, one horizontal reduction, and one vzeroupper.

@@ -1461,7 +1461,7 @@ test fused_dual_step_sweeps_match_the_plain_loops {
     var rows:  [6][HIDDEN]i16;
     var want0: [HIDDEN]i16;
     var want1: [HIDDEN]i16;
-    var round: i64 = 0;
+    var round: i64     = 0;
     for (round < 80) {
         val wide: bool = round % 2 == 0;
         var i:    i64  = 0;

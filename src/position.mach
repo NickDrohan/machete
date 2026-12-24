@@ -98,7 +98,7 @@ pub var Z_EP:     [8]u64;
 
 # the squares strictly between two squares on one rank, file or diagonal,
 # and nothing for two squares on no common line
-var BETWEEN: [64][64]u64;
+var     BETWEEN:     [64][64]u64;
 #[align(64)]
 pub var ROOK_RAYS:   [64]u64;
 #[align(64)]
