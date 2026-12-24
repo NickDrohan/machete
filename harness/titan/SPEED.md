@@ -10,11 +10,33 @@ The same search, faster: on every position and at every node limit tried, the re
 |---|---|---|---:|---:|---:|---:|
 | Intel Core i5-8500B, macOS | AVX2 | 100,000 nodes, 5 rounds | 817,488 nodes/s | 1,103,958 nodes/s | **1.352** (1.267 to 1.443) | 16/16 |
 | Intel Core i5-8500B, macOS | SSE2 | 60,000 nodes, 2 rounds | 214,881 nodes/s | 274,970 nodes/s | **1.284** (1.120 to 1.556) | 16/16 |
-| Intel Core i5-8500B, macOS | AVX2, 6 threads | 1,000,000 nodes, 1 round | 1,502,697 nodes/s | 1,981,291 nodes/s | 1.32 by total nodes | not comparable |
+| Intel Core i5-8500B, macOS | AVX2, 6 threads | 100,000 nodes a main thread, 2 rounds | 4,816,153 nodes/s | 6,376,213 nodes/s | **1.315** (1.169 to 1.636) | not comparable |
+| Threadripper 2920X, Windows | AVX2 | 100,000 nodes, 4 rounds | 666,792 nodes/s | 916,206 nodes/s | **1.376** (1.246 to 1.506) | 16/16 |
 
-One search thread, 64 MiB hash (256 MiB with 6 threads), release profile, Mach 8.24.3, std 10.20.1, no affinity on macOS. Ratios are the geometric mean over sixteen positions of the fastest round of each; the brackets are the lowest and highest position. The network is checkpoint 36, SHA-256 `dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328`. The released macOS binary is SHA-256 `c5f634d8b1fcfa19c2b05453700df2b3a5e9220bb113ec8c5c07a59d464d1eb2`, this branch's `a836fdbec8e9fc59cd1bd252e5abfc07b364f8942e35da8f50fa0d7dd4bd11f6`. With several threads no search repeats, so that row counts work and proves nothing about agreement; its spread by position is wide (0.75 to 3.49).
+One search thread, 64 MiB hash (256 MiB with 6 threads), release profile, Mach 8.24.3, std 10.20.1, no affinity on macOS. Ratios are the geometric mean over sixteen positions of the fastest round of each; the brackets are the lowest and highest position. The network is checkpoint 36, SHA-256 `dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328`. The released macOS binary is SHA-256 `c5f634d8b1fcfa19c2b05453700df2b3a5e9220bb113ec8c5c07a59d464d1eb2`, this branch's `a836fdbec8e9fc59cd1bd252e5abfc07b364f8942e35da8f50fa0d7dd4bd11f6`. With several threads no search repeats, so that row counts work and proves nothing about agreement. The Threadripper run was made between two of the bot's games on a desktop in use, so trust its ratio and not its nodes/s.
 
-<!-- match -->
+### On the clock
+
+This branch against the released 0.7.0, both with Titan: 600 games, 300 openings with colours reversed, 4 seconds plus 40 ms a move, one thread, 64 MiB hash, three games at a time on the i5-8500B.
+
+| Wins | Draws | Losses | Score | Elo, 95% interval over whole pairs | Losses on time |
+|---:|---:|---:|---:|---:|---:|
+| 74 | 497 | 29 | 53.75% | **+26** (+14 to +38) | 0 |
+
+The opponent is the same network a third slower, so this is the worth of the speed at a fast clock and no rating against others. Longer clocks usually pay less for the same ratio.
+
+### 0.7.1-rc.2, with the dual-perspective sweeps and the move generation work added
+
+Three engines in the same runs on the i5-8500B, each against the released 0.7.0:
+
+| Work | This branch | rc.2 | Same tree, both |
+|---|---:|---:|---:|
+| 16 positions, 1,000,000 nodes, AVX2 | 1.297 | **1.369** | 16/16 |
+| 512 positions, 20,000 nodes, AVX2 | 1.337 | **1.398** | 512/512 |
+| 256 positions, 10,000 nodes, SSE2 | not run | **1.378** | 256/256 |
+| 16 positions, 6 threads | 1.315 | **1.380** | not comparable |
+
+The 512 positions are one random ply from each of the match's games, from 2 kings and a few men to full boards. The AVX2 and SSE2 runs over them shared the machine, so they are there for the trees more than for the ratios.
 
 ## What changed, in the order of the commits
 
@@ -65,4 +87,4 @@ mach build -p release -t linux-x86_64 -a speed .
 out/linux-x86_64/release/bin/speed machete.nnue --nodes 100000 --rounds 5 ./released ./candidate
 ```
 
-[speed](../../src/tools/speed.mach) takes about 20 seconds, compares the whole trace and exits 3 if a tree differs. `--option Avx2=false` times the other path and `--threads N` a pool.
+[speed](../../src/tools/speed.mach) takes about 20 seconds, compares the whole trace and exits 3 if a tree differs. `--option Avx2=false` times the other path and `--threads N` a pool, whose node limit is the main thread's alone. `--book positions.fen --count 512 --nodes 20000 --rounds 1` takes the positions from a file: use it to show that two builds agree before timing them.
