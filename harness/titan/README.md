@@ -33,6 +33,26 @@ python harness/titan/arena_v.py report trial
 
 Repeat with a new output folder and `--nodes 40000` in place of the base and increment for a node-limited control. Times above are milliseconds. Both colors of an opening are one sampling unit. Preserve flags, time losses and load errors. A short run cannot establish long-clock strength. The earlier study PGNs are useful for debugging, but those starts have already been inspected.
 
+On Windows and macOS the arena starts fresh Python workers without CPU pinning. Keep `watchdog_uci.py` beside the scripts. Each worker runs two engines, which alternate turns. Leave enough memory for two loaded networks and both hash tables per worker. On Linux the harness pins workers to separate physical cores when the OS exposes affinity.
+
+For independent matches on two hosts, use the same opening book, seed, exclusions, players, settings and network hashes. Give each host a disjoint range using `--start` and `--pairs`. Collect each complete match directory and run the following command.
+
+```sh
+python harness/titan/combine_hosts.py mac-run laptop-run new-report
+```
+
+The report resamples whole pairs within each host, checks for overlapping positions, and preserves each host's NPS separately. The clock measures elapsed time from sending the search command through the best move. The node count comes from the last complete search iteration that the engine reported.
+
+## Measure the gap to P14
+
+Use the P14-compatible executable alongside its own network. Run this on a quiet host after timed games finish.
+
+```sh
+python harness/titan/headroom.py ./p14 p14.nnue ./candidate machete.nnue budget.json --nodes 100000 --rounds 6 --book openings.epd
+```
+
+This comparison alternates the engines on each root and measures wall time for a requested node budget. It includes time spent on the last incomplete iteration. The P14 and Titan trees differ, so compare their throughput here and use `bench.py` separately to check identical work between Titan builds. A ratio above 1 means Titan finished the same budget faster. Interpret budget NPS only on positions that reach the limit. Forced mates and immediate terminal positions can shorten a run.
+
 ## Where to look
 
 | Question | Entry points |

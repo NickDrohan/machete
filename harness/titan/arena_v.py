@@ -1,18 +1,17 @@
-"""Linux paired Machete UCI arena. Requires Python 3.10+, chess==1.11.2 and numpy.
+"""Paired Machete UCI arena. Requires Python 3.10+, chess==1.11.2 and numpy.
 
-Example: python panel_arena.py --out runs/s1 --a arm.nnue --b p14.nnue
+Example: python arena_v.py --out runs/s1 --a arm.nnue --b p14.nnue
     --engine ./machete --name-a Arm --name-b P14 --book book_v2.epd
     --exclude balanced_200.epd --start 8000 --pairs 400 --workers 16
     --base 12000 --inc 120 --opt-a AspWindow=35
 Use --nodes 20000 instead of --base/--inc for fixed work.
 Resume with the same command. To stop after current pairs, touch <out>/STOP.
-python panel_arena.py report runs/s1
-python panel_arena.py compare runs/s1 runs/control
+python arena_v.py report runs/s1
+python arena_v.py compare runs/s1 runs/control
 """
 import argparse
 import collections
 import contextlib
-import fcntl
 import hashlib
 import json
 import math
@@ -20,7 +19,7 @@ import multiprocessing as mp
 import os
 from pathlib import Path
 import re
-import signal
+from watchdog_uci import watchdog
 import subprocess
 import sys
 import time
@@ -37,7 +36,11 @@ def check(ok, message):
 
 
 def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
 
 
 def atomic(path, obj):
@@ -77,10 +80,6 @@ def book(args):
     check(end <= len(unique), f'only {len(unique)} unique eligible starts')
     atomic(cache, [unique[k] for k in order])
     return {str(i): unique[order[i]] for i in range(args.start, end)}
-
-
-def timeout(*_):
-    raise TimeoutError('Machete stopped responding')
 
 
 class Engine:
@@ -133,8 +132,7 @@ class Engine:
 
     def until(self, prefix, secs=60):
         lines = []
-        signal.alarm(secs)
-        try:
+        with watchdog(self.proc, secs):
             while True:
                 line = self.proc.stdout.readline()
                 if not line:
@@ -148,8 +146,6 @@ class Engine:
                                                'hand-written', 'unavailable', 'invalid fen',
                                                'illegal move', 'unknown option', 'unknown command')):
                         raise RuntimeError(line)
-        finally:
-            signal.alarm(0)
 
     def reset(self):
         self.send('ucinewgame\nisready')
@@ -158,10 +154,12 @@ class Engine:
     def go(self, position, limit, secs):
         self.send(position + '\nisready')
         self.until('readyok')
-        t = time.monotonic_ns()
+        # CPython 3.11 on Windows uses GetTickCount64 for monotonic_ns.
+        # Its 15.625 ms tick can record a short search as zero time.
+        t = time.perf_counter_ns()
         self.send('go ' + limit)
         lines = self.until('bestmove ', secs)
-        elapsed = time.monotonic_ns() - t
+        elapsed = time.perf_counter_ns() - t
         nodes = depth = 0
         for line in reversed(lines):
             if ' nodes ' in line and line.startswith('info depth '):
@@ -250,8 +248,8 @@ def play(conf, engines, idx, leg):
 
 
 def worker(cpu, queue, out, conf, identity, deadline):
-    os.sched_setaffinity(0, {cpu})
-    signal.signal(signal.SIGALRM, timeout)
+    if hasattr(os, 'sched_setaffinity'):
+        os.sched_setaffinity(0, {cpu})
     with contextlib.ExitStack() as stack:
         engines = []
         for spec in conf['players']:
@@ -272,9 +270,15 @@ def worker(cpu, queue, out, conf, identity, deadline):
                   [g['result'] for g in pair], [g['flag'] for g in pair], flush=True)
 
 
+def available_cpus():
+    if hasattr(os, 'sched_getaffinity'):
+        return os.sched_getaffinity(0)
+    return set(range(os.cpu_count() or 1))
+
+
 def physical_cores():
     used = set()
-    for cpu in sorted(os.sched_getaffinity(0)):
+    for cpu in sorted(available_cpus()):
         path = Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list')
         group = path.read_text().strip() if path.exists() else str(cpu)
         if group not in used:
@@ -309,12 +313,19 @@ def run(args):
     check(args.name_a != args.name_b, 'players need different names')
     cores = (list(map(int, args.cores.split(','))) if args.cores
              else list(physical_cores()))[:args.workers]
-    check(len(set(cores)) == args.workers and set(cores) <= os.sched_getaffinity(0),
+    check(not args.cores or hasattr(os, 'sched_setaffinity'), '--cores requires CPU affinity support')
+    check(len(set(cores)) == args.workers and set(cores) <= available_cpus(),
           f'insufficient cores, available {list(physical_cores())}')
     out = args.out
     (out / 'pairs').mkdir(parents=True, exist_ok=True)
-    lock = (out / '.lock').open('a')
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    lock = (out / '.lock').open('a+b')
+    if os.name == 'nt':
+        import msvcrt
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     settings = out / 'settings.json'
     old = json.loads(settings.read_text()) if settings.exists() else None
     conf = dict(hash=args.hash, nodes=args.nodes, base=args.base, inc=args.inc,
@@ -330,7 +341,7 @@ def run(args):
         conf['openings'] = old['openings']
         check(old == conf, 'resume settings mismatch')
     identity = digest(settings)
-    ctx = mp.get_context('fork')
+    ctx = mp.get_context('fork' if sys.platform.startswith('linux') else 'spawn')
     queue = ctx.Queue()
     queue.cancel_join_thread()
     pending = [i for i in range(args.start, args.start + args.pairs)
@@ -338,7 +349,8 @@ def run(args):
     cores = cores[:len(pending)]
     tasks = [ctx.Process(target=worker, args=(cpu, queue, out, conf, identity, args.deadline))
              for cpu in cores]
-    print('Starting', out, len(pending), 'pairs on cores', cores, flush=True)
+    label = 'pinned cores' if hasattr(os, 'sched_setaffinity') else 'unpinned workers'
+    print('Starting', out, len(pending), 'pairs on', label, cores, flush=True)
     for p in tasks:
         p.start()
     for i in pending + [None] * len(cores):
@@ -377,7 +389,7 @@ def replay(conf, idx, leg, rec, totals):
     g.setup(b)
     names = [p['name'] for p in conf['players']]
     node = g
-    g.headers.update(Event='Machete 0.6.4b panel', Site='Runpod',
+    g.headers.update(Event='Machete paired match', Site='Offline',
                      Date=time.strftime('%Y.%m.%d', time.gmtime(rec['start'])),
                      Round=f'{idx + 1}.{leg + 1}', White=names[white], Black=names[1 - white],
                      NodeLimit=str(conf['nodes']), Result=rec['result'], Termination=rec['reason'],
