@@ -1,6 +1,8 @@
-# Machete 0.7.1-rc.2 · Titan
+# Machete 0.7.1-rc.3 · Titan
 
-This integration branch combines [Claude's search work](harness/titan/SPEED.md) with Gemini's dual-perspective kernels, move generation and quiescence changes. On an Intel Mac mini it completed the same fixed searches **37.0% faster** by throughput than 0.7.0. It scored 44 wins, 72 draws and 12 losses against P14 in a short offline screen. [Measurements, limitations and games](harness/titan/rc2/README.md).
+This integration branch combines [Claude's search work](harness/titan/SPEED.md) with Gemini's dual-perspective kernels, move generation and quiescence changes. [RC2](harness/titan/rc2/README.md) improved throughput by 37.0% over 0.7.0 on an Intel Mac mini. At 8+0.08 it scored 24 wins, 97 draws and 7 losses against P14 across two hosts.
+
+RC3 gained another 1.36% over RC2 on identical Mac searches. It reached 97.37% of P14's fixed-budget throughput on the Mac and 98.21% on the Windows laptop. [Timing samples, paired games and separate RC3 screen](harness/titan/clock24/README.md).
 
 Use the original 0.7.0 network. The x86-64 candidate requires POPCNT. The separate [research tools](harness/titan/searchless/README.md) have no effect on the released weights or engine.
 
@@ -36,7 +38,7 @@ directeval
 go nodes 12000
 ```
 
-Look for `id name machete 0.7.1-rc.2 Titan`, an active network, `info string directeval 0 30` and a legal best move. A warning about classical fallback invalidates a performance measurement.
+Look for `id name machete 0.7.1-rc.3 Titan`, an active network, `info string directeval 0 30` and a legal best move. A warning about classical fallback invalidates a performance measurement.
 
 ## Original 0.7.0 evidence
 
