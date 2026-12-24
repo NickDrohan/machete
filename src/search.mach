@@ -414,6 +414,26 @@ pub rec Limits {
 #             starts and cleared by ponderhit, never by think itself: a
 #             ponderhit that arrives before the search thread runs must not
 #             be lost.
+# what a search keeps for each ply of its line: one cache line, where eight arrays took eight
+#[align(64)]
+pub rec Ply {
+    # whether the side to move at this ply is in check, noted by the parent
+    # that just worked it out: 0 not known, 1 not in check, 2 in check (see
+    # check_at)
+    known_check: i64;
+    # 1 when the parent expects this node to fail high, noted as known_check is (see CUT_LMR)
+    cut: i64;
+    # the node's static evaluation, or NO_EVAL when it was in check
+    evals:  i64;
+    pv_len: i64;
+    # the move made here, and the piece it moved
+    played: Move;
+    # the move a singular-extension search at this ply leaves out, or NONE
+    excluded: Move;
+    killers:  [2]Move;
+    mover:    u8;
+}
+
 pub rec Search {
     nodes: i64;
     # positions the tablebases settled
@@ -433,32 +453,19 @@ pub rec Search {
     pondering:  i64;
     # which accumulator stack this search owns; every thread needs its own
     thread_id: i64;
-    killers:   [64][2]Move;
     # 16-bit, as the continuation history is: gravity keeps both within +/-HISTORY_MAX
     history: [12][64]i16;
+    at:      [64]Ply;
     # the quiet move that refuted the same reply last time, indexed by the
     # piece the opponent just moved and where it landed
     counter: [12][64]Move;
-    played:  [64]Move;
-    mover:   [64]u8;
-    # each node's static evaluation, by ply, or NO_EVAL when it was in check
-    evals: [64]i64;
-    # the move a singular-extension search at this ply leaves out, or NONE
-    excluded: [64]Move;
     # how far the static evaluation has been off, by side to move and pawn
     # structure, in 1/CORRECTION_GRAIN centipawns (see corrected)
     correction: [2][CORRECTION_SIZE]i64;
-    # whether the side to move at this ply is in check, noted by the parent
-    # that just worked it out: 0 not known, 1 not in check, 2 in check (see
-    # check_at)
-    known_check: [64]i64;
-    # 1 when the parent expects this node to fail high, noted as known_check is (see CUT_LMR)
-    cut: [64]i64;
     # searchmoves (see Limits), which only this search's root obeys
     only_count: i64;
     only:       [64]Move;
     pv:         [64][64]Move;
-    pv_len:     [64]i64;
     # how well the moves were ordered, counted at every cutoff of one search
     # (see ORDERING): `cut_at` by how many legal moves had been tried, the
     # cutting one included - 1, 2, 3, 4 to 6, 7 or more - and `cut_by` by why
@@ -546,16 +553,16 @@ pub fun next_search(s: *Search) {
     s.only_count    = 0;
     var i: i64 = 0;
     for (i < MAX_PLY) {
-        s.killers[i][0]  = mv.NONE;
-        s.killers[i][1]  = mv.NONE;
-        s.excluded[i]    = mv.NONE;
-        s.pv_len[i]      = 0;
-        s.played[i]      = mv.NONE;
-        s.mover[i]       = 0;
-        s.evals[i]       = NO_EVAL;
-        s.cut[i]         = 0;
-        s.known_check[i] = 0;
-        i                = i + 1;
+        s.at[i].killers[0]  = mv.NONE;
+        s.at[i].killers[1]  = mv.NONE;
+        s.at[i].excluded    = mv.NONE;
+        s.at[i].pv_len      = 0;
+        s.at[i].played      = mv.NONE;
+        s.at[i].mover       = 0;
+        s.at[i].evals       = NO_EVAL;
+        s.at[i].cut         = 0;
+        s.at[i].known_check = 0;
+        i                   = i + 1;
     }
     var slot: i64 = 0;
     for (slot < CORRECTION_SIZE) {
@@ -609,9 +616,9 @@ fun history_bonus(depth: i64, good: bool) i64 {
 #[inline("always")]
 fun cont_index(s: *Search, ply: i64, back: i64, piece: u8, to: i64) i64 {
     if (ply < back) { ret 0 - 1; }
-    val prev: Move = s.played[ply - back];
+    val prev: Move = s.at[ply - back].played;
     if (prev == mv.NONE) { ret 0 - 1; }
-    ret (s.mover[ply - back]::i64 * 64 + mv.to(prev)) * 768 + piece::i64 * 64 + to;
+    ret (s.at[ply - back].mover::i64 * 64 + mv.to(prev)) * 768 + piece::i64 * 64 + to;
 }
 
 # a quiet move's whole history: the plain table and the two continuation readings
@@ -701,9 +708,9 @@ fun history_update(s: *Search, p: *Position, m: Move, depth: i64, good: bool, pl
 #[inline("always")]
 fun counter_slot(s: *Search, ply: i64) Move {
     if (ply == 0) { ret mv.NONE; }
-    val prev: Move = s.played[ply - 1];
+    val prev: Move = s.at[ply - 1].played;
     if (prev == mv.NONE) { ret mv.NONE; }
-    ret s.counter[s.mover[ply - 1]][mv.to(prev)];
+    ret s.counter[s.at[ply - 1].mover][mv.to(prev)];
 }
 
 # set by any thread to end every search in flight; read on the same schedule
@@ -941,8 +948,8 @@ fun score_moves(s: *Search, p: *Position, list: *MoveList, scores: *i32, tt_move
     val count: i64 = list.count;
     if (count == 0) { ret; }
     val counter: Move = counter_slot(s, ply);
-    val first:   Move = s.killers[ply][0];
-    val second:  Move = s.killers[ply][1];
+    val first:   Move = s.at[ply].killers[0];
+    val second:  Move = s.at[ply].killers[1];
     var rows:    Rows;
     history_rows(s, ply, ?rows);
     val plain: *i16 = ?s.history[0][0];
@@ -979,8 +986,8 @@ fun exchange_score(p: *Position, m: Move) i64 {
 
 #[cold]
 fun score_quiet_one(s: *Search, p: *Position, m: Move, ply: i64) i64 {
-    if (m == s.killers[ply][0])    { ret FIRST_KILLER; }
-    if (m == s.killers[ply][1])    { ret SECOND_KILLER; }
+    if (m == s.at[ply].killers[0]) { ret FIRST_KILLER; }
+    if (m == s.at[ply].killers[1]) { ret SECOND_KILLER; }
     if (m == counter_slot(s, ply)) { ret COUNTER_MOVE; }
     ret quiet_history(s, ply, p.board[mv.from(m)], mv.to(m));
 }
@@ -1105,9 +1112,9 @@ fun check_at(p: *Position, noted: i64) bool {
 
 #[align(64)]
 fun quiesce(s: *Search, p: *Position, alpha_in: i64, beta: i64, ply: i64) i64 {
-    val noted: i64 = s.known_check[ply];
-    s.known_check[ply] = 0;
-    s.nodes            = s.nodes + 1;
+    val noted: i64 = s.at[ply].known_check;
+    s.at[ply].known_check = 0;
+    s.nodes               = s.nodes + 1;
     if (out_of_time(s)) { ret 0; }
     # At best we can mate on the next move. At worst we are already
     # mated. Beyond either bound this window cannot be improved.
@@ -1267,11 +1274,11 @@ fun may_check(p: *Position, m: Move, hints: *CheckHints) bool {
 #[align(64)]
 fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i64, ply: i64, allow_null: bool) i64 {
     # read before any early return, so a note is never left for another call
-    val noted: i64 = s.known_check[ply];
-    s.known_check[ply] = 0;
-    val cut_node: i64 = s.cut[ply];
-    s.cut[ply]    = 0;
-    s.pv_len[ply] = 0;
+    val noted: i64 = s.at[ply].known_check;
+    s.at[ply].known_check = 0;
+    val cut_node: i64 = s.at[ply].cut;
+    s.at[ply].cut    = 0;
+    s.at[ply].pv_len = 0;
     if (out_of_time(s)) { ret 0; }
     # Do not bound the root. It must supply a legal move even when a
     # narrow aspiration window fails outside the mate score range.
@@ -1287,7 +1294,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     # a king in check is never quiesced: the position is not quiet by definition
     if (in_check) { depth = depth + 1; }
     if (depth <= 0) {
-        s.known_check[ply] = 1 + in_check::i64;
+        s.at[ply].known_check = 1 + in_check::i64;
         ret quiesce(s, p, alpha_in, beta, ply);
     }
 
@@ -1298,7 +1305,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     # a singular-extension search is this same position with one move left
     # out, so the table's entry for the position does not describe it: it
     # neither takes a cutoff from the table nor stores one
-    val excluded: Move = s.excluded[ply];
+    val excluded: Move = s.at[ply].excluded;
     var tt_move:  Move = mv.NONE;
     var tt_hit:   bool = false;
     var entry:    tt.Entry;
@@ -1366,14 +1373,14 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
     var static_eval: i64  = 0;
     var improving:   bool = true;
     if (in_check) {
-        s.evals[ply] = NO_EVAL;
+        s.at[ply].evals = NO_EVAL;
     }
     or {
-        raw_eval     = eval.evaluate(p);
-        static_eval  = corrected(s, p, raw_eval);
-        s.evals[ply] = static_eval;
-        if (ply >= 2 && s.evals[ply - 2] != NO_EVAL) { improving = static_eval > s.evals[ply - 2]; }
-        or (ply >= 4 && s.evals[ply - 4] != NO_EVAL) { improving = static_eval > s.evals[ply - 4]; }
+        raw_eval        = eval.evaluate(p);
+        static_eval     = corrected(s, p, raw_eval);
+        s.at[ply].evals = static_eval;
+        if (ply >= 2 && s.at[ply - 2].evals != NO_EVAL) { improving = static_eval > s.at[ply - 2].evals; }
+        or (ply >= 4 && s.at[ply - 4].evals != NO_EVAL) { improving = static_eval > s.at[ply - 4].evals; }
         # a table score whose bound says the true score lies past the evaluation replaces it (TtEval, +10 on the clock)
         if (tt_hit && entry.score < MATE_FOUND && entry.score > 0 - MATE_FOUND
             && (entry.flag == tt.EXACT || (entry.flag == tt.LOWER && entry.score > static_eval) || (entry.flag == tt.UPPER && entry.score < static_eval))) {
@@ -1422,8 +1429,8 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         val reduction: i64 = NMP_BASE + depth / NMP_DIV + margin;
         pos.make_null(p);
         # a pass is no move to follow up: without this the child would read whatever was last played at this ply
-        if (CONT_HIST != 0) { s.played[ply] = mv.NONE; }
-        s.cut[ply + 1] = 1 - cut_node;
+        if (CONT_HIST != 0) { s.at[ply].played = mv.NONE; }
+        s.at[ply + 1].cut = 1 - cut_node;
         val score: i64 = 0 - search_node(s, p, depth - 1 - reduction, 0 - beta, 1 - beta, ply + 1, false);
         pos.unmake_null(p);
         if (s.stop != 0)   { ret 0; }
@@ -1450,8 +1457,8 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 pos.unmake(p);
                 cnt;
             }
-            s.played[ply] = m;
-            s.mover[ply]  = p.board[landing(m)];
+            s.at[ply].played = m;
+            s.at[ply].mover  = p.board[landing(m)];
             var score: i64 = 0 - quiesce(s, p, 0 - high, 1 - high, ply + 1);
             if (score >= high && s.stop == 0) { score = 0 - search_node(s, p, depth - 4, 0 - high, 1 - high, ply + 1, true); }
             pos.unmake(p);
@@ -1477,12 +1484,12 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         && entry.depth >= depth - 3 && entry.flag != tt.UPPER
         && entry.score < MATE_FOUND && entry.score > 0 - MATE_FOUND) {
         val bar: i64 = entry.score - SE_MARGIN * depth;
-        s.excluded[ply] = tt_move;
-        s.cut[ply]      = cut_node;
+        s.at[ply].excluded = tt_move;
+        s.at[ply].cut      = cut_node;
         val score: i64 = search_node(s, p, (depth - 1) / 2, bar - 1, bar, ply, false);
-        s.excluded[ply] = mv.NONE;
+        s.at[ply].excluded = mv.NONE;
         # the excluded search ran at this ply and may have left its own line
-        s.pv_len[ply] = 0;
+        s.at[ply].pv_len = 0;
         if (s.stop != 0) { ret 0; }
         if (score < bar) { extension = 1; }
         or (bar >= beta) { ret bar; }
@@ -1560,9 +1567,9 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             i = i + 1;
             cnt;
         }
-        legal         = legal + 1;
-        s.played[ply] = m;
-        s.mover[ply]  = p.board[landing(m)];
+        legal            = legal + 1;
+        s.at[ply].played = m;
+        s.at[ply].mover  = p.board[landing(m)];
         if (!mv.is_capture(m) && !mv.is_promotion(m) && quiet_n < 64) {
             quiets[quiet_n] = m;
             quiet_n         = quiet_n + 1;
@@ -1577,9 +1584,9 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         if (legal == 1) {
             var grow: i64 = 0;
             if (m == tt_move) { grow = extension; }
-            s.known_check[ply + 1] = 1 + gives::i64;
-            s.cut[ply + 1]         = 0;
-            if (!is_pv) { s.cut[ply + 1] = 1 - cut_node; }
+            s.at[ply + 1].known_check = 1 + gives::i64;
+            s.at[ply + 1].cut         = 0;
+            if (!is_pv) { s.at[ply + 1].cut = 1 - cut_node; }
             score = 0 - search_node(s, p, depth - 1 + grow, 0 - hi, 0 - lo, ply + 1, true);
         }
         or {
@@ -1616,7 +1623,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 # something before: a good record buys back up to two plies,
                 # a bad one costs up to two more. s.mover holds the piece on
                 # its new square, which is the piece that moved.
-                var credit: i64 = quiet_history(s, ply, s.mover[ply], mv.to(m)) / LMR_HIST_DIV;
+                var credit: i64 = quiet_history(s, ply, s.at[ply].mover, mv.to(m)) / LMR_HIST_DIV;
                 if (credit > 2)     { credit = 2; }
                 if (credit < 0 - 2) { credit = 0 - 2; }
                 reduction = reduction - credit;
@@ -1624,17 +1631,17 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 # never reduce straight into quiescence: leave a ply to look
                 if (reduction > depth - 2) { reduction = depth - 2; }
             }
-            s.known_check[ply + 1] = 1 + gives::i64;
-            s.cut[ply + 1]         = 1;
-            score                  = 0 - search_node(s, p, depth - 1 - reduction, 0 - lo - 1, 0 - lo, ply + 1, true);
+            s.at[ply + 1].known_check = 1 + gives::i64;
+            s.at[ply + 1].cut         = 1;
+            score                     = 0 - search_node(s, p, depth - 1 - reduction, 0 - lo - 1, 0 - lo, ply + 1, true);
             if (score > lo && reduction > 0) {
-                s.known_check[ply + 1] = 1 + gives::i64;
-                s.cut[ply + 1]         = 1 - cut_node;
-                score                  = 0 - search_node(s, p, depth - 1, 0 - lo - 1, 0 - lo, ply + 1, true);
+                s.at[ply + 1].known_check = 1 + gives::i64;
+                s.at[ply + 1].cut         = 1 - cut_node;
+                score                     = 0 - search_node(s, p, depth - 1, 0 - lo - 1, 0 - lo, ply + 1, true);
             }
             if (score > lo && score < hi) {
-                s.known_check[ply + 1] = 1 + gives::i64;
-                score                  = 0 - search_node(s, p, depth - 1, 0 - hi, 0 - lo, ply + 1, true);
+                s.at[ply + 1].known_check = 1 + gives::i64;
+                score                     = 0 - search_node(s, p, depth - 1, 0 - hi, 0 - lo, ply + 1, true);
             }
         }
         score = score + bonus;
@@ -1651,10 +1658,10 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
                 if (alpha >= beta) {
                     count_cut(s, legal, score_of(scores[i]), m);
                     if (!mv.is_capture(m) && !mv.is_promotion(m)) {
-                        s.killers[ply][1] = s.killers[ply][0];
-                        s.killers[ply][0] = m;
-                        if (ply > 0 && s.played[ply - 1] != mv.NONE) {
-                            s.counter[s.mover[ply - 1]][mv.to(s.played[ply - 1])] = m;
+                        s.at[ply].killers[1] = s.at[ply].killers[0];
+                        s.at[ply].killers[0] = m;
+                        if (ply > 0 && s.at[ply - 1].played != mv.NONE) {
+                            s.counter[s.at[ply - 1].mover][mv.to(s.at[ply - 1].played)] = m;
                         }
                         history_update(s, p, m, depth, true, ply);
                         # every quiet move that was tried and did not cut gets
@@ -1716,11 +1723,11 @@ fun has_pieces(p: *Position, color: u8) bool {
 fun copy_pv(s: *Search, m: Move, ply: i64) {
     s.pv[ply][0] = m;
     var i: i64 = 0;
-    for (i < s.pv_len[ply + 1]) {
+    for (i < s.at[ply + 1].pv_len) {
         s.pv[ply][i + 1] = s.pv[ply + 1][i];
         i                = i + 1;
     }
-    s.pv_len[ply] = s.pv_len[ply + 1] + 1;
+    s.at[ply].pv_len = s.at[ply + 1].pv_len + 1;
 }
 
 fun print_info(s: *Search, depth: i64, score: i64, elapsed: i64) {
@@ -1738,7 +1745,7 @@ fun print_info(s: *Search, depth: i64, score: i64, elapsed: i64) {
     }
     var spelled: [6]u8;
     var i:       i64 = 0;
-    for (i < s.pv_len[0]) {
+    for (i < s.at[0].pv_len) {
         mv.to_uci(s.pv[0][i], ?spelled[0]);
         print.printf(" {}", ?spelled[0]);
         i = i + 1;
@@ -2031,12 +2038,12 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
         previous = score;
         # the ponder move comes from the same completed iteration as the best
         # move; an aborted iteration can leave pv[0] half overwritten
-        if (s.pv_len[0] > 0) {
+        if (s.at[0].pv_len > 0) {
             if (s.pv[0][0] == s.best) { stable = stable + 1; }
             or                        { stable = 0; }
             s.best   = s.pv[0][0];
             s.ponder = mv.NONE;
-            if (s.pv_len[0] > 1) { s.ponder = s.pv[0][1]; }
+            if (s.at[0].pv_len > 1) { s.ponder = s.pv[0][1]; }
         }
         s.depth_reached = depth;
         val elapsed: i64 = clock.now_ms() - start;
@@ -2643,10 +2650,10 @@ test move_order_uses_the_right_history_rows {
     if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
     var s: Search;
     reset(?s);
-    s.played[0] = mv.make(12, 28, mv.DOUBLE_PUSH);
-    s.played[1] = mv.make(52, 36, mv.DOUBLE_PUSH);
-    s.mover[0]  = 0;
-    s.mover[1]  = 6;
+    s.at[0].played = mv.make(12, 28, mv.DOUBLE_PUSH);
+    s.at[1].played = mv.make(52, 36, mv.DOUBLE_PUSH);
+    s.at[0].mover  = 0;
+    s.at[1].mover  = 6;
     val m: Move = mv.make(6, 21, mv.QUIET);
     s.history[1][21] = 33;
     val a: i64 = cont_index(?s, 2, 1, 1, 21);
