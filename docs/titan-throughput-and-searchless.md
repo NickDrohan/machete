@@ -1,6 +1,6 @@
 ﻿# Machete Titan 0.7.0 â€” Zero-Loss Mach Throughput Engineering & Searchless Chess Blueprint
 
-**Executive Verdict:** Titan checkpoint 36 carries **+98 Elo of pure evaluation strength over P14** (`63.77%`, `175/303/34` at 40,000 nodes/move), yet dropped to **`51.17%`** at equal time solely because `TitanFast` ran at `933k` vs `1,467k` nps (`-1.07` plies, a `+12.60 pp` speed tax in [summary.json]()).
+**Executive Verdict:** Titan checkpoint 36 carries **+98 Elo of pure evaluation strength over P14** (`63.77%`, `175/303/34` at 40,000 nodes/move), yet dropped to **`51.17%`** at equal time solely because `TitanFast` ran at `933k` vs `1,467k` nps (`-1.07` plies, a `+12.60 pp` speed tax in `summary.json`).
 
 Working from emitted **Mach 8.24.3** x86-64 assembly (`--emit asm`), live 240k-node hot-path telemetry, and Titan-36 weight diagnostics (`clean.npy`), we built **100% bit-exact (`same tree 16/16`, `100/100` unit tests, `directeval 0 30` / `7 21`) throughput optimizations** and stacked all orthogonal wins cleanly on top of Astra's `machete-titan` `master` (`1d30959`):
 
@@ -80,7 +80,7 @@ Two classical search optimizations were prototyped and intentionally excluded fr
 
 ## 3. Inside Titan-36's Weights: Live Sparsity & Geometry Audit
 
-Verified live via [sparsity_audit.py]() on `machete.nnue` (`402,722,880` bytes) and `clean.npy`:
+Verified live via `sparsity_audit.py` on `machete.nnue` (`402,722,880` bytes) and `clean.npy`:
 
 | Diagnostic Metric (Titan-36 on `clean.npy`) | Measured Value | Engineering Implication |
 |---|---:|---|
@@ -101,14 +101,14 @@ Verified live via [sparsity_audit.py]() on `machete.nnue` (`402,722,880` bytes) 
 DeepMind's **Searchless Chess** ([github.com/google-deepmind/searchless_chess](https://github.com/google-deepmind/searchless_chess); Ruoss et al., NeurIPS 2024) achieved **2895 Lichess blitz Elo with zero search** via a 270M Transformer trained on **ChessBench** (15B Stockfish 16 action-value $Q(s,a)$ labels) using **128-bin categorical HL-Gauss win-probability loss**.
 
 ### Strict Provenance Boundary
-Because [REPORT.md]() kept Titan-36 free of raw Stockfish labels (LC0 T91/T80 BT4 + frozen P14), every component of our kit explicitly supports:
+Because `REPORT.md` kept Titan-36 free of raw Stockfish labels (LC0 T91/T80 BT4 + frozen P14), every component of our kit explicitly supports:
 - **Track A (100% Stockfish-Free):** Transfers Searchless Chess's *objectives and representations* using exclusively Titan-36, frozen P14, and LC0 BT4/T91 data.
 - **Track B (Active Searchless-270M Partner):** Uses Searchless-270M single-pass H200 GPU inference (~15kâ€“30k pos/sec, zero CPU search) as an offline $Q(s,a)$ teacher and disagreement miner (explicitly noting ChessBench's Stockfish 16 ancestry).
 
 ### Six High-Leverage Plays (With Runnable Code in `harness/titan/searchless/`)
 
 1. **Action-Value $Q(s,a)$ ListNet + Pairwise Margin + Phase-Boundary Continuity (`searchless_losses.py`):**
-   Directly fixes Astra's two biggest empirical bottlenecks: [CLOCKS.md]()'s outcome-MSE score compression (`55.79 -> 53.28 cp`, losing `46.29%` / `42.97%` while frozen-hidden pairwise ranking gained `+0.67 pp` top-1 agreement) and [transitions.csv]()'s `109â€“121 cp` phase-boundary jumps. Trains **end-to-end** across all `FEATURE_WEIGHTS`:
+   Directly fixes Astra's two biggest empirical bottlenecks: `CLOCKS.md`'s outcome-MSE score compression (`55.79 -> 53.28 cp`, losing `46.29%` / `42.97%` while frozen-hidden pairwise ranking gained `+0.67 pp` top-1 agreement) and `transitions.csv`'s `109â€“121 cp` phase-boundary jumps. Trains **end-to-end** across all `FEATURE_WEIGHTS`:
    $$\mathcal{L} = \mathcal{L}_{\text{HL-Gauss}}\!\big(V_\theta(s),\, V^*(s)\big) + \lambda_{\text{list}}\,\text{KL}\!\Big(\text{softmax}\!\big(Q^*(s,\cdot)/\tau\big)\,\|\,\text{softmax}\!\big(-V_\theta(T(s,\cdot))/\tau\big)\Big) + \lambda_{\text{trans}}\,\mathcal{L}_{\text{boundary}}$$
 2. **Stockfish-Style Dual-NNUE: Titan-36 Big + `Scout-384` Small (`scout_distill.py`):**
    Distills a **`9.01 MiB` (`16 Ã— 768 -> 384`, `MCHSMAL5`)** L3-resident small network (`42.8Ã—` smaller than Titan-36!) with gating-boundary-weighted HL-Gauss loss. Routes lopsided / quiesce-horizon nodes (`|v_small| > 240â€“320 cp` or safely outside `[alpha, beta]`) through Scout (~4â€“6Ã— faster), pushing average throughput to **`~2.0Mâ€“2.5M` nps** (well past P14!) while keeping Titan-36's full `+98 Elo` accuracy on every close decision.
