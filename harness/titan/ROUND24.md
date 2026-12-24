@@ -17,6 +17,8 @@ When ready, push the topic branch with `git push -u origin HEAD` and target `int
 
 ## Separate the next experiments
 
+Read the [memory profile](memory/README.md) before changing the caches. A refresh that adds two feature rows and removes two accounted for 43.3% of refreshed halves. That is the first case to isolate in an x86 kernel benchmark.
+
 * Claude can isolate search and position costs in captures, quiet moves and check detection. Measure both completed depth and total nodes with warm history.
 * Gemini can isolate AVX2 accumulator updates, readout and feature-row locality. Keep the scalar and SSE2 references and avoid changing the network.
 * Keep timing instrumentation out of match executables. Compare each candidate with its own baseline on the same idle host, then measure the combination independently. Preserve a losing result so it need not be repeated.

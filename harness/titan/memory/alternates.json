@@ -1,0 +1,81 @@
+{
+ "games": [
+  {
+   "events": 250914,
+   "rows": 1262882,
+   "exact": 205,
+   "nearest2": 1146757,
+   "reuse2": 328,
+   "nearest4": 1045374,
+   "reuse4": 512,
+   "nearest8": 960720,
+   "reuse8": 817
+  },
+  {
+   "events": 186638,
+   "rows": 1038398,
+   "exact": 123,
+   "nearest2": 952430,
+   "reuse2": 181,
+   "nearest4": 875375,
+   "reuse4": 266,
+   "nearest8": 809568,
+   "reuse8": 375
+  },
+  {
+   "events": 181119,
+   "rows": 950241,
+   "exact": 46,
+   "nearest2": 877856,
+   "reuse2": 73,
+   "nearest4": 805570,
+   "reuse4": 127,
+   "nearest8": 745658,
+   "reuse8": 217
+  },
+  {
+   "events": 218886,
+   "rows": 1207788,
+   "exact": 43,
+   "nearest2": 1113916,
+   "reuse2": 81,
+   "nearest4": 1025530,
+   "reuse4": 149,
+   "nearest8": 949907,
+   "reuse8": 225
+  },
+  {
+   "events": 220564,
+   "rows": 1163221,
+   "exact": 53,
+   "nearest2": 1071773,
+   "reuse2": 81,
+   "nearest4": 984657,
+   "reuse4": 153,
+   "nearest8": 907663,
+   "reuse8": 312
+  },
+  {
+   "events": 226949,
+   "rows": 1216296,
+   "exact": 81,
+   "nearest2": 1123926,
+   "reuse2": 140,
+   "nearest4": 1029762,
+   "reuse4": 219,
+   "nearest8": 948334,
+   "reuse8": 363
+  }
+ ],
+ "total": {
+  "events": 1285070,
+  "rows": 6838826,
+  "exact": 551,
+  "nearest2": 6286658,
+  "reuse2": 884,
+  "nearest4": 5766268,
+  "reuse4": 1426,
+  "nearest8": 5321850,
+  "reuse8": 2309
+ }
+}
