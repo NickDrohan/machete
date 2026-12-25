@@ -1,0 +1,212 @@
+[
+ {
+  "source": "T91-BT4",
+  "name": "test91-2025-11-nov-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 4479993284,
+  "sha256": "634dbc48ee3cd8a82ae6f173f0d8448bef987338dcaac62f581ccc313ab11ef7",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2025-11-nov-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2025-12-dec-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 8781209735,
+  "sha256": "84d562956c8fa95fceb772939c042ca7e9bcef7b3990b3cbc239f20523e8c9be",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2025-12-dec-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-01-jan-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 5801642142,
+  "sha256": "f5745a58d246f0edcf6084600163ef4588f346af48d6dfe79177d1dde242015c",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-01-jan-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-02-feb-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 2796923397,
+  "sha256": "b6d2eefb42fb1ef472c819e6f9d5672434012fe5d0116778383b9b0525c090eb",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-02-feb-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-03-mar-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 1509067080,
+  "sha256": "5787a1eae07d29886bcd36c775f5cb65de772acec3f43fee64fbe3f465e8daf3",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-03-mar-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-04-apr-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 1284207542,
+  "sha256": "f6995aceb9b68adfacce6bf38b6f55801f9141cc41b7c3f3fef23b55a2c64d82",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-04-apr-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-05-may-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 1801753567,
+  "sha256": "065177c8e5c020e88697ba2eebb7617317a5904b67cceb161d9dfda7e12d12d8",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-05-may-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-06-jun-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 1657422934,
+  "sha256": "1e161929fc77904804a70e661416802a0fc284ad4ab2875b8d12784b1b9e61a3",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-06-jun-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-07-jul-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 1750098054,
+  "sha256": "f3761449aeb837ca6350da459cdd84c766c18f1e933d73359cab9d20a5e22507",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-07-jul-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-08-aug-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 496358130,
+  "sha256": "abeb80cd36e31e1f4708d7e11a453f6170e0baaaab24c25a4787c642a0c18b94",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-08-aug-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T91-BT4",
+  "name": "test91-2026-10-oct-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 384086045,
+  "sha256": "162c91087654f6302ba2431a100ffa44faff83838526d3cb56da2d29bc5dca4b",
+  "url": "https://huggingface.co/datasets/xushawn/t91-lgs/resolve/5c34f693aefa0596437c4d56c7a4d18d97e5a93a/binpacks/v6-bt4/test91-2026-10-oct-150gb6p.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-01-jan-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 10466945828,
+  "sha256": "34099368c58222d3b95ca83c8e8dbf1b53c26299f26b47b472e0a4e74b71502e",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-01-jan-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-02-feb-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 9422695854,
+  "sha256": "bfff2989f317d22b75de00deb6fd2ee1ee4267dbe9b7672f9d16cf7ab254e86a",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-02-feb-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-03-mar-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 11944987250,
+  "sha256": "f299dd8337aec2dffa5259ec9738b06c53fe293ff051a20e5b11bcb503be0890",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-03-mar-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-04-apr-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 16768226635,
+  "sha256": "73e008f84ccdaa3d8df9158b9b86b83387c455ab479980ff4becb41a00d38287",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-04-apr-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-05-may-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 12044817118,
+  "sha256": "51c7c62d760a5c5019a32b85948ed922542360fffc3a9f5f4017135721cae3fa",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-05-may-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT4",
+  "name": "test80-2024-06-jun-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack",
+  "bytes": 10765347202,
+  "sha256": "a988be173f98232e12c254d295ffe477fd3efbf75b85aede2a01d71fcb159605",
+  "url": "https://huggingface.co/datasets/xushawn/test80-bt4-relabel/resolve/9945c84208fed94cc3ff7b6c19fdcc60d56f3ce1/test80-2024-06-jun-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.q.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-04-apr-2tb7p.v6-sk16.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack",
+  "bytes": 8111083472,
+  "sha256": "a0f753045dcb5a654be742e4355602433f28335db2b8345f6680fd7e94d4551b",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-04-apr-2tb7p.v6-sk16.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-04-apr-2tb7p.v6-sk16.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack",
+  "bytes": 8071166338,
+  "sha256": "174f12b4f7db3bb3d3d8191c43b26573b833e6f47041cfc273fcbc24fb0e500c",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-04-apr-2tb7p.v6-sk16.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-05-may-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack",
+  "bytes": 8051283784,
+  "sha256": "c9546509cff0ec25ccb7128935144172a496c9edace3654b580696c82415b214",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-05-may-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-05-may-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack",
+  "bytes": 8001646801,
+  "sha256": "3e49fe8bda5f8b94b19395fda02cadf961a3ba8a81011cbe33f64321f8aa6530",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-05-may-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-06-jun-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack",
+  "bytes": 9619399349,
+  "sha256": "e5f47c57bc3df41a8cf2b1e5cc2c123f490daeed27ddab0d870d48ddedd6042b",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-06-jun-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-06-jun-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack",
+  "bytes": 9567140152,
+  "sha256": "0d2ff728084404f0fb0359bb5b9a9b4743cbd4f48a72019ea2d7eebbde59b7db",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-06-jun-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-07-jul-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack",
+  "bytes": 8846839807,
+  "sha256": "dcb1e1af18bc0bcf4ccb2de0444ddfa7b3a527e186a15f4ab41e6e6a0edb2870",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-07-jul-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_0.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-07-jul-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack",
+  "bytes": 8801888364,
+  "sha256": "b3270e7f894df9e1a53da0952cbbdd65b21debc200fa12f04682356518afe661",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-07-jul-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.part_1.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-08-aug-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.binpack",
+  "bytes": 7671031976,
+  "sha256": "9f19229f3eea5ffc8a7ad3549cacadbe842dabb2f63b86e8b1695a1927542348",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-08-aug-2tb7p.v6.min.relabel-BT6-1024x24x32h-swa-7000000.q.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-09-sep-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack",
+  "bytes": 9247554800,
+  "sha256": "acf9067f64f2c75c47bb8d50d85e0220c6eafa96ddfb36a6b419c97484a14a29",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-09-sep-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-10-oct-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack",
+  "bytes": 8555699322,
+  "sha256": "25ad20173f64c2b5260469566a66f25a01b58552689fd7de50ccaa4e1aada958",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-10-oct-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-11-nov-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack",
+  "bytes": 7741194526,
+  "sha256": "af81cbc0f1ddafd727eafb28a1a5ca76d38bc2ba9bd616c3b8c47c3aa54ef6dd",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-11-nov-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack"
+ },
+ {
+  "source": "T80-BT6",
+  "name": "test80-2023-12-dec-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack",
+  "bytes": 8574991167,
+  "sha256": "c8e87689322749b9105d090c0195ba7d17feeff8a7e1085ff27b9e6bdadd5edd",
+  "url": "https://huggingface.co/datasets/xushawn/train-binpacks-bt6/resolve/9b46d0a3b648cf7b5ac6693a4e545704b53352e3/test80-2023-12-dec-2tb7p.min-v2.v6.relabel-BT6-1024x24x32h-swa-7000000.q.binpack"
+ }
+]
