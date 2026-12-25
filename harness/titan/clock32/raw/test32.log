@@ -1,0 +1,28 @@
+six
+code=0
+  time   561ms
+passed machete
+  target  linux-aarch64 release
+  tests   107
+  time    15.1s
+empty
+code=0
+  time   679ms
+passed machete
+  target  linux-aarch64 release
+  tests   107
+  time    11.8s
+packed
+code=0
+  time   562ms
+passed machete
+  target  linux-aarch64 release
+  tests   107
+  time    11.8s
+straight
+code=0
+  time   754ms
+passed machete
+  target  linux-aarch64 release
+  tests   107
+  time    14.5s

@@ -1,0 +1,130 @@
+{
+  "wdl": [
+    3,
+    21,
+    4
+  ],
+  "score": 0.48214285714285715,
+  "ci": [
+    0.4107142857142857,
+    0.5535714285714286
+  ],
+  "base": 32000,
+  "inc": 320,
+  "hash": 64,
+  "book": "771cd6a00fd622e9a3bcd7cbc21ae4c227fee7d8f51d90ef88fdd4411ac09725",
+  "networks": {
+    "Round6": "dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328",
+    "Release071": "dc45eb24b4402768ff4ee57f94ebd0cda57fcaab7925aff46156a22095dbc328"
+  },
+  "hosts": {
+    "mac": {
+      "games": 12,
+      "wdl": [
+        2,
+        9,
+        1
+      ],
+      "score": 0.5416666666666666,
+      "ci": [
+        0.4166666666666667,
+        0.6666666666666666
+      ],
+      "flags": {},
+      "termination": {
+        "CHECKMATE": 3,
+        "INSUFFICIENT_MATERIAL": 2,
+        "THREEFOLD_REPETITION": 7
+      },
+      "telemetry": {
+        "Release071": {
+          "calls": 723,
+          "depth": 13134,
+          "mean_depth": 18.16597510373444,
+          "ms": 560645.4657910005,
+          "no_info": 0,
+          "nodes": 582049249,
+          "reported_nps": 1038177
+        },
+        "Round6": {
+          "calls": 723,
+          "depth": 13343,
+          "mean_depth": 18.455048409405254,
+          "ms": 564139.7800019997,
+          "no_info": 0,
+          "nodes": 602887043,
+          "reported_nps": 1068684
+        }
+      },
+      "paired": {
+        "35100": 0.25,
+        "35101": 0.75,
+        "35102": 0.5,
+        "35103": 0.75,
+        "35104": 0.5,
+        "35105": 0.5
+      },
+      "identity": "768309af4f817603393318dfbfcd9281263964fe35ae6dc6f7b67b6f48e95d9a",
+      "engines": {
+        "Round6": "eec97399d393123bc5ecee905a6356f8d9ead8d88ead27e6458c64b289ed0fd4",
+        "Release071": "375239bbe12e30fc794d6d9d29a681fe0badd12ec753ca84f30b811d97be91c1"
+      },
+      "workers": 3
+    },
+    "laptop": {
+      "games": 16,
+      "wdl": [
+        1,
+        12,
+        3
+      ],
+      "score": 0.4375,
+      "ci": [
+        0.34375,
+        0.5
+      ],
+      "flags": {},
+      "termination": {
+        "CHECKMATE": 4,
+        "FIFTY_MOVES": 2,
+        "THREEFOLD_REPETITION": 10
+      },
+      "telemetry": {
+        "Release071": {
+          "calls": 1209,
+          "depth": 23338,
+          "mean_depth": 19.30355665839537,
+          "ms": 834192.189699999,
+          "no_info": 0,
+          "nodes": 887064514,
+          "reported_nps": 1063381
+        },
+        "Round6": {
+          "calls": 1207,
+          "depth": 23716,
+          "mean_depth": 19.64871582435791,
+          "ms": 838169.7663000006,
+          "no_info": 0,
+          "nodes": 897136185,
+          "reported_nps": 1070351
+        }
+      },
+      "paired": {
+        "35000": 0.5,
+        "35001": 0.5,
+        "35002": 0.5,
+        "35003": 0.5,
+        "35004": 0.25,
+        "35005": 0.25,
+        "35006": 0.5,
+        "35007": 0.5
+      },
+      "identity": "5ac3ff3279e4030cb57102e2ca50303fae0e68f27a82927c0939fc979aba4bef",
+      "engines": {
+        "Round6": "39e7dbe54bdb24a5fb46e62d887c9383c559f3c5380174b2cb7b67741fa24e27",
+        "Release071": "24d42a81c2db710faaa5870077cdff8035d7fc73bc4e495553335085b9650c00"
+      },
+      "workers": 4
+    }
+  }
+}
