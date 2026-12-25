@@ -72,7 +72,7 @@ pub val LAYERS: i64 = 8;
 # a channel by kind: pawn, knight (and the second, one higher), bishop, rook
 # (and the second), queen, king; the opponent's are 8 higher
 val     CHANNEL: [6]i64 = [6]i64{0, 1, 3, 4, 6, 7};
-pub val HIDDEN:  i64    = 4096;
+pub val HIDDEN:  i64    = 2048;
 
 # Total number of 768-row banks. Both sides have the same shared bias.
 pub val KING_BUCKETS: i64 = 256;
@@ -1535,7 +1535,7 @@ fun read_body(f: fs.File) bool {
     var head: [32]u8;
     if (!read_exact(f, ?head[0], HEADER)) { ret false; }
 
-    val magic: str = "MCHTITN2";
+    val magic: str = "MCHTWIN2";
     var i:     i64 = 0;
     for (i < 8) {
         if (head[i] != magic[i]) { ret false; }

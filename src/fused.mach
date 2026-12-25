@@ -13,7 +13,7 @@
 # the lanes keep their order. Three instructions for two vectors, where a max and a min each took four.
 #
 # The sums are the SCReLU readout's (nnue.screlu_head): clip(v)^2 >> 8 times a 16-bit weight, 2,048 of them. Titan's
-# largest weight is 507, so a half's sum is at most 254 * 507 * 4096 = 5.3e8 and fits the 32-bit lanes it is added in.
+# largest weight is 507, so a half's sum is at most 254 * 507 * 2048 = 2.6e8 and fits the 32-bit lanes it is added in.
 # Every kernel here gives bit for bit what the portable loops give; nnue.mach's tests hold them to that.
 
 pub rec DualStepCtx {
@@ -261,7 +261,7 @@ pub fun step_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov rax, [rsi + 16]
             mov r8, [rsi + 24]
             mov r9, [rsi + 40]
-            mov r11d, 32
+            mov r11d, 16
         1:
             vmovdqu ymm6, [rcx]
             vpaddw ymm6, ymm6, [rax]
@@ -388,7 +388,7 @@ pub fun capture_score_pair_avx2(ctx: *DualStepCtx) i64 {
             mov r8, [rsi + 24]
             mov r10, [rsi + 32]
             mov r9, [rsi + 40]
-            mov r11d, 32
+            mov r11d, 16
         1:
             vmovdqu ymm6, [rcx]
             vpaddw ymm6, ymm6, [rax]
@@ -511,7 +511,7 @@ pub fun score_avx2(values: *i16, weights: *i16) i64 {
         asm x86-64,avx2 {
             mov rcx, {values}
             mov r9, {weights}
-            mov r11d, 32
+            mov r11d, 16
             vpxor ymm3, ymm3, ymm3
             vpxor ymm4, ymm4, ymm4
             vpxor ymm5, ymm5, ymm5
@@ -597,7 +597,7 @@ pub fun step_score_avx2(to: *i16, from: *i16, add: *i16, sub: *i16, weights: *i1
             mov rax, {add}
             mov r8, {sub}
             mov r9, {weights}
-            mov r11d, 32
+            mov r11d, 16
             vpxor ymm3, ymm3, ymm3
             vpxor ymm4, ymm4, ymm4
             vpxor ymm5, ymm5, ymm5
@@ -711,7 +711,7 @@ pub fun capture_score_avx2(to: *i16, from: *i16, add: *i16, sub: *i16, sub2: *i1
             mov r8, {sub}
             mov r10, {sub2}
             mov r9, {weights}
-            mov r11d, 32
+            mov r11d, 16
             vpxor ymm3, ymm3, ymm3
             vpxor ymm4, ymm4, ymm4
             vpxor ymm5, ymm5, ymm5
@@ -999,7 +999,7 @@ pub fun refresh_score_avx2(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs:
             add rdx, 256
             add r9, 256
             add r10, 256
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             vpaddd ymm11, ymm11, ymm12
             vpaddd ymm13, ymm13, ymm14
@@ -1039,7 +1039,7 @@ pub fun step_score_pair_avx512(ctx: *DualStepCtx) i64 {
             mov rax, [rsi + 16]
             mov r8, [rsi + 24]
             mov r9, [rsi + 40]
-            mov r11d, 16
+            mov r11d, 8
         1:
             vmovdqu16 zmm6, [rcx]
             vpaddw zmm6, zmm6, [rax]
@@ -1158,7 +1158,7 @@ pub fun capture_score_pair_avx512(ctx: *DualStepCtx) i64 {
             mov r8, [rsi + 24]
             mov r10, [rsi + 32]
             mov r9, [rsi + 40]
-            mov r11d, 16
+            mov r11d, 8
         1:
             vmovdqu16 zmm6, [rcx]
             vpaddw zmm6, zmm6, [rax]
@@ -1277,7 +1277,7 @@ pub fun score_avx512(values: *i16, weights: *i16) i64 {
             mov r9, {weights}
             mov rax, {mask}
             vmovdqu8 zmm30, [rax]
-            mov r11d, 16
+            mov r11d, 8
             vpxord zmm16, zmm16, zmm16
             vpxord zmm17, zmm17, zmm17
             vpxord zmm18, zmm18, zmm18
@@ -1360,7 +1360,7 @@ pub fun step_score_avx512(to: *i16, from: *i16, add: *i16, sub: *i16, weights: *
             mov rax, {add}
             mov r8, {sub}
             mov r9, {weights}
-            mov r11d, 16
+            mov r11d, 8
             vpxord zmm16, zmm16, zmm16
             vpxord zmm17, zmm17, zmm17
             vpxord zmm18, zmm18, zmm18
@@ -1471,7 +1471,7 @@ pub fun capture_score_avx512(to: *i16, from: *i16, add: *i16, sub: *i16, sub2: *
             mov r8, {sub}
             mov r10, {sub2}
             mov r9, {weights}
-            mov r11d, 16
+            mov r11d, 8
             vpxord zmm16, zmm16, zmm16
             vpxord zmm17, zmm17, zmm17
             vpxord zmm18, zmm18, zmm18
@@ -1613,7 +1613,7 @@ pub fun score_pair_avx2(v0: *i16, w0: *i16, v1: *i16, w1: *i16) i64 {
             vpxor ymm5, ymm5, ymm5
             mov esi, 2
         10:
-            mov r11d, 32
+            mov r11d, 16
         1:
             vmovdqu ymm0, [rcx]
             vmovdqu ymm1, [rcx + 32]
@@ -1710,7 +1710,7 @@ pub fun score_pair_avx512(v0: *i16, w0: *i16, v1: *i16, w1: *i16) i64 {
             vpxord zmm31, zmm31, zmm31
             mov esi, 2
         10:
-            mov r11d, 16
+            mov r11d, 8
         1:
             vmovdqu16 zmm0, [rcx]
             vmovdqu16 zmm1, [rcx + 64]
@@ -1962,7 +1962,7 @@ pub fun refresh_score_pair_avx2(ctx: *RefreshPairCtx) i64 {
             add rdx, 256
             add r9, 256
             add r10, 256
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             add rsi, 56
             dec r12d
@@ -2272,7 +2272,7 @@ pub fun refresh_score_pair_avx512(ctx: *RefreshPairCtx) i64 {
             add rdx, 1024
             add r9, 1024
             add r10, 1024
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             add rsi, 56
             dec r12d
@@ -2580,7 +2580,7 @@ pub fun refresh_score_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, sub
             add rdx, 1024
             add r9, 1024
             add r10, 1024
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
 
             vpaddd zmm16, zmm16, zmm17
@@ -2728,7 +2728,7 @@ pub fun refresh_only_pair_avx2(ctx: *RefreshPairCtx) {
             add rcx, 256
             add rdx, 256
             add r10, 256
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             add rsi, 56
             dec r9d
@@ -2934,7 +2934,7 @@ pub fun refresh_only_pair_avx512(ctx: *RefreshPairCtx) {
             add rcx, 1024
             add rdx, 1024
             add r10, 1024
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             add rsi, 56
             dec r9d
@@ -3065,7 +3065,7 @@ pub fun refresh_only_avx2(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs: 
             add rcx, 256
             add rdx, 256
             add r10, 256
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             vzeroupper
         }
@@ -3265,7 +3265,7 @@ pub fun refresh_only_avx512(kept: *i16, to: *i16, adds: **i16, n_adds: i64, subs
             add rcx, 1024
             add rdx, 1024
             add r10, 1024
-            cmp r10, 8192
+            cmp r10, 4096
             jne 1b
             vzeroupper
         }

@@ -1,4 +1,4 @@
-# Compact 4x/2x-unrolled looped AVX2/SSE2 x86-64 kernels for HIDDEN = 4096.
+# Compact 4x/2x-unrolled looped AVX2/SSE2 x86-64 kernels for HIDDEN = 2048.
 #
 # Replaces 128x straight-line unrolled inline asm (~179 KB, blowing Zen+'s 2K Op Cache)
 # with compact loops (~12 KB) while keeping exact bit-for-bit parity and portable
@@ -7,7 +7,7 @@
 use std.types.bool.bool;
 use std.types.bool.false;
 
-pub val KERNEL_HIDDEN: i64 = 4096;
+pub val KERNEL_HIDDEN: i64 = 2048;
 
 # whether this CPU runs AVX2 and its operating system saves the ymm state:
 # cpuid leaf 7 EBX bit 5, leaf 1 ECX bit 27 (OSXSAVE), then XCR0 bits 1-2
@@ -117,7 +117,7 @@ pub fun accumulate_sse2(values: *i16, weights: *i16, out: *i32) {
             pmaddwd xmm0, xmm1
             paddd xmm5, xmm0
             add r8, 32
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             paddd xmm2, xmm5
             movdqu [rax], xmm2
@@ -148,7 +148,7 @@ pub fun accumulate_avx2(values: *i16, weights: *i16, out: *i32) {
             vpmaddwd ymm1, ymm1, [rcx + r8 + 32]
             vpaddd ymm5, ymm5, ymm1
             add r8, 64
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vpaddd ymm2, ymm2, ymm5
             vextracti128 xmm1, ymm2, 1
@@ -186,7 +186,7 @@ pub fun accumulate_screlu_avx2(values: *i16, weights: *i16, out: *i32) {
             vpmaddwd ymm1, ymm1, [rcx + r8 + 32]
             vpaddd ymm5, ymm5, ymm1
             add r8, 64
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vpaddd ymm2, ymm2, ymm5
             vextracti128 xmm1, ymm2, 1
@@ -218,7 +218,7 @@ pub fun add_column_avx2(into: *i16, row: *i16) {
             vpaddw ymm3, ymm3, [rcx + r8 + 96]
             vmovdqu [rdx + r8 + 96], ymm3
             add r8, 128
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -245,7 +245,7 @@ pub fun sub_column_avx2(into: *i16, row: *i16) {
             vpsubw ymm3, ymm3, [rcx + r8 + 96]
             vmovdqu [rdx + r8 + 96], ymm3
             add r8, 128
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -268,7 +268,7 @@ pub fun copy_half_avx2(to: *i16, from: *i16) {
             vmovdqu [rdx + r8 + 64], ymm2
             vmovdqu [rdx + r8 + 96], ymm3
             add r8, 128
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -301,7 +301,7 @@ pub fun carry_add_sub_avx2(to: *i16, from: *i16, add: *i16, sub: *i16) {
             vpsubw ymm3, ymm3, [r8 + r9 + 96]
             vmovdqu [rdx + r9 + 96], ymm3
             add r9, 128
-            cmp r9, 8192
+            cmp r9, 4096
             jb 1b
             vzeroupper
         }
@@ -339,7 +339,7 @@ pub fun carry_add_sub_sub_avx2(to: *i16, from: *i16, add: *i16, sub: *i16, sub2:
             vpsubw ymm3, ymm3, [r9 + r10 + 96]
             vmovdqu [rdx + r10 + 96], ymm3
             add r10, 128
-            cmp r10, 8192
+            cmp r10, 4096
             jb 1b
             vzeroupper
         }
@@ -379,7 +379,7 @@ pub fun add_column_avx512(into: *i16, row: *i16) {
             vpaddw zmm7, zmm7, [rcx + r8 + 448]
             vmovdqu16 [rdx + r8 + 448], zmm7
             add r8, 512
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -418,7 +418,7 @@ pub fun sub_column_avx512(into: *i16, row: *i16) {
             vpsubw zmm7, zmm7, [rcx + r8 + 448]
             vmovdqu16 [rdx + r8 + 448], zmm7
             add r8, 512
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -449,7 +449,7 @@ pub fun copy_half_avx512(to: *i16, from: *i16) {
             vmovdqu16 [rdx + r8 + 384], zmm6
             vmovdqu16 [rdx + r8 + 448], zmm7
             add r8, 512
-            cmp r8, 8192
+            cmp r8, 4096
             jb 1b
             vzeroupper
         }
@@ -463,7 +463,7 @@ pub fun carry_add_sub_avx512(to: *i16, from: *i16, add: *i16, sub: *i16) {
             mov rcx, {from}
             mov rax, {add}
             mov r8, {sub}
-            mov r9d, 16
+            mov r9d, 8
         1:
             vmovdqu16 zmm0, [rcx]
             vpaddw zmm0, zmm0, [rax]
@@ -516,7 +516,7 @@ pub fun carry_add_sub_sub_avx512(to: *i16, from: *i16, add: *i16, sub: *i16, sub
             mov rax, {add}
             mov r8, {sub}
             mov r9, {sub2}
-            mov r10d, 16
+            mov r10d, 8
         1:
             vmovdqu16 zmm0, [rcx]
             vpaddw zmm0, zmm0, [rax]
