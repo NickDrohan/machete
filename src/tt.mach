@@ -266,6 +266,12 @@ pub fun store(key: u64, move: Move, score: i64, depth: i64, flag: u8) {
             brk;
         }
         val value: i64 = worth(b, way);
+        # Stores fill slots in order. Only a whole-table clear empties them.
+        # Even depth zero at age 63 is worth -252, above the empty sentinel.
+        if (value == 0 - 1000) {
+            victim = way;
+            brk;
+        }
         if (value < least) {
             least  = value;
             victim = way;
