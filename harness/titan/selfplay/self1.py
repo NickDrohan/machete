@@ -1,5 +1,5 @@
 """Offline Titan self-play, one fresh opening per game, no adjudication."""
-import argparse, json, re, sys, os, time, fcntl, hashlib
+import argparse, json, re, sys, os, time, hashlib
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 from collections import Counter
@@ -51,7 +51,13 @@ def main():
     root=args.out
     root.mkdir(exist_ok=True)
     lock=open(root/'.lock','a')
-    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if os.name == 'nt':
+        import msvcrt
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     spec=a.player(args.net,args.engine,'Titan',[])
     args.seed=a.SEED
     args.pairs=args.count

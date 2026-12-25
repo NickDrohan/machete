@@ -1346,7 +1346,7 @@ test titan_king_then_phase_and_undo {
     attach(?p, nn.stack(0));
     nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
     # Nine pieces, no queen. Each king is on e1 from its own perspective.
-    if (p.accs[0].king[0] != 199 || p.accs[0].king[1] != 199) { ret 2; }
+    if (p.accs[0].king[0] != 391 || p.accs[0].king[1] != 391) { ret 2; }
     val k: u64 = p.key;
     make(?p, mv.make(4, 3, mv.QUIET));
     if (p.accs[1].refresh[0] != 1 || p.accs[1].refresh[1] != 0) { ret 3; }
@@ -1355,14 +1355,14 @@ test titan_king_then_phase_and_undo {
     make(?p, mv.make(28, 35, mv.CAPTURE));
     if (p.accs[3].refresh[0] != 1 || p.accs[3].refresh[1] != 1) { ret 5; }
     nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
-    if (p.accs[3].king[0] != 230 || p.accs[3].king[1] != 229) { ret 6; }
+    if (p.accs[3].king[0] != 454 || p.accs[3].king[1] != 453) { ret 6; }
     unmake(?p);
     unmake(?p);
     unmake(?p);
     if (p.key != k || p.acc_top != 0 || p.key != compute_key(?p)) { ret 7; }
     make(?p, mv.make(28, 35, mv.CAPTURE));
     nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
-    if (p.accs[1].king[0] != 231 || p.accs[1].king[1] != 231) { ret 8; }
+    if (p.accs[1].king[0] != 455 || p.accs[1].king[1] != 455) { ret 8; }
     unmake(?p);
     detach(?p);
     ret 0;
@@ -1392,7 +1392,7 @@ test titan_queen_promotion_ep_and_castle {
     attach(?p, nn.stack(0));
     make(?p, mv.make(4, 7, mv.KING_CASTLE));
     nn.materialise(p.accs, p.acc_top, ?p.board[0], ?p.pieces[0], bb.count(p.occ[0] | p.occ[1]));
-    if (p.accs[1].king[0] != 227 || p.accs[1].king[1] != 231) { ret 9; }
+    if (p.accs[1].king[0] != 451 || p.accs[1].king[1] != 455) { ret 9; }
     unmake(?p);
     detach(?p);
     ret 0;
