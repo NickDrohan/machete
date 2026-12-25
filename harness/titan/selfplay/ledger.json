@@ -1,0 +1,3074 @@
+[
+ {
+  "game": "36000",
+  "plies": 178,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "0aeeb501fa59d4685864b5867bc5592cbd3ad113965b91d81317f4e8341a5660"
+ },
+ {
+  "game": "36001",
+  "plies": 236,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5b48a7f21b4080de3d5875aaaf5d99971f106a665005708219dc06acff676acd"
+ },
+ {
+  "game": "36002",
+  "plies": 187,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "efa0ff7ab1116dd1906a95d9231aa94939114a62c18e4466bf3e7971dd596db3"
+ },
+ {
+  "game": "36003",
+  "plies": 78,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d8fab93ab160bde54a345a7064d34a1ac9f8a088b892b160492e0369f70a5037"
+ },
+ {
+  "game": "36004",
+  "plies": 55,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "ae6c700832d97d87c239ad72dc919d0a192feaea9cf65d9d32d190a30d6e1938"
+ },
+ {
+  "game": "36005",
+  "plies": 78,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "18bd39926be2aca0785b1a1d8190589bcefa76f20c305d1d0a0daf40cc93f199"
+ },
+ {
+  "game": "36006",
+  "plies": 130,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "65ee0e81ae6ec46187162f6e8e9d4790c48a5d03df2e2ebfbc2aba72e7772302"
+ },
+ {
+  "game": "36007",
+  "plies": 141,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "003e9def798c3c7c7263eeb1f889918d993070535537b6fc168dbdd6d566d496"
+ },
+ {
+  "game": "36008",
+  "plies": 90,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "36d04020ef3a5f25ba7f2a44b41dc36cfb440b158cf4552645c92f3d3bfb8811"
+ },
+ {
+  "game": "36009",
+  "plies": 305,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8443bbe23894c5c591c0d58719b99553b75045829bf24897f65e989502528eef"
+ },
+ {
+  "game": "36010",
+  "plies": 218,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "64df160768af787b24800438796e646dfe2fbd6142310ac319c775a198d0c12a"
+ },
+ {
+  "game": "36011",
+  "plies": 153,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "bb447308faa6a1f40e0cbe8dc7cf42a15dba1e764b6a4fc531a3b2192ebe74d8"
+ },
+ {
+  "game": "36012",
+  "plies": 127,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "cccd635297a07ca303534b65cd722605fa4463edd3af63f110af21a6ea09fb8a"
+ },
+ {
+  "game": "36013",
+  "plies": 202,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "bebec73d6730268a1c6bf8aa18324eca9212261d1abf8ecf9100fa9b5122fa8a"
+ },
+ {
+  "game": "36014",
+  "plies": 150,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4155240f07c321a213917600bae2e2176d3779946a3d3e2fafe505f0eb74f37a"
+ },
+ {
+  "game": "36015",
+  "plies": 189,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e956e928acc9724ac5ab06f19e78252ae34db64e6dd946db4fb60634b9b663e6"
+ },
+ {
+  "game": "36016",
+  "plies": 101,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a72940b54f922f81bbeeb0e911e7734d0270657100cb263d8a508f177cbc5556"
+ },
+ {
+  "game": "36017",
+  "plies": 73,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "0722e648854ff27a85115a1fc8bbad92d3ce028bc49e4215e2f11fc2335f9a69"
+ },
+ {
+  "game": "36018",
+  "plies": 306,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "407aac17870d3a27a6db731b18ed01cb918e7595807c085e3944d199e77535ea"
+ },
+ {
+  "game": "36019",
+  "plies": 136,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3f057e53817df5e373a657b499e130d51c77264d61bb7cfa477aa7a6a260b313"
+ },
+ {
+  "game": "36020",
+  "plies": 171,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "024077566023f7302ff1bb180be7987776b7215bbfe4f4c386c996339ff03a41"
+ },
+ {
+  "game": "36021",
+  "plies": 93,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "db89970479238e18a0b50255c946c03d1d330bb60e493fcee55c153408d01b77"
+ },
+ {
+  "game": "36022",
+  "plies": 115,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "83cf31e3a2f50db8d125d025c027eaef8f753af27e5a1c3cad002a1365cde4c2"
+ },
+ {
+  "game": "36023",
+  "plies": 422,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "555d22bfde2b5c7de47a5195183938adc3df1930d772ba77e79c76ad350f35a3"
+ },
+ {
+  "game": "36024",
+  "plies": 212,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4c6f332fd73b167f8aedb221b5bfabda139f5f4df5fa6f4e40d164d5ae064fa6"
+ },
+ {
+  "game": "36025",
+  "plies": 271,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8910eec28066195fc7a59e192d172ccad7adf4c8073dcb7370518e0d29a5d1ef"
+ },
+ {
+  "game": "36026",
+  "plies": 136,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "76274a19f44c24126970049f9505e3a234d65a3b56ef49d87179e593b4c24b77"
+ },
+ {
+  "game": "36027",
+  "plies": 148,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "76af5f99ffebd6f5ca5af174d799e111cc52023f0b1a7775ef0d1aa0868b7b55"
+ },
+ {
+  "game": "36028",
+  "plies": 84,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "2a32f63ed02f7d6ff2e64437346c67c4f5ae09e02baf66f9f3cac1c297d361d7"
+ },
+ {
+  "game": "36029",
+  "plies": 138,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "285635ef25a5c473386f1b4d4f2c62aafc448b7af90d29c43b4e7a542a7c3fcc"
+ },
+ {
+  "game": "36030",
+  "plies": 219,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b7b6a7831eba7e475232b2cba43aaef90adc02ea0ca074e8ff8c43d5eb0d952e"
+ },
+ {
+  "game": "36031",
+  "plies": 93,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "9c0212f3d03f63d171883696897a012377f428ac635ef8a7607b614464d46eb9"
+ },
+ {
+  "game": "36032",
+  "plies": 91,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "30a1120c8d1e6eea70c934b1bb4ca1d481556500325bbf4aaf41642ecbff649e"
+ },
+ {
+  "game": "36033",
+  "plies": 148,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3b50eb1990a979fbf3a763aa923f4ba06798cdc4d4d43521243a052ada1c2298"
+ },
+ {
+  "game": "36034",
+  "plies": 130,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "6d03c4d7b116121d8f411a2c27f64ff856325efa3ad52c87c436d7e6f7a3e569"
+ },
+ {
+  "game": "36035",
+  "plies": 73,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1c5e8bd544fa4158b016075bdcc89b9780b2ddb665bb33fbfc33d77a5981ac5a"
+ },
+ {
+  "game": "36036",
+  "plies": 68,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f9a40cd57c1a291c705c24a0976e877211585b1c02c0af8e765a50e53ba824e8"
+ },
+ {
+  "game": "36037",
+  "plies": 78,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "acc6a1a4f083cc637b58a153ff8ae6cb6121674789ba3ba31f7a4b514b00887b"
+ },
+ {
+  "game": "36038",
+  "plies": 322,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "447c14c56f22fb810cfb105e1976283bb9a5895d5dfdec5682b682ea47d0de9c"
+ },
+ {
+  "game": "36039",
+  "plies": 167,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "7f5e007a2f5c7bb34db4028617267166d19a281f3d6bd9bdbc9676cdbcdede3c"
+ },
+ {
+  "game": "36040",
+  "plies": 191,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3c962c59a75012fb7aba478a8706f489d68c52d544e3887cbaf35d5942980f38"
+ },
+ {
+  "game": "36041",
+  "plies": 65,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "327ba07840b4ddb900333915ac0c560ac31321a6684521010d2bbf93ca4cd521"
+ },
+ {
+  "game": "36042",
+  "plies": 104,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "87fc5b6619230874f3de8a59286979117e4f620ada1476225c89528c6b59d6e5"
+ },
+ {
+  "game": "36043",
+  "plies": 213,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3577032cf049e8edc6a1e867ed63a5b81eee0908d774db2ace2a264cb369ff03"
+ },
+ {
+  "game": "36044",
+  "plies": 111,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a41f890f5a5988dbeccd33c013aea197179779f224978f19bd9f41fdacad0dde"
+ },
+ {
+  "game": "36045",
+  "plies": 99,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "28e05f7ec1fec1130e9a1cd20ec77b866afd1731a59daf527e11fe411e04407a"
+ },
+ {
+  "game": "36046",
+  "plies": 283,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a9c0ef34f3f0b281bf6f3f7190abbfa7f3b792724426147689516504771b8c96"
+ },
+ {
+  "game": "36047",
+  "plies": 198,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "eabce33638068769a28ab9a1692741bfeded079f4c201b062b516f02385bb44a"
+ },
+ {
+  "game": "36048",
+  "plies": 77,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "891f7be1f5f45e63b70a4f1e55644a31e2df5271c93fbe3f5afb7125410c2644"
+ },
+ {
+  "game": "36049",
+  "plies": 192,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7f5ba30c3f3fe73f83982dce8534f574b1fa850a5c54673c46d93fc434f82e36"
+ },
+ {
+  "game": "36050",
+  "plies": 215,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6f7d775982d1dc32e77717f689293f8ac3f9dc3f463b70de8d291a08686831bd"
+ },
+ {
+  "game": "36051",
+  "plies": 499,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "393fc0629ed0811127792facc0dcfb6c30fddd2fc849476b6695649d22dcc2df"
+ },
+ {
+  "game": "36052",
+  "plies": 126,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "611e94f231737f2a013a1bb5df382d041f60eda884c315a616f86267eb1ea681"
+ },
+ {
+  "game": "36053",
+  "plies": 40,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "345c01a5fca611fbd6590de7ca7099a0719ba7dc4ef24e0f6017ca080fad7149"
+ },
+ {
+  "game": "36054",
+  "plies": 135,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "756dfbf323f2ef3c473e3e33e4507d6091b9c8f3a4e1715d4f2e735540951960"
+ },
+ {
+  "game": "36055",
+  "plies": 226,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "781fcbc211cfc4d383f8727bc4f3c13d021a5771998272c775de73065b89d33d"
+ },
+ {
+  "game": "36056",
+  "plies": 75,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1fde3f8e41f70c1ddcec92bbea4bcbd58ab485d639c194ee98e93bb09e692d86"
+ },
+ {
+  "game": "36057",
+  "plies": 100,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "9b1f7ea858a1055a52058716c1a8b4dfe8fafd74943d1318e4bb19138de80cda"
+ },
+ {
+  "game": "36058",
+  "plies": 171,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "06b24a2d00f091fa4c8e0bbbb88d791de7f6509c7db8d4775caed241e5307139"
+ },
+ {
+  "game": "36059",
+  "plies": 126,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6374a7adcbfacfe1b322541847a1791428369b2afdacdbf5196b791427139251"
+ },
+ {
+  "game": "36060",
+  "plies": 105,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1608141f5a025c01769924a5a7e31855f0d74759b7cea691a5b06230853d2572"
+ },
+ {
+  "game": "36061",
+  "plies": 195,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "d4c3262ea7abc2e273a5198df38e096da0f27312623a89f9d02dcecd52e5b0c9"
+ },
+ {
+  "game": "36062",
+  "plies": 118,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "248888126a71cb1653b5d039948a7edc264a0b533ffd62b5a4b1f64171887577"
+ },
+ {
+  "game": "36063",
+  "plies": 329,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "709416407a1b4b1876664fb5108a056a99fb0824ef016cc6d37af9264381d724"
+ },
+ {
+  "game": "36064",
+  "plies": 68,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "14939d8964fb6ccb1f0bdae38aa7da7ab11068d4e3965d2147a3153359a41db4"
+ },
+ {
+  "game": "36065",
+  "plies": 284,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "a82f0348a018f8775a1294f5259b1397d7ee0c9dd5ca9aaa74218c79233a6505"
+ },
+ {
+  "game": "36066",
+  "plies": 88,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "87d6896496a101277e1424f01d729da0f528e8eeab86985041c900ca0cd7608b"
+ },
+ {
+  "game": "36067",
+  "plies": 106,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "768019915c91bef86cf7c3faeef9ac5e760c59213bff697128913afe8b1d5592"
+ },
+ {
+  "game": "36068",
+  "plies": 152,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "ec3af69a26b582fdcb2cc8e236ec86ee285f64786b0de2b2402b767abf9e2bfe"
+ },
+ {
+  "game": "36069",
+  "plies": 90,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "931ed99120ddf55c5d0bfff5f6a9391afafb0139afefd6e8eacc7daddb3fc5d2"
+ },
+ {
+  "game": "36070",
+  "plies": 123,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e6477b13a30a4839df87ebb01df212b2fdde7828b07d35c5c983c65b7ad13117"
+ },
+ {
+  "game": "36071",
+  "plies": 161,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "cdf277bd4038e81514268e608658abbe6a8cc38f96cd11574e0e55bbc573d185"
+ },
+ {
+  "game": "36072",
+  "plies": 221,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1ebf33c6cc8cc24bda539a7b68ff7ce3e91bbf6700f8552fc161bb572faf3afb"
+ },
+ {
+  "game": "36073",
+  "plies": 108,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "100635a04dbf99fcd541325596f920c440bc52218e483db9ffb8b1ae81ab4fe1"
+ },
+ {
+  "game": "36074",
+  "plies": 202,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "344cc50d65d4f55274cff357aa2cfcfcc2e2cd6c9e61a89002d17f446bcf1da4"
+ },
+ {
+  "game": "36075",
+  "plies": 284,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6a598d1cd6c9535e25938f46f3d2039ec4066ca1f1399c73bc7506500c6d09af"
+ },
+ {
+  "game": "36076",
+  "plies": 234,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "6e99fe0119dfe39f80c9ff2d57f34a0b5d9de275923120aa72da1f02cc2f6c2c"
+ },
+ {
+  "game": "36077",
+  "plies": 141,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "9d73b86ac11afaa8905ef89f40c2aff42f15c570aaffac0b793ed7d6617efd9d"
+ },
+ {
+  "game": "36078",
+  "plies": 95,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5b819ef0501af57121001b1c04f0023f7f7aa12af32df934f2d8111728cd4a6b"
+ },
+ {
+  "game": "36079",
+  "plies": 150,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4b8b601d8e7e5e90a5006a320d9f7b59b77f0ddf95c67fa8968ef5fc5529adfb"
+ },
+ {
+  "game": "36080",
+  "plies": 252,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "c6248d0135e002e6461aa5d41c12e69584bb6b655aaea7f5779fc353e49843f3"
+ },
+ {
+  "game": "36081",
+  "plies": 359,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1265466cbedb1d87aa75173a1ae0b535d722aa96a0f5bedea0fee8d4dd8ac15b"
+ },
+ {
+  "game": "36082",
+  "plies": 79,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1fbf39f302bc5146a4e6ed0f8337d35c87d5f68770e55fedc5c9a195a86c2e91"
+ },
+ {
+  "game": "36083",
+  "plies": 64,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "aae04ff1ae9da7dc52549730a1eb649f34bd840551d3a7ba915531e846b80192"
+ },
+ {
+  "game": "36084",
+  "plies": 121,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "d569c8e2e41932b79b54a311a44e5d8274b5a470c775aa88954890038b2bc080"
+ },
+ {
+  "game": "36085",
+  "plies": 184,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "1848cab5bee544e597ba933034437a2e8d82d356e99641ecc34f30c13691880f"
+ },
+ {
+  "game": "36086",
+  "plies": 101,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "5c987683c71d14879df31d05dd5facc891302a298958650b026e016450351098"
+ },
+ {
+  "game": "36087",
+  "plies": 200,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "6fa178865e024b1c1ffa36a4950a6af0e7ab4ee1b6ced8e52e35532eeeea560e"
+ },
+ {
+  "game": "36088",
+  "plies": 48,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b55c2fbf34b06c976d0b5e9c8177178e61e93ebd47f3b01abc08dab7cbc30d89"
+ },
+ {
+  "game": "36089",
+  "plies": 78,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "87e92c25eb17398dd3d2378b72d911a68c348f8d5ff8fc5548e0569ed37b9f5b"
+ },
+ {
+  "game": "36090",
+  "plies": 148,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "0d3ad213533e2124966a1cc73d2919df057b0933d0768ad15d9fd05e596da971"
+ },
+ {
+  "game": "36091",
+  "plies": 192,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "25c9f91eb2240034197d65d17727c06f66a7431124ec618ad299eccf29dfb816"
+ },
+ {
+  "game": "36092",
+  "plies": 57,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "eaa57046086b9b19b69af72fbc51b30ccaf0cabb3011e60159187f545c870819"
+ },
+ {
+  "game": "36093",
+  "plies": 124,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "2230306967e9a976dfcd41554031ca212e436699e98904f5b7d157298d445a78"
+ },
+ {
+  "game": "36094",
+  "plies": 109,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1321019e321a739c62f4e140fa4ae914ae43b7a241fc898a777f3d361bff1ef2"
+ },
+ {
+  "game": "36095",
+  "plies": 273,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "7ad0c5652b020e1492bc819c88edc1c7b81845ac3fc21c106f421ca1bec88a8a"
+ },
+ {
+  "game": "36096",
+  "plies": 228,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5dbebac44c616e9eec93371e097d1201ffcc4a6a48a7e77527f0e4187d208885"
+ },
+ {
+  "game": "36097",
+  "plies": 129,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "d835b4763e0262f0b287417907dfc4615346463db2ad349e8aff005bdf39811a"
+ },
+ {
+  "game": "36098",
+  "plies": 204,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "de6f781de296cbeda9e3b2aa45c639b85c37f9548bd7d7c9711babd9bdbc2fd3"
+ },
+ {
+  "game": "36099",
+  "plies": 198,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "528208e0265560a83d10752bde86684075a279d670753a108a8e821105890dcd"
+ },
+ {
+  "game": "36100",
+  "plies": 165,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1a1d69926f1e5cbc6c54a021ff1857b18e99dc1c3e3d205e72fac0b8bef24c2b"
+ },
+ {
+  "game": "36101",
+  "plies": 102,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "af51f169b15206e09e0adb9269a3cf7f35d1b7b59eb3ba33e3fdfafe5ec668bf"
+ },
+ {
+  "game": "36102",
+  "plies": 85,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "9cfaa6add00b9b98082d1e82bf18879e7b52834764f84a9825dd805e5aa286f3"
+ },
+ {
+  "game": "36103",
+  "plies": 133,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7d68da64dd3bc5032f7acc3d4d5ec6154c50debecc7f893b9638e608422cbfa0"
+ },
+ {
+  "game": "36104",
+  "plies": 127,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "94f6e7b27bedcd885005d4735ac5ea0deb872f7ab14738ca9a4a6573311ae68e"
+ },
+ {
+  "game": "36105",
+  "plies": 157,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "896a3ca1e9acdeeb5707298f30c0deaeb8931239f5d5b25ea97a670458b190a5"
+ },
+ {
+  "game": "36106",
+  "plies": 255,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "6a36db0e8fea9cfe798a0d484da1d79bee22decbe80abeab72d62d66c82f642d"
+ },
+ {
+  "game": "36107",
+  "plies": 18,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "458174c90da71fd40bafe7af2f336901c2b1445559d53ef5cb61a3e0c5e59792"
+ },
+ {
+  "game": "36108",
+  "plies": 172,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "c6e98345863471056172f8cea9b080f7a4bbf7fe86283af90c2b6ddc75a16cff"
+ },
+ {
+  "game": "36109",
+  "plies": 108,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "963eddd9b09d1bafe61a015284635f17786c605293353bcf20f6efe3ff2bc8a0"
+ },
+ {
+  "game": "36110",
+  "plies": 89,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "2fb25f923a720f12e49cb03f9198d64dcdd82d1ff7ef2bc2ebb9553a2c48ccb3"
+ },
+ {
+  "game": "36111",
+  "plies": 123,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "18de1d4d8ff6085a5e46053da54b1b2ae9324b3491467d07d6ca846faa86b7f9"
+ },
+ {
+  "game": "36112",
+  "plies": 251,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "e5e8128d090e0e36e8a7d0394ea8acfafb95e8d207f242c3d0af1117909b57ac"
+ },
+ {
+  "game": "36113",
+  "plies": 121,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "52b2f0bd4071067c2b905c7894ffcd4466e07eed54aa79ca9e7c08396ca3341e"
+ },
+ {
+  "game": "36114",
+  "plies": 115,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d693c0f1fbd32429c91e6fa7532eb849342851c5438ae8023923ea864fff6f4b"
+ },
+ {
+  "game": "36115",
+  "plies": 39,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a5695f26c36ae67d47ef022e410d31a6b0af2668011153297d9641d649bd46f2"
+ },
+ {
+  "game": "36116",
+  "plies": 126,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "475ec905353dc0b15c53070456221261911cc1539dfbf5644ef0433206d14494"
+ },
+ {
+  "game": "36117",
+  "plies": 121,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "6eaee60da3a0fb624a13dcde06b3ce8802802b1b5dfbb190bf9d4ddb91aa324a"
+ },
+ {
+  "game": "36118",
+  "plies": 210,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "967f38edec25765ff857f50a6bd46b17607a07d049fe718db920001e8f1473cb"
+ },
+ {
+  "game": "36119",
+  "plies": 39,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6dcea6f2aa5c0eea76960d6c8bd0cf913a20454aff7be898167e8140e5c56916"
+ },
+ {
+  "game": "36120",
+  "plies": 139,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1eb37874a9a5f6d3cd923ccf73cffc2dee3312f41819ee4b81465ae7b248775a"
+ },
+ {
+  "game": "36121",
+  "plies": 207,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "6a543f65bf6d8a6a78fae496d735688b8979bb5b67ad27f1955065f444b52014"
+ },
+ {
+  "game": "36122",
+  "plies": 297,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "cfe160ea3d110583279eae5d55e0aebb5d6c3e1d71b246336903a884c23535f7"
+ },
+ {
+  "game": "36123",
+  "plies": 116,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "862f674f34c702a191b9d6bfa21c35df5fac7316ee57dfe19a670ce81fc68e0d"
+ },
+ {
+  "game": "36124",
+  "plies": 188,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "dc9527a8c900b02e0fde73ddcda3cbf685630cd41d52e66c64deebe8c816ea73"
+ },
+ {
+  "game": "36125",
+  "plies": 145,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "443133ac0b8cdcb7c447daf1c9cbe31b55cf87d001b9a72911494f13836eb17a"
+ },
+ {
+  "game": "36126",
+  "plies": 230,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b4651d4e7892a4fe5c04299127a5410583cc1d9888293884a041c0d453a15c1e"
+ },
+ {
+  "game": "36127",
+  "plies": 83,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "df08d78df420b930b4754c20846e61bfb54b181826e9a2292299b1ac0ee473f5"
+ },
+ {
+  "game": "36128",
+  "plies": 53,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "eb4d59f28b6602d16eed709e0c2b2f46bb9262a548bff356037388c8f096bd30"
+ },
+ {
+  "game": "36129",
+  "plies": 101,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6f7f1057bedd32fd5170387e1b2fa36b382592ec23fca41a4111cf3f12e24885"
+ },
+ {
+  "game": "36130",
+  "plies": 153,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a8c283b75c2075fc52a77172e209e8de6780a780cf800266b12c3f9a4c2b832a"
+ },
+ {
+  "game": "36131",
+  "plies": 133,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "535d06d9ce24fc50aba3a98486a803a13f8178f80f5bb5343c0e8c1bf3b0f2b1"
+ },
+ {
+  "game": "36132",
+  "plies": 137,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "298917e824d8200722884f90360d8365b41e0e617554eba043121d87dbfd4e65"
+ },
+ {
+  "game": "36133",
+  "plies": 66,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7bf4209f1d404bdf4a64b20c6c7da16abfb0bdfcdf66068d31e3a1c5a50a1d63"
+ },
+ {
+  "game": "36134",
+  "plies": 284,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "e83c7c5c4593bc86884ce3fe6e9a85e7f27b29be4f92c329fab17b09dd1a789c"
+ },
+ {
+  "game": "36135",
+  "plies": 144,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "3f976191f74907486b95ab045afc50817a84259715e4e82d6da6d241fafc651f"
+ },
+ {
+  "game": "36136",
+  "plies": 85,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "2945a5742dc0acce8aa42fb13c1f6eb4221a775f15cba4ba114bf4996bb52b03"
+ },
+ {
+  "game": "36137",
+  "plies": 138,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "7b65a609b1715776b2668e072b6f92e7a8759e263c3bb098880d444175cddbac"
+ },
+ {
+  "game": "36138",
+  "plies": 170,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "ef61adbdf1c8e05bfa6972a7a7f88c4e47773f52e4ed8add315a5c3e38fd08a5"
+ },
+ {
+  "game": "36139",
+  "plies": 188,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "4b0abe324a53b10fa16e68ace28e2499fa4e88e77663d9e62e11cedffe3b15a5"
+ },
+ {
+  "game": "36140",
+  "plies": 149,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "48260a1d356719797c1c039438c51b3e990aa181f4c7db50189ca67201a13691"
+ },
+ {
+  "game": "36141",
+  "plies": 121,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "15795380fe8af0050490d16dae571b935442e9efc2bd657a02fbbb3cb7262d63"
+ },
+ {
+  "game": "36142",
+  "plies": 237,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "ebd5f3656ffbfec2532f2e8ef10581d637eb2a5b764bfb2377db34202236456f"
+ },
+ {
+  "game": "36143",
+  "plies": 180,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "71d39b5f7939c9dfa5d6fa609b4f31819a2a5d3a6f1f78d24efc8e50576ac72e"
+ },
+ {
+  "game": "36144",
+  "plies": 88,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "5398eb096111e61043826df9d250c27650e49886e05c27911a1225ea91078867"
+ },
+ {
+  "game": "36145",
+  "plies": 78,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d9b37834c590f53e278f530e00cf2f89c6d3f198d5112a20782108cfd762a78d"
+ },
+ {
+  "game": "36146",
+  "plies": 143,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "fe5a19d972bd8f01dda27370daf6a7fdfb943b7fcaa8c5428a610f946824f556"
+ },
+ {
+  "game": "36147",
+  "plies": 116,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "fa3b277d86f30c68ee2f7108f607cff69e55fcbb095c48844ac93e939ad03bfa"
+ },
+ {
+  "game": "36148",
+  "plies": 114,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "044e53db2d078257c60d73ff94d4ff530b3f79052835b6d8843eb21c834fa83b"
+ },
+ {
+  "game": "36149",
+  "plies": 79,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5c0007b0cc9cab11dbf5aea29dc45db69b4cc7a6f6aea655c2014b603326c40c"
+ },
+ {
+  "game": "36150",
+  "plies": 124,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3bf51a727cb5d604f77c7d3e8a3f083f211b6847d231cf765848304b57d76149"
+ },
+ {
+  "game": "36151",
+  "plies": 48,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "e074520dd687eba1e83f82745eec7e847147df02c337102546147a70158ee643"
+ },
+ {
+  "game": "36152",
+  "plies": 116,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "214609e07eb2c5ead5fa1cf28eda8e89fa3b8159f030e70f458fb25f58e2a2cd"
+ },
+ {
+  "game": "36153",
+  "plies": 72,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d72e0d1d2874b085b15514626060f3073672949312d11d1413a29564f59ac234"
+ },
+ {
+  "game": "36154",
+  "plies": 55,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "35a60acb2a5972c7d381b8788e806b758f7eae076b4f0122d1e449c7c7a8d0e4"
+ },
+ {
+  "game": "36155",
+  "plies": 197,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8d2ed2264a93b6af5ec4b0db15691138769eb4ced20c6cb9695f79a5a76874d5"
+ },
+ {
+  "game": "36156",
+  "plies": 183,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "302f622f5962e102c869661747cc51721d8d8a76084738a4f409e60fedec4eab"
+ },
+ {
+  "game": "36157",
+  "plies": 117,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "0e4f4be5e1373578861586b1c71042fa808a145afa384da607cf9573a95b92e2"
+ },
+ {
+  "game": "36158",
+  "plies": 97,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6bf80a6cbdc81a0bd134765658aa05c43a82883597786140e092b9777e9fc1c6"
+ },
+ {
+  "game": "36159",
+  "plies": 391,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f6a265381d1efe31aa37f0361d7bf6f6d73250a74c9284ed1b1c91692774f3f8"
+ },
+ {
+  "game": "36160",
+  "plies": 249,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "89b6e7d2da17e4e179c93541cb09fe828bf1b3c6e8ef5efa12fecffb5c035a7b"
+ },
+ {
+  "game": "36161",
+  "plies": 108,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "8fb5d566fba8ad0e66ec36fa62c0ba82b859ddcc88a6a01eb971f814f089e89d"
+ },
+ {
+  "game": "36162",
+  "plies": 158,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1a9db0bbee8efaeabee63cbf5990c5a2752638508c4182eb2a637eaa948a19b9"
+ },
+ {
+  "game": "36163",
+  "plies": 173,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "71871f5ecbc0d48b62fd9db51b80b157f6442f3a206e43995aa2576b26aaf042"
+ },
+ {
+  "game": "36164",
+  "plies": 275,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "4bd43549722c38936f9b5b311e70c6e32bd04d6dd8df23c8dc8e87c85e6604a0"
+ },
+ {
+  "game": "36165",
+  "plies": 168,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "672ebae0601aced1e4ae0cb3bd5f3b8c01cfabb7a802edce7d7d92ed3c34cea7"
+ },
+ {
+  "game": "36166",
+  "plies": 142,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "545bfb41db31ccfab66b2aec0c4efef57590a2c15cc138d43ff3a45fb3b84358"
+ },
+ {
+  "game": "36167",
+  "plies": 60,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "be686ea0307a7c7abe66d82e3f3be6110f20697865cb7f63a4c2ff79ebca2cce"
+ },
+ {
+  "game": "36168",
+  "plies": 157,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "db6d68d9479da5010921bfb8d27ed13e8cedf223a40be8c8e2e2af9c7278250c"
+ },
+ {
+  "game": "36169",
+  "plies": 131,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b2ab216a33fa6aff0406e45bfa5c730eb30ca9e1476aa1d3f1c2553107dc65d5"
+ },
+ {
+  "game": "36170",
+  "plies": 262,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f5f319a479f849f40f1bd4f9027d4eaabb0a8d57a82257c8a6e9b8a6b3f3d8b8"
+ },
+ {
+  "game": "36171",
+  "plies": 127,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "868402ca3dee5932f8b287107adbf4d27caa8f59d10d232523d2af01b88439ab"
+ },
+ {
+  "game": "36172",
+  "plies": 127,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "66100484b2db414cd8308ccd3b8c30aaec81af2184495678a69fad3ad6312069"
+ },
+ {
+  "game": "36173",
+  "plies": 59,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "660096a0cafb343671418a77312bdd27fdfb13042061550f581c8827ef01856b"
+ },
+ {
+  "game": "36174",
+  "plies": 140,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "705deb27475589d2b327e4cb2d25f2855b24263ef8eda784176e816aaf4545c5"
+ },
+ {
+  "game": "36175",
+  "plies": 161,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "cf49be7edbcff6de2a2011d5eec3f55d8651c254febaa4a00225ebb9746667d1"
+ },
+ {
+  "game": "36176",
+  "plies": 187,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a6b6caa1f3eb6c4275bb8b0fc7909afc3c5dfff5a24fee0fddfa35b61d9563d2"
+ },
+ {
+  "game": "36177",
+  "plies": 225,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "c273bb4c494e98edd8b5f044597fd3dc1dcf49ca03f9a4831e2b26d785099fe7"
+ },
+ {
+  "game": "36178",
+  "plies": 173,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "4306a8623d6e327dfa2b6eb7996322f31612105c22888d5ea0e6bd0357161207"
+ },
+ {
+  "game": "36179",
+  "plies": 236,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "1e2b9dd4a816aab4cf02cfc5e1abd8aec499fc3edba7a6f2442c6d42947e4579"
+ },
+ {
+  "game": "36180",
+  "plies": 57,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "cca1e14d91a82bce7686bbe22382ba570c0d90cb61ff53aec5fa05d4a3790e5c"
+ },
+ {
+  "game": "36181",
+  "plies": 486,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "9b635dc03afbc241c0be8ee5c812c050a5da56375f0bad4a50b2dc010d3df380"
+ },
+ {
+  "game": "36182",
+  "plies": 84,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "9efffb07eaace7ebd85c0ff19f5378cffd7350828d06ab5742a4fd3ad08c6669"
+ },
+ {
+  "game": "36183",
+  "plies": 313,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1bd1ab94749dc331a16c21d4c1862d1e811b431f7084f6e2a3c95214743c1869"
+ },
+ {
+  "game": "36184",
+  "plies": 148,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "40b3f051618f465724ed2e4b854acb707f83f5709f5bdf7832ce24277b681954"
+ },
+ {
+  "game": "36185",
+  "plies": 255,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "74c5a381288dc764d1efb2a416449c191ce9f95fa823a9840160ba552e07f3ce"
+ },
+ {
+  "game": "36186",
+  "plies": 171,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "88194de3c9e0cbfada1de3563e567fba584d681f060987dfaaaf5b25281a8397"
+ },
+ {
+  "game": "36187",
+  "plies": 243,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "1826cbec9ce7ccd3d40e7831291e0e2ad5ee5d733519ad0afbcf8a2a016fc2d6"
+ },
+ {
+  "game": "36188",
+  "plies": 104,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8a277a7c16244fed0f31c5a5f44cf111e3642126e892de3cb62a6af4852531db"
+ },
+ {
+  "game": "36189",
+  "plies": 113,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5329beea3299644edc4f8f27ea220059482ca00c45102d7f0f9e840585b8beb1"
+ },
+ {
+  "game": "36190",
+  "plies": 167,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "aa37ebb3fe86f5b182f1773c0cd72de4ce1575f0e359015dbd064f4d85197abc"
+ },
+ {
+  "game": "36191",
+  "plies": 249,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "81f8c293e329d33808ecac0d67d3346490aad59cbf4c56caa361b8a2fa2555a5"
+ },
+ {
+  "game": "36192",
+  "plies": 269,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "4b4f48f5f667e3a1026c9c29c86ea52343ef23162d40e07f70e251c695f82065"
+ },
+ {
+  "game": "36193",
+  "plies": 288,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "3591f659b370970c9dd877b8a015f37567de1a5a9fd9212b030d79c7dc4b9f08"
+ },
+ {
+  "game": "36194",
+  "plies": 186,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "e8d1bd8fb059c9e5ca0371006137c865e92aefb2bcb95efe3071c5d990ffbada"
+ },
+ {
+  "game": "36195",
+  "plies": 138,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6999fde79a597c611bafb6fb668006d959e86e016531bcb738d2da4b1fe0fb1f"
+ },
+ {
+  "game": "36196",
+  "plies": 118,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "1844790a14875e7ed7f24baa0c140b3619fdd2e74fc1d2ccc9185aaab410b54d"
+ },
+ {
+  "game": "36197",
+  "plies": 115,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "06227bb53876fb110ef1ef14dd127257c0e1b31a8165bf8a64a6f8fc1debbf64"
+ },
+ {
+  "game": "36198",
+  "plies": 275,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a3351d5d128b2aa80c0e84627d5becb9c950fade16f06af5e8e81ddf260be881"
+ },
+ {
+  "game": "36199",
+  "plies": 191,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "07ea39779d560bd9ea0e5e2b7159aaeb3688dc72b0b8c01fb845bf7164c44c6f"
+ },
+ {
+  "game": "36200",
+  "plies": 284,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b52fe575dc726629781a546e9ed0de20b5a547f329be7a0828eb48f88c3bd7b5"
+ },
+ {
+  "game": "36201",
+  "plies": 67,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "42ae560c643ee0a777336ba62c82aa8581c2ef1dcd8312ec8d163be74e15c6c9"
+ },
+ {
+  "game": "36202",
+  "plies": 560,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "594359ee23135dbd2a7f167b0ba764869e831b83f8c2babccff69a4ed3125441"
+ },
+ {
+  "game": "36203",
+  "plies": 243,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a196b7ae0f015490e14f3c80aaf4e0070d08f3aa845c89120ec4ee45afa8920d"
+ },
+ {
+  "game": "36204",
+  "plies": 213,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b05698f5b70a388faccc2e1fcae6f88a6bfe68089a107fd1a30207935fa96542"
+ },
+ {
+  "game": "36205",
+  "plies": 290,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "65b8c0658769159ad79af9e8cc4bc65a69ce5194702c1a76bc43498a25dee092"
+ },
+ {
+  "game": "36206",
+  "plies": 219,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "67b176713933de9aea374a021fff8c9df59aba4ac60e6c807543054206659ea3"
+ },
+ {
+  "game": "36207",
+  "plies": 215,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7b65e5b33f43cfa336786a18f19a711f7484adbc08e0aab66b74c6ba6ba449c8"
+ },
+ {
+  "game": "36208",
+  "plies": 137,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5d8ed1b6f2f24b54b4d9d80759020b8076874287ff76483f99a6919435464709"
+ },
+ {
+  "game": "36209",
+  "plies": 125,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d10c7b00b7c33dc776f849331b7bea4056b8a6e468f68fea88a166f716f32975"
+ },
+ {
+  "game": "36210",
+  "plies": 134,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "88e3a575ba7e851f8089b9104f287cfd4ba0b79f1bddf49eea6b4d60a0147b65"
+ },
+ {
+  "game": "36211",
+  "plies": 116,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "c2bc56675c7fc3f238ff08dc358571bf1535a9dd3f44712e0dad36b555aa8586"
+ },
+ {
+  "game": "36212",
+  "plies": 172,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "f78006b554f24a993d08daedd4690e95179dd068be3507291456fde22880440b"
+ },
+ {
+  "game": "36213",
+  "plies": 169,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e38dd21ffa8843503989f5123073dbd754633276fe643b5932e6cc048d7e21bb"
+ },
+ {
+  "game": "36214",
+  "plies": 311,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "0abc9316d9623cf37b6eb89a8755f0332e0308293157059a05d4ee2af18bd2ae"
+ },
+ {
+  "game": "36215",
+  "plies": 122,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "79873bba00bdbb939b661a208da59084bb0707fb256833339fb7425e154be36e"
+ },
+ {
+  "game": "36216",
+  "plies": 120,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4de2842775735035770d23d0c3c8a021eebed71f8afbe49975a5b7a965d6d339"
+ },
+ {
+  "game": "36217",
+  "plies": 129,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "dc912035180aabce5001ec61aef5cf607a2df773d80cba25e215f36086824a84"
+ },
+ {
+  "game": "36218",
+  "plies": 227,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "895023834f13542b4e51e819f3d63e34b8637caa5cef85ee6938768d83f2396d"
+ },
+ {
+  "game": "36219",
+  "plies": 255,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "6e1d18b8667d71725482e1558e7b0f956fa0978b6daeffee241f4dbbe53dc002"
+ },
+ {
+  "game": "36220",
+  "plies": 188,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "dd19c96454f5f828cbc19c56a8731d633072077968e16fdcddddb3ce2e9cbe56"
+ },
+ {
+  "game": "36221",
+  "plies": 133,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "085adc2e0e697dc77f3502d532d7c20e199d61d3d02ff51f7a3a82d1eb3972ab"
+ },
+ {
+  "game": "36222",
+  "plies": 72,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5c5c0847add7b4a88e4ab412002bbc563dfb8af86f0182c2b260b8f967c1e8e9"
+ },
+ {
+  "game": "36223",
+  "plies": 106,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "48a8fa7f9647c97579f6569577e94a58285b89377b09f2f5f60669ea7ef068e8"
+ },
+ {
+  "game": "36224",
+  "plies": 142,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "41d7b5cdea17c4eaaaa1feff95b2895da34e28102973bd5e6d6f7ab1a5ccf259"
+ },
+ {
+  "game": "36225",
+  "plies": 136,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "b51e8fcd01b25fa82f650ab3cd3ad769ef7d062c64354bc373dba934936d656d"
+ },
+ {
+  "game": "36226",
+  "plies": 435,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6f626b5ebe0eca8f76f4f0adf9e1b1b804d08db6e83023631a81bfe0a140cd33"
+ },
+ {
+  "game": "36227",
+  "plies": 182,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "dc6198941bb71a14c4ea14351252beca17ac7487c34417454c273550968b15aa"
+ },
+ {
+  "game": "36228",
+  "plies": 167,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "87d0f860e44aa2d19b755b3e679cd8135ce4776caab25ae47e2cbaa64a840de3"
+ },
+ {
+  "game": "36229",
+  "plies": 331,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "26b0b5a3bcd6100593f735373540a614d6189317790f2e72cfe7116358035f0d"
+ },
+ {
+  "game": "36230",
+  "plies": 92,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "33ffce2b74e4c7ec38fb362c4e48422603ea4cad2ff548cb58a039f754cc2082"
+ },
+ {
+  "game": "36231",
+  "plies": 234,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "a7a881aca1ebd184bcdead08535a035da3a85c50795ce86cdedd313499b18c3b"
+ },
+ {
+  "game": "36232",
+  "plies": 202,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "6e3755ae6241e320d660b1d5ae51a959095a1f867e371c52f44cb2c5c8014278"
+ },
+ {
+  "game": "36233",
+  "plies": 71,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a48dd2ad2db9da6127fa5ffcef92971a62eb1b1d3c69f6ff701240195d03c291"
+ },
+ {
+  "game": "36234",
+  "plies": 221,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "3a30a154666426e00c9301598b9576c23abfbe8d0f981e380e50a8338d31d457"
+ },
+ {
+  "game": "36235",
+  "plies": 125,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "78415ec58f832748ee4c3b45221c6a72f3068f6911afbead286791b78cb03998"
+ },
+ {
+  "game": "36236",
+  "plies": 254,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f8b8b1e4493552f1353bbd8e96b5699071e9770917a0bbf4fb1be4589178e35e"
+ },
+ {
+  "game": "36237",
+  "plies": 93,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "aa28757356bc5d60e3a26a0728f6973b73ac2e4a98a13bf4df41ee382bbb36b6"
+ },
+ {
+  "game": "36238",
+  "plies": 126,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "64a5deaf5dd06412ed40af73aec9c1048afc5835066e525fbac3513d849ddf4d"
+ },
+ {
+  "game": "36239",
+  "plies": 146,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "ff601652970c2ecd7c2add256b13ca6b707da9cb5341155d85c996bd06883d2d"
+ },
+ {
+  "game": "36240",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "2fe5af71ce0c0a632e130b760fca1466d91e2242ad05ec4817069454a827a112"
+ },
+ {
+  "game": "36241",
+  "plies": 140,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d05aaca12b5065868d4f8225c3389ab20bdeebfdd4ccbe587e5e38746fd70536"
+ },
+ {
+  "game": "36242",
+  "plies": 634,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "463caea6f8dd59455ab57969f56f15920bb7f2e5a2f2eb05309a030fe0a0b065"
+ },
+ {
+  "game": "36243",
+  "plies": 111,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "ca3a8425e4dfb27c5bd26da39fdb67cc6dbf048c67ebfb7bd3f7f81a1cd31d60"
+ },
+ {
+  "game": "36244",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "5c82a917fec5b34b5581a0de2cda758f0bfcf9b1567e509d6d64750fb00db44d"
+ },
+ {
+  "game": "36245",
+  "plies": 257,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a5f4e7133b8c173b03cdad7cd1cb5b551ac1cc658940249cefa4f437b494d266"
+ },
+ {
+  "game": "36246",
+  "plies": 175,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "2c87f80d15108127ed0e0ca9c9087bc0cfeebe5bda7fa4c0a53312e7222ca43a"
+ },
+ {
+  "game": "36247",
+  "plies": 347,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "d7a22e813195ab3d1f18145d84f7b625f99bec2a29334be9db6831d50b23f07c"
+ },
+ {
+  "game": "36248",
+  "plies": 149,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a62d7af34e3b8ee98895935a6ebfcbf9da937e2b3f22e158d0235483fcbd0a57"
+ },
+ {
+  "game": "36249",
+  "plies": 290,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "c6aca3da88214269f1cf752e0c9c32f61c70471082228688bec51d40cb0665f1"
+ },
+ {
+  "game": "36250",
+  "plies": 210,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d37e9e95ba8f34c805ebe7c294b99037d11854bfb04385d243309d3deeeb758b"
+ },
+ {
+  "game": "36251",
+  "plies": 115,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f0616de6e653ac3dacb9e834284a58cbb5b16916d0723928aa913bbf38b53e1e"
+ },
+ {
+  "game": "36252",
+  "plies": 133,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e19fc0853a09d9c259040cc7bb66d399bab7ae80110c23be83c0c40b0ad5290f"
+ },
+ {
+  "game": "36253",
+  "plies": 194,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "f01534d6be128a06a4d467f89ce875ccb944d6d1fd470facd32f87f95cad60ae"
+ },
+ {
+  "game": "36254",
+  "plies": 383,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "7e6b87551218dd5563d7404c052e1f39ac231ba5606005b5531a821ffeceade8"
+ },
+ {
+  "game": "36255",
+  "plies": 124,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "70b0971f36e3608f5d6cb3167500739debd6e1845264adb5148f23600e7e3f81"
+ },
+ {
+  "game": "36256",
+  "plies": 261,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "f0548d255e693cd14c3537fc387b765d948d4f14398499387f74c7714e326952"
+ },
+ {
+  "game": "36257",
+  "plies": 280,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "0af2e3ae62bc3563bc58eb1199dcd80a90e9bc2ba06be31df8b592daad226c6a"
+ },
+ {
+  "game": "36258",
+  "plies": 184,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "3662539db46ec079409ed8c0b6c0adb194dbb6b3352199e73ed8e75604477d8b"
+ },
+ {
+  "game": "36259",
+  "plies": 99,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "4ea917262c7425fe124ebafb471a51bd150dd4ad984320e169c83ebf6c111fa6"
+ },
+ {
+  "game": "36260",
+  "plies": 95,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "8e673ab4e4189489ad6232e1fd0dbc4c546f7b26a6e1125a98dbc4d2f6322456"
+ },
+ {
+  "game": "36261",
+  "plies": 122,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "af49add7fb33b76706be152eb7faaa2d5213e274fbc198536e704694e2eaff7b"
+ },
+ {
+  "game": "36262",
+  "plies": 159,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "c58a6942fdc98cc05762945355eed68cb4f36ad63875d2b82d272e2793bb47fa"
+ },
+ {
+  "game": "36263",
+  "plies": 404,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "206bb5c639e752420424f4642e32cabf4d5eea3f7c695d67a272ba58a46fd823"
+ },
+ {
+  "game": "36264",
+  "plies": 195,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "b05c1adeb95de6150dd91aefe055fd5e1244c59d18e9bcd4d5f21fa0c7b04e26"
+ },
+ {
+  "game": "36265",
+  "plies": 122,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "e5017a987603b087ac321c32922473159a7111ce169b087945e3735f0c2ea2dc"
+ },
+ {
+  "game": "36266",
+  "plies": 102,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "2fae91feb5a1bc65a7e309721cb5fdf17b8a5cd3e0368c7cc8edaf603295a926"
+ },
+ {
+  "game": "36267",
+  "plies": 132,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7d9358b6d0530c433a2a1a00d8f8d253c8bacb32de3d1855fb74a942a9ac2b67"
+ },
+ {
+  "game": "36268",
+  "plies": 110,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6d9743018cf1d4c5dfd5515b4443e7087ff2e1295c04cd8ec3ecfecdaeb99c16"
+ },
+ {
+  "game": "36269",
+  "plies": 56,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d5daf59862ffb6e681e1dfb6b32e417f2761f84da6bdc14de80d32fdc4f002f9"
+ },
+ {
+  "game": "36270",
+  "plies": 334,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "36b8b3c097850eba979972d5392350deef48328e6919b5284124e4f294bc99a5"
+ },
+ {
+  "game": "36271",
+  "plies": 149,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e917abfebc98269aec0b846972ee7a8a73fbdf54acdd1badb82415dc39d8b45e"
+ },
+ {
+  "game": "36272",
+  "plies": 127,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "65b1915fb979e220830c3ef8974aab9fdb0ed3d781d19fec43f30b7b7412c9a0"
+ },
+ {
+  "game": "36273",
+  "plies": 287,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "d4142a2da3389ba33e18553dfaa63ae05d6254a3030a6ebaf0ed272a5ea2dcbe"
+ },
+ {
+  "game": "36274",
+  "plies": 176,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "6c1936dac746aeb484bfc5a19ffe612b8faa85de5b1e3dced07af26ef11e3661"
+ },
+ {
+  "game": "36275",
+  "plies": 88,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "c489f2ce057488e52cf8a50e2948af13595233c79a3427ad0af87e2a9cb806ec"
+ },
+ {
+  "game": "36276",
+  "plies": 188,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1ebb106bcccb6ed72f896da0fbfa8de435a7e50cd5ff4dda3271225f25684dd7"
+ },
+ {
+  "game": "36277",
+  "plies": 224,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d75d9bffe266a471e3869a9eed5b34e0e803965809d9795a0a77180c772e67d5"
+ },
+ {
+  "game": "36278",
+  "plies": 136,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "af8da3302ee3e736ca24cfa969445fd9096718db506b96ec23f4f1508ee0468a"
+ },
+ {
+  "game": "36279",
+  "plies": 87,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1a081ed2750b924b9799ca180fbb35c9d338d08d1c914bae056f2096921124aa"
+ },
+ {
+  "game": "36280",
+  "plies": 95,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "5a3f558ba2874f198deda9a2617a82a54ff01498af5ed6874ceba52628ffb12d"
+ },
+ {
+  "game": "36281",
+  "plies": 239,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a63f81131b173903f4e16e7ab0cd04645d2df69ee681636f19d5a525d0484da1"
+ },
+ {
+  "game": "36282",
+  "plies": 128,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "25daa36cf109117e498b13fd47f0f928b1b9966e68fc9a22e4e3302aaf834040"
+ },
+ {
+  "game": "36283",
+  "plies": 183,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "fc882c057c844272b707ad58f06478f9dc220c7949aa3a282cf406604c440acc"
+ },
+ {
+  "game": "36284",
+  "plies": 181,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "034b4911b9934764a5682fac84fc5d4966cfdcf99c9b8d0b4667f264675cf816"
+ },
+ {
+  "game": "36285",
+  "plies": 326,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "638afae6b1b5c35e46d5262a7d29900ca0f9f49d6663344719c838f5457a68a8"
+ },
+ {
+  "game": "36286",
+  "plies": 74,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "4d4da2c2d2f80772ecc45315c5ca95e95e437c4efaa976e4cbcadf7c068a6c1e"
+ },
+ {
+  "game": "36287",
+  "plies": 122,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a2207147a3af4c37d7d1a05bcab79164ee7b8325f69a4004aa498220e8e35cd2"
+ },
+ {
+  "game": "36288",
+  "plies": 126,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "1d30603104ff762ed00d02cb1adff96f4e48a7d9741599e2b02daf732f1f0835"
+ },
+ {
+  "game": "36289",
+  "plies": 169,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "6658b88838999287ba7e65e42016a07c04e353438500adba92f6eab6fe6d1def"
+ },
+ {
+  "game": "36290",
+  "plies": 599,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "18130cff8153e4eb9b83c87080417478a68864066f6701647b47fe29f9ac8a02"
+ },
+ {
+  "game": "36291",
+  "plies": 171,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "cdc9a5dd0b56d29e37d41fc95923987584659626bf5a03b5a7fd73c12c2cfeaf"
+ },
+ {
+  "game": "36292",
+  "plies": 261,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "8ae372e8f1ff6ab968dbbbda5140d843a8020c7459fb50975d55cee914cd5069"
+ },
+ {
+  "game": "36293",
+  "plies": 186,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "628ef31cc94add6f5890cc672f4638e14d318afe4654955f9507ff472c6a6520"
+ },
+ {
+  "game": "36294",
+  "plies": 120,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "9dcc25c9cffc193964d351f7f4784c6cf3288e509e14e18982d7f35c8c9d7214"
+ },
+ {
+  "game": "36295",
+  "plies": 138,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4fcd5171851331e8274ecc76e09f59fb0371818fcfc4706421cf69e497f92e1a"
+ },
+ {
+  "game": "36296",
+  "plies": 57,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "dd811d4fd5e18a291d4b9d60c2d529e5fbe8f4eae1a99c193fac075df64abc00"
+ },
+ {
+  "game": "36297",
+  "plies": 267,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "c98b3bc3412f9fc59723b40ab5a224c255c23b61459a063b744cca6f7012b0cb"
+ },
+ {
+  "game": "36298",
+  "plies": 139,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "adeffe5cf54f35b48e53fec2b156da2ab397dbe97f9d36bfd48ff2c8ae1320ad"
+ },
+ {
+  "game": "36299",
+  "plies": 87,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7a97265b4abb819270d09ef0ff81aadda4c53dbb32a7cd01350d5c516dc70f81"
+ },
+ {
+  "game": "36300",
+  "plies": 97,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "357e27b6dd194108b172eddf8b356d81bf7a3ed05b6636bb75173a8e81bfa452"
+ },
+ {
+  "game": "36301",
+  "plies": 295,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "eee5b13a92f85708a5bfbd7343bea97a7221258083249ddbea3d772c6ed01491"
+ },
+ {
+  "game": "36302",
+  "plies": 100,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "2aa07a36c628713cafa633979f3e80a8e1937e011f7b6ffc2d8ac67fbd7a121f"
+ },
+ {
+  "game": "36303",
+  "plies": 234,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7f76b6270ab250fd670e87cf2a7c2da4061095332e1a30b3492ecd4735782204"
+ },
+ {
+  "game": "36304",
+  "plies": 119,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6ef39b6ceb1573508500fdcc404525ca80860a722588f73fe41bbf1b8acd7133"
+ },
+ {
+  "game": "36305",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "b5472de85a57cffc8e76b76c4cb3e9b4eabde830fde2ebd9d583bb8daf7a73f6"
+ },
+ {
+  "game": "36306",
+  "plies": 74,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "957e74730dae78075e8e44a9f3b68a2bade80634d8999a5913dac266a7a51dc9"
+ },
+ {
+  "game": "36307",
+  "plies": 145,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "8161abe3f804df483ed5a2ac5e28c7b630e81a4c650fc9cd405a8bb86de75366"
+ },
+ {
+  "game": "36308",
+  "plies": 172,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6da760885cd09892539d5524d5121da22536e471dd9abd1e8a1e83a6536e39bc"
+ },
+ {
+  "game": "36309",
+  "plies": 145,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "7f725476e558f620dc96495fb33b73d08257084a4546f9cfb9f6eb002fcae3b6"
+ },
+ {
+  "game": "36310",
+  "plies": 68,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "310bf4ccf5434e6880e4e4596090477b7cb07b437983bb01efdfdaa46112f577"
+ },
+ {
+  "game": "36311",
+  "plies": 115,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "159ec738247ce1a17e5c3cbf179aa3067940a77c4c44c92a187abec521b6550a"
+ },
+ {
+  "game": "36312",
+  "plies": 240,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "18fbfa250943742b139bf7ae08be916429d1eacf86540d364e4937e0e4e03eeb"
+ },
+ {
+  "game": "36313",
+  "plies": 134,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3584429c5c214ff89f8ceef1f797a7362355ddab706221d811203e026fd964c6"
+ },
+ {
+  "game": "36314",
+  "plies": 111,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "ad65ab2588e87eed7c42a5999eda963311257a87efc5d108f7efc5fed6f3abe1"
+ },
+ {
+  "game": "36315",
+  "plies": 57,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7c3bed71afde45c538ea515463f34e95907b8b082c103872c61659c3d87f9cf4"
+ },
+ {
+  "game": "36316",
+  "plies": 85,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d102ff9e23f8379f2630445471d96494555fa7751407dde4d4cc1936f9d9615a"
+ },
+ {
+  "game": "36317",
+  "plies": 455,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "18f3647a32247d2ce0d558930dcda07889c6db2816361b1ece7c76a2bf8163ba"
+ },
+ {
+  "game": "36318",
+  "plies": 46,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "6a91f3c5a19b28e43650ebae449d1d703f5c57c7968b213e5d2b6b11fbaade1f"
+ },
+ {
+  "game": "36319",
+  "plies": 72,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1cdd2e86a0ad78de632d1d2460a9043db70fe1703b05e8c38bc54ee02f5f54ce"
+ },
+ {
+  "game": "36320",
+  "plies": 269,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "7990f0c6dc5dc66b9543c632dd3daf833b94352ad9e69b419f0614498e3d5b95"
+ },
+ {
+  "game": "36321",
+  "plies": 94,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "00260b019d0ebc8832dfcb2380d9b6b2768ee9283e3f36382535c8038ae4063c"
+ },
+ {
+  "game": "36322",
+  "plies": 87,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "20ff87b37f4c77cf44455536e496589b23d00fdd9f4426fcfa9b84d71c4f52bf"
+ },
+ {
+  "game": "36323",
+  "plies": 102,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "ded9de8940717d170d79eac7c2fc901a374a5eb1e8bd1dff6a20fcf004c5fa98"
+ },
+ {
+  "game": "36324",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "0ac10a7a4e3c8490509c984069423988d06d8c73b551129cba37a8eec2112532"
+ },
+ {
+  "game": "36325",
+  "plies": 205,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "aa1af40ecccffa6d9b632e5960ae3be976e500cf8192dc06acd0b77b159f83e1"
+ },
+ {
+  "game": "36326",
+  "plies": 242,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b25c2736551b19d1bc1f5aeda58fddb5bc18cf7e5940868dabf8cc74accbab8d"
+ },
+ {
+  "game": "36327",
+  "plies": 203,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "ee7c7e54fe2f5d6e84ad38121a261b19b192c4594505ff548d9a530f2852069c"
+ },
+ {
+  "game": "36328",
+  "plies": 54,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "3e04fe7a1bf4b705852d0c5e9a933b01341325e0fb24a2f1a69e182361c1195d"
+ },
+ {
+  "game": "36329",
+  "plies": 120,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "53dc4326599d30ebae61b83ae2683abe90a7ad2c002f7c705389cb088d3bc8a9"
+ },
+ {
+  "game": "36330",
+  "plies": 173,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "b13564fd4ff47b073f5ed56519b65664107adbe3a055d26be37fe4e7a638d33d"
+ },
+ {
+  "game": "36331",
+  "plies": 103,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "4d5146ee52ba80630fc16dfa412784694f4da9ea1c23bb839f5769017b8b40cc"
+ },
+ {
+  "game": "36332",
+  "plies": 95,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "a8734b2b70602ce8d0e4b5e4747d6dbed604c63f6292bf109a1c67d0bdcab208"
+ },
+ {
+  "game": "36333",
+  "plies": 105,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "2ab47dfa86815ba50ba306ce654aa991e8c38cf72cc49730e76ca034ed5d6e43"
+ },
+ {
+  "game": "36334",
+  "plies": 130,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "cf575daaf24a8f619c935a0f0a2cc7b72ec8e5097056f2748de13ac3bfd603d9"
+ },
+ {
+  "game": "36335",
+  "plies": 69,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "dc2af1183352401bfcd90d494aefc705f1e93924ad6770349feb1ac5ac455057"
+ },
+ {
+  "game": "36336",
+  "plies": 299,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8529ec566d1c8f9953e9e6843e58b566175e0df7da812fb739fd61eb0b4b2a2e"
+ },
+ {
+  "game": "36337",
+  "plies": 121,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "f30d5ceebcc56d2336c3721b9abf4588b71c7a3719b1442b3e6c7ec41328abea"
+ },
+ {
+  "game": "36338",
+  "plies": 236,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "29847be038bccf86c19a711200b10a25dbc3c5f29a071d752b74fedfb62d1d07"
+ },
+ {
+  "game": "36339",
+  "plies": 146,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "4cba36e8e8dea03c0bac88bd75d89d72e314a1c675156e3a9a11274b99bfa75d"
+ },
+ {
+  "game": "36340",
+  "plies": 136,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "da69b8519e9dd195b922d03eb1424968990bb3952a3b14ec01149fd0e9219cb8"
+ },
+ {
+  "game": "36341",
+  "plies": 73,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "9100be686d169d4bc6ecf8dbc59f0c79ef508fc0f5136dc582adbe91804e5527"
+ },
+ {
+  "game": "36342",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "31282d956df2fd45a8345722f00c1c3c77869ac6f0541c2b72a050017582222c"
+ },
+ {
+  "game": "36343",
+  "plies": 470,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "dfa6b0157ca2a05e9ca0734d9947b1c2fd094fa0859456cd80d4a409d43850d0"
+ },
+ {
+  "game": "36344",
+  "plies": 213,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "c298d780c834809d489290c6c3ae41bd9ba5b084f303707f528c188a684178ff"
+ },
+ {
+  "game": "36345",
+  "plies": 76,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "0278489c3a00cd78fc6d54663c5d445eefc2b6923df69f7d64997d4ca0241c71"
+ },
+ {
+  "game": "36346",
+  "plies": 172,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "270fe741dedb27f662cf2578061b1f27fd99c0127645a0875d20869bdbd4b5e9"
+ },
+ {
+  "game": "36347",
+  "plies": 126,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "93ead6abe21f1f0efcbf3c979a3c50b322140e3ad30c0de1597a9161618e5fbc"
+ },
+ {
+  "game": "36348",
+  "plies": 213,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "db2ccb0287d5c6c987f09932ac5ab805d832c14f85adbd77b22aba4e683390ae"
+ },
+ {
+  "game": "36349",
+  "plies": 267,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "daeff28db867fe22ba257093c89696d3f3407d71b0fae3ae3b2b38701caad3d8"
+ },
+ {
+  "game": "36350",
+  "plies": 147,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "2d84e9ef2f6e0d1936a45f7bcd8b3a76e9e58275186b52344c74cf6e31b615a9"
+ },
+ {
+  "game": "36351",
+  "plies": 224,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "10a10c19c9456285db8688bc60bda7d21df9afa9e4b3d99e88ee90f3a4b37b22"
+ },
+ {
+  "game": "36352",
+  "plies": 150,
+  "reason": "INSUFFICIENT_MATERIAL",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "565e63df923d6dd6543a88320c3bc8a267152fce2aa926d77c217ceb3c478a3d"
+ },
+ {
+  "game": "36353",
+  "plies": 128,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "b0e4cf9ed584fca199d87e23f430438911616bbbc22de3c22aa06184bef8a716"
+ },
+ {
+  "game": "36354",
+  "plies": 65,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "b075716faf9da76c908d301011ef8ff80e496444b77ebba5203055234883eada"
+ },
+ {
+  "game": "36355",
+  "plies": 158,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "8f9dd7cf011d5d9916f2b1c10d87ee17f93028d558f41e5e9db1370960ef8a36"
+ },
+ {
+  "game": "36356",
+  "plies": 195,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "e849c4f74085bb3bcce2d084b9506838ed29e4828ea1ce4f19d8e0cc74fe0e19"
+ },
+ {
+  "game": "36357",
+  "plies": 161,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "bc65d97546e2911c724ad860f557dc0e7cc77fb98228f0eca8dbbe22dcf823a1"
+ },
+ {
+  "game": "36358",
+  "plies": 168,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "01866b18acdd170dfafc7d795caf6e8da09a62036340e44fc3c39b152109e1ea"
+ },
+ {
+  "game": "36359",
+  "plies": 270,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "67accf3e3f213c6b0c695196f170ddb9a3d2297fc6e3271e827294b850dad47c"
+ },
+ {
+  "game": "36360",
+  "plies": 263,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "ef452fe8b5effcf60102b68ad46ff42901cc9831437fcf5b544f82619016e41e"
+ },
+ {
+  "game": "36361",
+  "plies": 97,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a687a2a09a96c528076ad00b2eb7caa33a5cfa5b8c0f5544d48abaa4aca62ab2"
+ },
+ {
+  "game": "36362",
+  "plies": 106,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "d209001b40549b44c691937d8b82868a019d9d5ad2cdaf63033c5826a516b145"
+ },
+ {
+  "game": "36363",
+  "plies": 216,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "93b1d14a5e6a6c90938cd213357f66315879dc905d26a54b97b9530d1da83998"
+ },
+ {
+  "game": "36364",
+  "plies": 395,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "17a4f8a0ff61b93b408168bae940d020c336147486f47471081477c97c93e6cf"
+ },
+ {
+  "game": "36365",
+  "plies": 224,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "85ae6fccbde7b80a7972ddc44ec1e5a4aa825ea5556aeb0600796b5be4678622"
+ },
+ {
+  "game": "36366",
+  "plies": 127,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "347cd78637026e66d98aa050f1aa5138626bf4d37027827d94e47a3faca6e935"
+ },
+ {
+  "game": "36367",
+  "plies": 151,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "1383c10817407f0e1b3db703e62082575914dffb031a7ade97720dc075112e33"
+ },
+ {
+  "game": "36368",
+  "plies": 123,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "81d816d8127a76fb7d487450b726c2cca0b3ce3b3a908554264cc65c376d001d"
+ },
+ {
+  "game": "36369",
+  "plies": 244,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "83804d882d61a6c785dd0025866a4018728ae0afb45683d532440971d6a2f002"
+ },
+ {
+  "game": "36370",
+  "plies": 122,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "587e24dd4da644286109c7aadff2d89ac54038d1946504c7aad6b990a6fb5b24"
+ },
+ {
+  "game": "36371",
+  "plies": 95,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "f659bc900fdcf47786156e9d6e30a88724c689112f1e728508519e7ea1a66c77"
+ },
+ {
+  "game": "36372",
+  "plies": 233,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "0c941f10bba6292daa6fe0a6ebe75eae89bf5c8c95280c99e35f813cb1771b46"
+ },
+ {
+  "game": "36373",
+  "plies": 144,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "8139270d2388a37787d1690e3fd3605358bf4a85bd890ff5f19a9a64f279b156"
+ },
+ {
+  "game": "36374",
+  "plies": 204,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "5145c9dcc166fef27cdc85fb81d0d5f2bde79342eb2ab9b9ba17162fdc10bc4c"
+ },
+ {
+  "game": "36375",
+  "plies": 396,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "835c85765a4cf1531bb51af734eb656a8c4e81d843f7cfcca1fdff8fcda1915f"
+ },
+ {
+  "game": "36376",
+  "plies": 105,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "59b02ffb70cae6c268c6ed836d65b77606d6548c1d00c724c7e52ebfdcaa6f3d"
+ },
+ {
+  "game": "36377",
+  "plies": 327,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "98c7bdc3a013bb3760ec0186ef886f52544a96e3e9206930e0c95694a24cfa7c"
+ },
+ {
+  "game": "36378",
+  "plies": 160,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "67f910f44749e2dfa4c4afe8b18048ca684772ed6b372765636381b7764995c7"
+ },
+ {
+  "game": "36379",
+  "plies": 266,
+  "reason": "CHECKMATE",
+  "result": "0-1",
+  "samples": 24,
+  "sha256": "df26dbb23408393e1dae236953c4d6a929bbe573cff916b059b49c0912a1771a"
+ },
+ {
+  "game": "36380",
+  "plies": 167,
+  "reason": "CHECKMATE",
+  "result": "1-0",
+  "samples": 24,
+  "sha256": "8e8a04678ae0ba5f9347be45ff21a310c05c83924ee7948fe220cf0764047bdc"
+ },
+ {
+  "game": "36381",
+  "plies": 36,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "258046c69cb93385248b1c65bff982be8230de4b8575862613e4b610d866bab2"
+ },
+ {
+  "game": "36382",
+  "plies": 75,
+  "reason": "THREEFOLD_REPETITION",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "a8a9da0ae4458e0c8a0261b712bb28acc0d9bb42cfd4dd65cd7d0d6c7e64897e"
+ },
+ {
+  "game": "36383",
+  "plies": 162,
+  "reason": "FIFTY_MOVES",
+  "result": "1/2-1/2",
+  "samples": 8,
+  "sha256": "32391d05a89b0758f5c509b6713cadf6b8692843ada78d986ed35d8e5bb00114"
+ }
+]
