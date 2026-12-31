@@ -14,4 +14,6 @@ The published release verified for this review is [v0.7.3](https://github.com/Ni
 
 Check [prior decisions](DECISIONS.md) and work already in flight. Name the control, what changed, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
 
-Respect active jobs, the owner's current resource limits and the live bot. This document grants no permission to spend, deploy or interrupt work. At handoff, replace outdated facts here and update the relevant decision when the evidence changes. Keep raw logs and private artifacts in their experiment archive. Update these two files through Git on `dev`.
+**RabbitPC is reserved until the owner releases it.** Use it only for light administration and copying artifacts. Keep matches, benchmarks, engine searches, data preparation and training off it even when the bot is idle or offline. Leave the bot, automation holds and existing work alone. Include these limits and the assigned host in every agent handoff. Verify the execution host before starting a job. A local shell can still be on RabbitPC.
+
+Respect active jobs and current resource limits. This document grants no permission to spend, deploy or interrupt work. Replace outdated facts here and update the relevant decision when evidence changes. Keep raw logs and private artifacts in the experiment archive. Update these two files through Git on `dev`.
