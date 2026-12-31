@@ -6,9 +6,9 @@ Reviewed 31 December 2026. Build an original chess engine in Mach that can compe
 
 The published release verified for this review is [v0.7.3](https://github.com/NickDrohan/machete/tree/v0.7.3). The offline research baseline is **[0.7.4 RC3](https://github.com/NickDrohan/machete/tree/33c6991d6bd08d9ffb21a2dd0fe8f2a71b71978e)**, with RC1 search and compact Titan II Direct16B. Use branch `release/0.7.4-rc.3` for the [playable ZIP, hashes and build instructions](https://github.com/NickDrohan/machete/tree/33c6991d6bd08d9ffb21a2dd0fe8f2a71b71978e/release/0.7.4-rc.3). The development branch may contain older engine code. Check the actual revision, binary and network before attributing a result to a build. A research label does not identify the running bot.
 
-**Decision** — retain RC3 for offline comparisons. Neither Mid31 nor Mid31B established a gain in paired timed games. Rival move agreement and replay of alternatives originally nominated by our own engine are diagnostics.
+**Decision** — retain RC3 as the reference. D70 led the 31 December network sweep. In fresh 3+2 games against RC3 it scored 32 wins, 99 draws and 21 losses. The paired 95% interval reaches equality. Replicate on unseen openings before promotion. Keep the release, controller and search defaults unchanged. See [the decision record](DECISIONS.md).
 
-**Next question** — can we recognize which moves deserve another iteration at blitz clocks? The Velvet replay is complete. One apparent draw hid a losing queen capture, but its warning pattern was rare on fresh games. Compare predictions at equal total cost and verify the exported engine on the clock. Coordinate through [the 31 December handoff](https://github.com/NickDrohan/machete/issues/74) while it is open.
+**Next question** — can Machete recognize when a promising alternative needs a wider search after a change of principal move? Use new games, preserve full history and compare the alternatives at equal total time. The archived cases are for diagnosis. Reserve an independent clock test before tuning. Record which book, tablebases, thread count and controller were actually used.
 
 ## Working agreement
 
