@@ -8,7 +8,7 @@ The published release verified for this review is [v0.7.3](https://github.com/Ni
 
 **Decision** — retain RC3 for offline comparisons. Neither Mid31 nor Mid31B established a gain in paired timed games. Rival move agreement and replay of alternatives originally nominated by our own engine are diagnostics.
 
-**Next question** — did search discard a good move too early, or did evaluation misjudge the continuation? Start with the existing paired games against Velvet 8.1.1. Use full histories, both colors and equal budgets for forced alternatives. Measure stable reversals as the budget rises. Confirm any recurring mechanism on independent games before another large run. Ask for the relevant evidence if the archive is unavailable.
+**Next question** — can we recognize which moves deserve another iteration at blitz clocks? The Velvet replay is complete. One apparent draw hid a losing queen capture, but its warning pattern was rare on fresh games. Compare predictions at equal total cost and verify the exported engine on the clock. Coordinate through [the 31 December handoff](https://github.com/NickDrohan/machete/issues/74) while it is open.
 
 ## Working agreement
 
