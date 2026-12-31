@@ -227,6 +227,7 @@ pub fun set_tunable(name: str, value: i64) bool {
         ret true;
     }
     or (tune_one(name, "EarlyAim", value, ?EarlyAim, 100, 200)) { ret true; }
+    or (tune_one(name, "EffortTime", value, ?EFFORT_TIME, 0, 90)) { ret true; }
     or (tune_one(name, "SuddenMoves", value, ?SUDDEN_MOVES, 8, 40)) {
         ret true;
     }
@@ -269,6 +270,7 @@ pub fun print_tunables() {
     print.printlnf("option name EndgameTime type spin default {} min 100 max 1000", ENDGAME_TIME);
     print.printlnf("option name EndgameMen type spin default {} min 2 max 32", ENDGAME_MEN);
     print.printlnf("option name EarlyAim type spin default {} min 100 max 200", EarlyAim);
+    print.printlnf("option name EffortTime type spin default {} min 0 max 90", EFFORT_TIME);
     print.printlnf("option name SuddenMoves type spin default {} min 8 max 40", SUDDEN_MOVES);
     print.printlnf("option name PasserBonus type spin default {} min 0 max 300", eval.PASSER_BONUS);
     print.printlnf("option name PonderCredit type spin default {} min 0 max 1", PONDER_CREDIT);
@@ -1610,6 +1612,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             cnt;
         }
         legal         = legal + 1;
+        val began: i64 = s.nodes;
         s.played[ply] = m;
         s.mover[ply]  = p.board[landing(m)];
         if (!mv.is_capture(m) && !mv.is_promotion(m) && quiet_n < 64) {
@@ -1689,6 +1692,7 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         score = score + bonus;
         pos.unmake(p);
         if (s.stop != 0) { ret 0; }
+        if (ply == 0 && s.thread_id == 0) { EFFORT[effort_at(m)] = EFFORT[effort_at(m)] + s.nodes - began; }
 
         if (score > best) {
             best      = score;
@@ -1967,6 +1971,49 @@ pub var PONDER_CREDIT: i64 = 1;
 pub var PREMOVE_CHAIN: i64 = 3;
 var     CREDITED:      i64 = 0;
 
+# EffortTime: the percentage taken off the aim of an early move that is already
+# decided. 0, the default, is the old allocation to the bit.
+#
+# Decided is EFFORT_DECIDED thousandths of the main thread's nodes under the best
+# move. On 330 first thinks out of book from the bot's 3+2 games, a best move
+# with 80% of the nodes changed later 1% of the time, one with under 40% half the
+# time. Halving the aim at 70% saved 22% of the nodes there. Only those moves
+# were studied, so it applies through EFFORT_MOVES; the clock saved is spent
+# later, since every aim is a share of what is left.
+#
+# `EFFORT` counts nodes under each root move, by from and to square, over the
+# whole search.
+pub var EFFORT_TIME:    i64 = 0;
+val     EFFORT_DECIDED: i64 = 700;
+val     EFFORT_MOVES:   i64 = 25;
+var     EFFORT:         [4096]i64;
+
+fun effort_at(m: Move) i64 { ret mv.from(m) * 64 + mv.to(m); }
+
+# thousandths of the main thread's nodes spent under `m`
+fun effort_share(s: *Search, m: Move) i64 {
+    if (s.nodes <= 0) { ret 0; }
+    ret EFFORT[effort_at(m)] * 1000 / s.nodes;
+}
+
+# the aim of move number `fullmove` once `share` thousandths of the search went into its best move
+fun effort_aim(aim: i64, share: i64, fullmove: i64) i64 {
+    if (EFFORT_TIME == 0 || share < EFFORT_DECIDED || fullmove > EFFORT_MOVES) { ret aim; }
+    ret aim * (100 - EFFORT_TIME) / 100;
+}
+
+test effort_time_cuts_only_decided_early_moves {
+    val was: i64 = EFFORT_TIME;
+    EFFORT_TIME = 0;
+    if (effort_aim(1000, 1000, 1) != 1000) { ret 1; }
+    EFFORT_TIME = 50;
+    if (effort_aim(1000, 700, 25) != 500)  { ret 2; }
+    if (effort_aim(1000, 699, 25) != 1000) { ret 3; }
+    if (effort_aim(1000, 900, 26) != 1000) { ret 4; }
+    EFFORT_TIME = was;
+    ret 0;
+}
+
 # search until the limits say stop; returns the best move and sets s.best
 #
 # a ponder search is started with s.pondering already set (see Search); it
@@ -1989,6 +2036,13 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
         if (c < 5) { s.cut_at[c] = 0; }
         s.cut_by[c] = 0;
         c           = c + 1;
+    }
+    if (s.thread_id == 0) {
+        c = 0;
+        for (c < 4096) {
+            EFFORT[c] = 0;
+            c         = c + 1;
+        }
     }
     val b: Budget = budget(p, limits);
     # next_search cleared these before the worker was launched. For a
@@ -2121,7 +2175,10 @@ pub fun think(s: *Search, p: *Position, limits: *Limits) Move {
                 if ((root.count == 1 || s.only_count == 1) && depth >= ONLY_MOVE_DEPTH) { brk; }
                 val spent: i64 = clock.now_ms() - atomic.load(?s.soft_start);
                 var aim:   i64 = soft;
-                if (depth >= 4)       { aim = soft * time_scale(stable, drop) / 1000; }
+                if (depth >= 4) {
+                    aim = soft * time_scale(stable, drop) / 1000;
+                    aim = effort_aim(aim, effort_share(s, s.best), p.fullmove);
+                }
                 if (spent * 2 >= aim) { brk; }
             }
         }
