@@ -481,6 +481,15 @@ val CUT_LOSING:  i64 = 5;
 
 # UCI OrderingStats: after each search, an info string with the cutoff counts
 pub var ORDERING: bool = false;
+# Diagnostic only. Completed child searches at the main root, including aspiration retries.
+pub var ROOT_TRACE: bool = false;
+
+fun trace_root(m: Move, depth: i64, legal: i64, reduction: i64, pass: i64, alpha: i64, beta: i64, score: i64, nodes: i64) {
+    var spelled: [6]u8;
+    mv.to_uci(m, ?spelled[0]);
+    print.printf("info string roottrace {} {} {} {} {}", ?spelled[0], depth, legal, reduction, pass);
+    print.printlnf(" {} {} {} {}", alpha, beta, score, nodes);
+}
 
 fun count_cut(s: *Search, legal: i64, score: i64, m: Move) {
     var at: i64 = 4;
@@ -1620,7 +1629,13 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
         # the root's variety bonus (see root_bonus): the child is searched
         # against the window shifted down by it, and its score shifted back up
         var bonus: i64 = 0;
-        if (ply == 0) { bonus = root_bonus(p, m); }
+        var rt_start: i64 = 0;
+        var rt_lmr:   i64 = 0;
+        var rt_pass:  i64 = 0;
+        if (ply == 0) {
+            bonus    = root_bonus(p, m);
+            rt_start = s.nodes;
+        }
         val lo: i64 = alpha - bonus;
         val hi: i64 = beta - bonus;
         if (legal == 1) {
@@ -1676,18 +1691,25 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
             s.known_check[ply + 1] = 1 + gives::i64;
             s.cut[ply + 1]         = 1;
             score                  = 0 - search_node(s, p, depth - 1 - reduction, 0 - lo - 1, 0 - lo, ply + 1, true);
+            rt_lmr  = reduction;
+            rt_pass = 1;
             if (score > lo && reduction > 0) {
+                rt_pass = 2;
                 s.known_check[ply + 1] = 1 + gives::i64;
                 s.cut[ply + 1]         = 1 - cut_node;
                 score                  = 0 - search_node(s, p, depth - 1, 0 - lo - 1, 0 - lo, ply + 1, true);
             }
             if (score > lo && score < hi) {
+                rt_pass = 3;
                 s.known_check[ply + 1] = 1 + gives::i64;
                 score                  = 0 - search_node(s, p, depth - 1, 0 - hi, 0 - lo, ply + 1, true);
             }
         }
         score = score + bonus;
         pos.unmake(p);
+        if (ply == 0 && ROOT_TRACE && s.quiet == 0 && s.stop == 0) {
+            trace_root(m, depth, legal, rt_lmr, rt_pass, alpha, beta, score, s.nodes - rt_start);
+        }
         if (s.stop != 0) { ret 0; }
 
         if (score > best) {
