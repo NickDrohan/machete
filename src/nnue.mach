@@ -1535,24 +1535,24 @@ fun read_turns(f: fs.File) bool {
 # material phase. The BSS still reserves the original virtual addresses.
 # Keep omitted 4 KiB pages untouched on a cold load. No indirection in search.
 fun retained_direct_row(i: i64) bool {
-    val bank: i64 = i / 768;
-    val piece: i64 = (i / 64) % 12;
-    val square: i64 = i & 63;
-    val file: i64 = square & 7;
-    val rank: i64 = square >> 3;
-    val kf: i64 = bank & 3;
-    val kr: i64 = (bank >> 2) & 7;
-    val here: bool = file == kf && rank == kr;
-    if (piece == 5) { ret here; }
-    if (here) { ret false; }
-    if ((piece == 0 || piece == 6) && (rank == 0 || rank == 7)) { ret false; }
-    if (bank >= 128 && (piece == 4 || piece == 10)) { ret false; }
+    val bank:   i64  = i / 768;
+    val piece:  i64  = (i / 64) % 12;
+    val square: i64  = i & 63;
+    val file:   i64  = square & 7;
+    val rank:   i64  = square >> 3;
+    val kf:     i64  = bank & 3;
+    val kr:     i64  = (bank >> 2) & 7;
+    val here:   bool = file == kf && rank == kr;
+    if (piece == 5)                                                                          { ret here; }
+    if (here)                                                                                { ret false; }
+    if ((piece == 0 || piece == 6) && (rank == 0 || rank == 7))                              { ret false; }
+    if (bank >= 128 && (piece == 4 || piece == 10))                                          { ret false; }
     if (piece == 11 && file <= kf + 1 && kf <= file + 1 && rank <= kr + 1 && kr <= rank + 1) { ret false; }
     ret true;
 }
 
 fun read_retained(f: fs.File) bool {
-    var i: i64 = 0;
+    var i:     i64 = 0;
     var count: i64 = 0;
     for (i < KING_BUCKETS * INPUTS) {
         if (retained_direct_row(i)) {
@@ -1571,20 +1571,20 @@ fun read_body(f: fs.File) bool {
     var head: [32]u8;
     if (!read_exact(f, ?head[0], HEADER)) { ret false; }
 
-    val dense: str = "MCHTWIN2";
-    val slim: str = "MCHPRN01";
+    val dense:    str  = "MCHTWIN2";
+    val slim:     str  = "MCHPRN01";
     var ordinary: bool = true;
-    var packed: bool = true;
-    var i: i64 = 0;
+    var packed:   bool = true;
+    var i:        i64  = 0;
     for (i < 8) {
         if (head[i] != dense[i]) { ordinary = false; }
-        if (head[i] != slim[i]) { packed = false; }
+        if (head[i] != slim[i])  { packed = false; }
         i = i + 1;
     }
     if (!ordinary && !packed) { ret false; }
     if (packed) {
         if (ROLES || LAYERS != 8 || HIDDEN != 2048 || INPUTS != 768 || KING_BUCKETS != 256 || BUCKETS != 8) { ret false; }
-        if (u32_at(?head[0], 8) != 151792) { ret false; }
+        if (u32_at(?head[0], 8) != 151792)                                                                  { ret false; }
     }
     or (u32_at(?head[0], 8) != KING_BUCKETS * INPUTS) { ret false; }
     if (u32_at(?head[0], 12) != HIDDEN)               { ret false; }
@@ -2731,10 +2731,10 @@ test direct16_retained_row_count {
         if (retained_direct_row(i)) { n = n + 1; }
         i = i + 1;
     }
-    if (n != 151792) { ret 1; }
-    if (retained_direct_row(0) || !retained_direct_row(8)) { ret 2; }
+    if (n != 151792)                                           { ret 1; }
+    if (retained_direct_row(0) || !retained_direct_row(8))     { ret 2; }
     if (!retained_direct_row(320) || retained_direct_row(321)) { ret 3; }
     if (retained_direct_row(713) || !retained_direct_row(714)) { ret 4; }
-    if (retained_direct_row(128 * 768 + 256 + 1)) { ret 5; }
+    if (retained_direct_row(128 * 768 + 256 + 1))              { ret 5; }
     ret 0;
 }

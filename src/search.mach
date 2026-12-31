@@ -1805,7 +1805,7 @@ pub var MOVE_OVERHEAD: i64 = 20;
 val RESERVE_MOVES: i64 = 100;
 
 # the moves a share is taken over in sudden death (25 with an increment)
-pub var EarlyAim: i64 = 200;
+pub var EarlyAim:     i64 = 200;
 pub var SUDDEN_MOVES: i64 = 20;
 
 # ENDGAME_TIME percent of the soft aim for a position of ENDGAME_MEN men or
@@ -1885,7 +1885,7 @@ pub fun budget(p: *Position, limits: *Limits) Budget {
     # never measured with lichess's lag and twice a twentieth is a tenth: a_long_sudden_death_game_keeps_its_clock.
     if (increment >= MOVE_OVERHEAD * 2) {
         if (p.fullmove <= 25) { b.soft = b.soft * EarlyAim / 100; }
-        if (p.fullmove > 25) { b.soft = b.soft * 2; }
+        if (p.fullmove > 25)  { b.soft = b.soft * 2; }
     }
     # an ending of few men gets ENDGAME_TIME percent of the aim (the owner,
     # 2026-10-22: rook and pawn endings need a much deeper search)
@@ -2726,6 +2726,3 @@ test move_order_uses_the_right_history_rows {
     if (score_of(scores[0]) != TABLE_MOVE) { ret 3; }
     ret failed;
 }
-
-
-
