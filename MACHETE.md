@@ -14,7 +14,7 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 
 Check [prior decisions](DECISIONS.md) and work already in flight. Name the control, what changed, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
 
-For new position scoring, require at least 150,000 actual nodes per accepted search. Record completed depth in plies separately. Avoid adjacent training positions and compare judge panels with a single deeper search at comparable cost.
+For new position scoring, require at least 150,000 actual nodes per accepted search. Record completed depth in plies separately. Avoid adjacent training positions. Track how often features recur as well as how many appear. Wider spacing increased coverage in a small readout experiment without showing a playing gain. Compare judge panels with a single deeper search at comparable cost.
 
 **RabbitPC is reserved until the owner releases it.** Use it only for light administration and copying artifacts. Keep matches, benchmarks, engine searches, data preparation and training off it even when the bot is idle or offline. Leave the bot, automation holds and existing work alone. Include these limits and the assigned host in every agent handoff. Verify the execution host before starting a job. A local shell can still be on RabbitPC.
 
