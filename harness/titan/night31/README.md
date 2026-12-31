@@ -12,7 +12,15 @@
 | correction, end of run (25.7B) | 28 / 67 / 33 | 48.0% |
 | direct / correction, T91 checkpoint | from the log | 49.2% / 46.5% |
 
-None of these is the 16.6B teacher itself, so they are a warning and not a verdict. A direct match, `Direct16B-full` against `Direct16B` at 20,000 nodes a move, is running now: 448 openings, both colours, size fixed in advance. **If the teacher does not win it, a perfect distillation has nothing to recover.** The result will be added here.
+None of these is the 16.6B teacher itself, so I played it directly.
+
+**Teacher against student, equal 20,000 nodes a move, 448 openings in both colours:**
+
+| W / D / L | Score, paired 95% | Elo | Pairs ahead / level / behind |
+|---|---:|---:|---:|
+| 129 / 649 / 118 | 50.61% [49.05, 52.18] | **+4.3 [−6.6, +15.1]** | 90 / 275 / 83 |
+
+No advantage is established, and the interval rules out a large one. A perfect distillation into the narrow net would recover about this much, so the +15 to +40 in PR 72 is not available from this teacher at this node budget. One limit: 20,000 nodes is short, and the gap could differ at longer searches. Every game is in `wide-vs-narrow.csv`.
 
 **2. The projection error is small and partly systematic.** On 2,600 non-check positions with more than five pieces, from the December gate games:
 
@@ -37,7 +45,7 @@ A constant bonus for having the move that changes between phases misprices the e
 | 8 integer output biases | 7.41 cp |
 | Integer refit of the output heads (ridge, at most ±7 units) | 6.43 cp |
 
-This is the baseline for the distillation to beat. **It is agreement with the teacher, not strength.** Point 1 decides whether agreement is worth having.
+This is the baseline for the distillation to beat. **It is agreement with the teacher, not strength.** Point 1 says agreement is worth little.
 
 ## Corrections to the runbook (PR 72)
 
@@ -45,11 +53,11 @@ This is the baseline for the distillation to beat. **It is agreement with the te
 - **December's data was shuffled across files.** `Stream.__init__` shuffles the blocks of all files in a stage with one seed, then `feed.py` permutes 33.5M-row shards. T91 before T80 is the only sequential boundary. A global shuffle across the two stages is still a fair test, but its expected effect is smaller than the runbook implies.
 - **Confirmed as written:** zero weight decay, a learning-rate floor at 35% of peak, no outcome term in the main loss, clamping only at checkpoints. On my sample 91.1% of the student's hidden values are zero and 0.22% are saturated. All 2,048 units fire somewhere, so "dead" overstates it: this is sparsity.
 
-## Suggested order
+## What I would do with the GPU
 
-1. Wait for the teacher match before a long distillation run.
-2. If the teacher wins, use the 6.43 cp refit as the control, and judge by games. Report the per-phase mean as well as the rms.
-3. If it does not, point the hours at a target that is not the parent: game outcomes, or deeper RC3 search on quiescence stand-pat positions, which were 59.7% of evaluations in the Mid31 trace.
+1. **Do not run a long distillation from `Direct16B-full`.** The size was fixed in advance and the teacher did not win.
+2. A short readout fit is still cheap. The CPU refit above, 6.43 cp, is its control, and only games can promote it.
+3. Point the hours at a target that is not the parent: game outcomes, or deeper RC3 search on quiescence stand-pat positions, which were 59.7% of evaluations in the Mid31 trace.
 
 ## Method
 
