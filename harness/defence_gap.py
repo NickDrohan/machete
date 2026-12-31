@@ -11,6 +11,10 @@ Score a candidate:
       --engine /path/to/machete --net /path/to/candidate.nnue --nodes 50000,200000 \
       --out candidate.json --baseline rc3.json
 
+Machete-only check (no Stockfish at all):
+  python harness/defence_gap.py self --suite positions.jsonl --engine /path/to/machete       --net /path/to/candidate.nnue --nodes 50000,200000 --deep-nodes 1000000 --out self.json
+  Gap = shallow score - deep score of the same engine; buckets use the deep score.
+
 All scores are centipawns from the side to move's perspective.
 Gap = candidate score - Stockfish score; positive means the candidate is more optimistic.
 Buckets are defined only by Stockfish. No position is dropped because of the candidate's score.
@@ -389,6 +393,68 @@ def score(a):
     print_summary(summary, baseline is not None)
     print(f"\n{len(rows)} positions in {result['seconds']:.1f} s; results: {a.out}")
 
+def self_gap(a):
+    """Machete-only check: shallow search minus deep search of the same engine, bucketed by the deep score."""
+    rows = read_rows(a.suite)
+    if not rows:
+        raise SystemExit("suite is empty")
+    ids = set()
+    for i, r in enumerate(rows):
+        r["id"] = str(r.get("id", i))
+        r.setdefault("group", r["id"])
+        if r["id"] in ids:
+            raise SystemExit(f"duplicate position id {r['id']}")
+        ids.add(r["id"])
+    shallow = [int(x) for x in a.nodes.split(",")]
+    deep = a.deep_nodes
+    if not shallow or any(n <= 0 for n in shallow) or deep <= 0:
+        raise SystemExit("node counts must be positive")
+    if deep in shallow:
+        raise SystemExit("--deep-nodes must differ from the shallow budgets")
+    opts = parse_options(a.option)
+    start = time.monotonic()
+    res, names = run(rows, a.engine, shallow + [deep], a.workers, opts, a.net, a.net_option, a.hash, a.timeout)
+    outrows = []
+    for r, sc in zip(rows, res):
+        outrows.append(dict(r, scores=sc, deep=sc[str(deep)]["cp"]))
+    summary = {}
+    for n in shallow:
+        summary[str(n)] = {}
+        for name, lo, hi in BUCKETS:
+            sel = [r for r in outrows if lo <= r["deep"] < hi]
+            if not sel:
+                continue
+            gaps = [clip(r["scores"][str(n)]["cp"]) - clip(r["deep"]) for r in sel]
+            summary[str(n)][name] = {
+                "n": len(sel),
+                "mean_gap": interval([(r["group"], g) for r, g in zip(sel, gaps)]),
+                "median_gap": statistics.median(gaps),
+                "mae": mean([abs(g) for g in gaps]),
+                "optimistic_over_100": mean([g >= 100 for g in gaps]),
+            }
+    result = {
+        "mode": "self",
+        "engine": names,
+        "engine_sha256": sha(a.engine),
+        "net_sha256": sha(a.net) if a.net else None,
+        "suite_sha256": sha(a.suite),
+        "shallow_nodes": shallow,
+        "deep_nodes": deep,
+        "options": opts,
+        "clip_cp": CLIP,
+        "seconds": round(time.monotonic() - start, 2),
+        "summary": summary,
+        "rows": outrows,
+    }
+    Path(a.out).write_text(json.dumps(result, indent=1), encoding="utf-8")
+    for n, groups in summary.items():
+        print(f"\nShallow {n} nodes minus deep {deep} nodes, side-to-move cp; scores clipped to +/-{CLIP}. Buckets use the deep score.")
+        print("| Deep score | N | Mean gap [95% CI] | Median gap | Mean abs gap | Gap >= +100 |")
+        print("|---|---:|---:|---:|---:|---:|")
+        for name, dd in groups.items():
+            print(f"| {name} | {dd['n']} | {ci(dd['mean_gap'])} | {fmt(dd['median_gap'])} | {dd['mae']:.1f} | {100*dd['optimistic_over_100']:.1f}% |")
+    print(f"\n{len(rows)} positions in {result['seconds']:.1f} s; results: {a.out}")
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -408,7 +474,17 @@ def main():
     s.add_argument("--hash", type=int, default=32)
     s.add_argument("--baseline", help="previous score output on the same suite")
     s.set_defaults(func=score)
-    for x in (p, s):
+    g = sub.add_parser("self", help="Machete-only check: shallow search minus the same engine's deep search, no Stockfish")
+    g.add_argument("--suite", required=True, help="JSONL positions; cached Stockfish scores are ignored")
+    g.add_argument("--engine", required=True)
+    g.add_argument("--net", help="candidate network; absolute path is passed to the engine")
+    g.add_argument("--net-option", default="EvalFile")
+    g.add_argument("--option", action="append", default=[], help="UCI option NAME=VALUE; repeatable")
+    g.add_argument("--nodes", default="50000,200000", help="comma-separated shallow node budgets")
+    g.add_argument("--deep-nodes", type=int, default=1000000)
+    g.add_argument("--hash", type=int, default=32)
+    g.set_defaults(func=self_gap)
+    for x in (p, s, g):
         x.add_argument("--out", required=True)
         x.add_argument("--workers", type=int, default=2)
         x.add_argument("--timeout", type=float, default=120, help="seconds per UCI command")
