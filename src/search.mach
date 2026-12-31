@@ -227,6 +227,7 @@ pub fun set_tunable(name: str, value: i64) bool {
         ret true;
     }
     or (tune_one(name, "EarlyAim", value, ?EarlyAim, 100, 200)) { ret true; }
+    or (tune_one(name, "KeepCorrection", value, ?KEEP_CORRECTION, 0, 100)) { ret true; }
     or (tune_one(name, "SuddenMoves", value, ?SUDDEN_MOVES, 8, 40)) {
         ret true;
     }
@@ -269,6 +270,7 @@ pub fun print_tunables() {
     print.printlnf("option name EndgameTime type spin default {} min 100 max 1000", ENDGAME_TIME);
     print.printlnf("option name EndgameMen type spin default {} min 2 max 32", ENDGAME_MEN);
     print.printlnf("option name EarlyAim type spin default {} min 100 max 200", EarlyAim);
+    print.printlnf("option name KeepCorrection type spin default {} min 0 max 100", KEEP_CORRECTION);
     print.printlnf("option name SuddenMoves type spin default {} min 8 max 40", SUDDEN_MOVES);
     print.printlnf("option name PasserBonus type spin default {} min 0 max 300", eval.PASSER_BONUS);
     print.printlnf("option name PonderCredit type spin default {} min 0 max 1", PONDER_CREDIT);
@@ -515,6 +517,12 @@ pub fun reset_as(s: *Search, id: i64) {
     next_search(s);
     s.thread_id = id;
     clear_tables(id);
+    var slot: i64 = 0;
+    for (slot < CORRECTION_SIZE) {
+        s.correction[0][slot] = 0;
+        s.correction[1][slot] = 0;
+        slot                  = slot + 1;
+    }
     var pc: i64 = 0;
     for (pc < 12) {
         var sq: i64 = 0;
@@ -561,8 +569,8 @@ pub fun next_search(s: *Search) {
     }
     var slot: i64 = 0;
     for (slot < CORRECTION_SIZE) {
-        s.correction[0][slot] = 0;
-        s.correction[1][slot] = 0;
+        s.correction[0][slot] = s.correction[0][slot] * KEEP_CORRECTION / 100;
+        s.correction[1][slot] = s.correction[1][slot] * KEEP_CORRECTION / 100;
         slot                  = slot + 1;
     }
     var pc: i64 = 0;
@@ -648,6 +656,29 @@ val CORRECTION_SIZE:  i64 = 8192;
 val CORRECTION_GRAIN: i64 = 256;
 # no correction larger than this many centipawns
 val CORRECTION_LIMIT: i64 = 64;
+# UCI KeepCorrection: the percentage of each slot one move's search leaves the
+# next. 0 (default) starts every move with an empty table. Only the main
+# thread's: helpers are reset for every search. A new game always clears it.
+pub var KEEP_CORRECTION: i64 = 0;
+
+test keep_correction_spans_moves_not_games {
+    var s: Search;
+    val was: i64 = KEEP_CORRECTION;
+    reset(?s);
+    s.correction[1][7] = 0 - 1000;
+    KEEP_CORRECTION    = 50;
+    next_search(?s);
+    if (s.correction[1][7] != 0 - 500) { ret 1; }
+    KEEP_CORRECTION = 0;
+    next_search(?s);
+    if (s.correction[1][7] != 0) { ret 2; }
+    s.correction[1][7] = 9;
+    KEEP_CORRECTION    = 100;
+    reset(?s);
+    if (s.correction[1][7] != 0) { ret 3; }
+    KEEP_CORRECTION = was;
+    ret 0;
+}
 
 # the slot for this position's pawns, from a multiplicative hash of the two
 # pawn bitboards: nothing to keep in step through make and unmake
