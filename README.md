@@ -1,5 +1,7 @@
 # machete
 
+Contributors and agents can [load the current project brief](CONTEXT.md) before choosing a baseline or experiment.
+
 [![release](https://img.shields.io/github/v/release/NickDrohan/machete?style=for-the-badge&color=2ea44f)](https://github.com/NickDrohan/machete/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/NickDrohan/machete/ci.yml?branch=dev&style=for-the-badge&label=CI)](https://github.com/NickDrohan/machete/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/NickDrohan/machete?style=for-the-badge)](LICENSE)
