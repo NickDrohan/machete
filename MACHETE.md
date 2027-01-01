@@ -8,7 +8,7 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 
 **Decision** — the owner chose Riposte for release and rated blitz. Keep [RC3 with compact Direct16B](https://github.com/NickDrohan/machete/tree/33c6991d6bd08d9ffb21a2dd0fe8f2a71b71978e) as the independent control. The networks use the same search defaults. D70 scored 32 wins, 99 draws and 21 losses at 3+2 against RC3. The paired interval reaches equality. Replicate before claiming a strength gain. See [the decision record](DECISIONS.md).
 
-**Search research · 1 January 2027.** Keep one live search. The blanket second-candidate split and a quiet-rook ray rule failed to generalize. Can inherited search state change a close decision often enough to matter at equal time? Read the [matched replays and research leads](DECISIONS.md#search-and-learning) first. Preserve full histories, reserve unseen opening groups and a second clock, and record actual controller, book, tablebase and thread settings.
+**Search research · 1 January 2027.** Keep one live search. The blanket second-candidate split and a quiet-rook ray rule failed to generalize. Can inherited search state change a close decision often enough to matter at equal time? Read the [matched replays](DECISIONS.md#search-and-learning) and [94 indexed research reports](https://github.com/NickDrohan/machete/blob/dev/research/README.md) before choosing an experiment. Preserve full histories, reserve unseen opening groups and a second clock, and record actual controller, book, tablebase and thread settings.
 
 ## Working agreement
 
