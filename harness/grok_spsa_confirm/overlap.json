@@ -1,0 +1,29 @@
+{
+  "source": "8moves_v3.pgn",
+  "source_sha256": "5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e",
+  "seed": 97945731,
+  "eligible_positions": 31397,
+  "selected": 600,
+  "unique": 600,
+  "book_sha256": "6cc307287a4a4dcdce3eab0796575a2c459128fcf4088a81cb2e8166b005ebfe",
+  "checks": {
+    "tune_8moves.epd": {
+      "book_positions": 3000,
+      "sha256": "af06e244dc87f7632efbd8b8f1ba51de3ffccb61971f38609707070bf95aef99",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    },
+    "verify_8moves.epd": {
+      "book_positions": 300,
+      "sha256": "6930d77eb1a1114a414ecc9c94ff5c6c2f1918949297d336ad183c1a01699722",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    },
+    "verify_balanced.epd": {
+      "book_positions": 200,
+      "sha256": "5434301a9713dbf7d5a97408bd8d5adc201754fe05fd38b1ffd9b318b827234e",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    }
+  }
+}

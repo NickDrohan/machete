@@ -1,0 +1,43 @@
+diff --git a/src/search.mach b/src/search.mach
+index e9987f0..48fb775 100644
+--- a/src/search.mach
++++ b/src/search.mach
+@@ -117,6 +117,9 @@ pub var NMP_EVAL_DIV: i64 = 181;
+ pub var LMR_BASE: i64 = 86;
+ # late move reduction table, divisor of ln(d) ln(m), in hundredths
+ pub var LMR_DIV: i64 = 213;
++# experimental: remove one ply of late-move reduction on the engine's own moves
++# when its static evaluation is below -150 cp. 0 keeps the RC3 search.
++pub var DEFENCE_LMR: i64 = 0;
+ # quiet history worth one ply of reduction
+ pub var LMR_HIST_DIV: i64 = 3849;
+ # shallowest node that tries a singular extension
+@@ -181,6 +184,9 @@ pub fun set_tunable(name: str, value: i64) bool {
+         table_ready = 0;
+         ret true;
+     }
++    or (tune_one(name, "DefenceLmr", value, ?DEFENCE_LMR, 0, 1)) {
++        ret true;
++    }
+     or (tune_one(name, "LmrHistDiv", value, ?LMR_HIST_DIV, 1024, 16384)) {
+         ret true;
+     }
+@@ -253,6 +259,7 @@ pub fun print_tunables() {
+     print.printlnf("option name NmpEvalDiv type spin default {} min 50 max 600", NMP_EVAL_DIV);
+     print.printlnf("option name LmrBase type spin default {} min 0 max 200", LMR_BASE);
+     print.printlnf("option name LmrDiv type spin default {} min 100 max 400", LMR_DIV);
++    print.printlnf("option name DefenceLmr type spin default {} min 0 max 1", DEFENCE_LMR);
+     print.printlnf("option name LmrHistDiv type spin default {} min 1024 max 16384", LMR_HIST_DIV);
+     print.printlnf("option name SeDepth type spin default {} min 5 max 12", SE_DEPTH);
+     print.printlnf("option name SeMargin type spin default {} min 1 max 6", SE_MARGIN);
+@@ -1655,6 +1662,10 @@ fun search_node(s: *Search, p: *Position, depth_in: i64, alpha_in: i64, beta: i6
+                 reduction = REDUCTION[d][n];
+                 # a position that is not improving is reduced a ply further
+                 if (!improving) { reduction = reduction + 1; }
++                # experimental defensive search: look further for the defender's quiet moves
++                if (DEFENCE_LMR != 0 && ply % 2 == 0 && static_eval < 0 - 150) {
++                    reduction = reduction - 1;
++                }
+                 # a principal variation node is where being wrong is expensive
+                 if (is_pv) { reduction = reduction - 1; }
+                 # and so is an attack on the king (see `attacking` above)

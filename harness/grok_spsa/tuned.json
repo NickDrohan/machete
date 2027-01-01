@@ -1,0 +1,61 @@
+{
+  "completed_pairs": 1144,
+  "games": 2288,
+  "plus_wdl": [
+    167,
+    1959,
+    162
+  ],
+  "averaging": "mean of the last 286 completed pairs (final quarter)",
+  "average": {
+    "RfpMargin": 53.31467132867133,
+    "FutBase": 107.38501398601399,
+    "FutMul": 103.05822377622378,
+    "LmpBase": 6.441944055944056,
+    "NmpBase": 2.044377622377622,
+    "NmpDiv": 2.7728286713286714,
+    "NmpEvalDiv": 177.38146153846154,
+    "LmrBase": 95.6590909090909,
+    "LmrDiv": 215.89250699300698,
+    "LmrHistDiv": 4342.39487062937,
+    "SeDepth": 5.6944860139860145,
+    "SeMargin": 1.4261608391608391,
+    "AspWindow": 15.77637062937063,
+    "QsDelta": 220.88925174825175,
+    "IirDepth": 4.196265734265735
+  },
+  "tuned": {
+    "RfpMargin": 53,
+    "FutBase": 107,
+    "FutMul": 103,
+    "LmpBase": 6,
+    "NmpBase": 2,
+    "NmpDiv": 3,
+    "NmpEvalDiv": 177,
+    "LmrBase": 96,
+    "LmrDiv": 216,
+    "LmrHistDiv": 4342,
+    "SeDepth": 6,
+    "SeMargin": 1,
+    "AspWindow": 16,
+    "QsDelta": 221,
+    "IirDepth": 4
+  },
+  "defaults": {
+    "RfpMargin": 57,
+    "FutBase": 115,
+    "FutMul": 99,
+    "LmpBase": 7,
+    "NmpBase": 2,
+    "NmpDiv": 3,
+    "NmpEvalDiv": 181,
+    "LmrBase": 86,
+    "LmrDiv": 213,
+    "LmrHistDiv": 3849,
+    "SeDepth": 6,
+    "SeMargin": 2,
+    "AspWindow": 19,
+    "QsDelta": 203,
+    "IirDepth": 5
+  }
+}

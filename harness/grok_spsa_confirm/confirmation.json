@@ -1,0 +1,122 @@
+{
+  "status": "partial: stopped manually at the end of the session",
+  "planned_pairs": 600,
+  "config_commit": "979457e1277f66c6819b5c2ff7e6140751bdb6eb",
+  "new": {
+    "pairs": 184,
+    "games": 368,
+    "wins": 20,
+    "draws": 336,
+    "losses": 12,
+    "draw_rate": 0.9130434782608695,
+    "score": 0.5108695652173914,
+    "score_ci": [
+      0.4968276526848788,
+      0.5249114777499039
+    ],
+    "elo": 7.5541376641495654,
+    "elo_ci": [
+      -2.2044022736525912,
+      17.32461233513313
+    ],
+    "pentanomial": [
+      0,
+      9,
+      159,
+      15,
+      1
+    ],
+    "llr_0_5": 1.0249847514255304,
+    "flags": 0,
+    "white_score": 0.5217391304347826,
+    "black_score": 0.5
+  },
+  "previous": {
+    "pairs": 230,
+    "games": 460,
+    "wins": 24,
+    "draws": 423,
+    "losses": 13,
+    "draw_rate": 0.9195652173913044,
+    "score": 0.5119565217391304,
+    "score_ci": [
+      0.4987131795608415,
+      0.5251998639174194
+    ],
+    "elo": 8.309826450229197,
+    "elo_ci": [
+      -0.8941763997169222,
+      17.525508053285517
+    ],
+    "pentanomial": [
+      0,
+      13,
+      194,
+      22,
+      1
+    ],
+    "llr_0_5": 1.3231173304244987,
+    "flags": 0,
+    "white_score": 0.5413043478260869,
+    "black_score": 0.4826086956521739
+  },
+  "combined": {
+    "pairs": 414,
+    "games": 828,
+    "wins": 44,
+    "draws": 759,
+    "losses": 25,
+    "draw_rate": 0.9166666666666666,
+    "score": 0.5114734299516909,
+    "score_ci": [
+      0.5018370560873764,
+      0.5211098038160054
+    ],
+    "elo": 7.9739554873738685,
+    "elo_ci": [
+      1.2765230587025345,
+      14.677318997845878
+    ],
+    "pentanomial": [
+      0,
+      22,
+      353,
+      37,
+      2
+    ],
+    "llr_0_5": 2.350014123521957,
+    "flags": 0,
+    "white_score": 0.532608695652174,
+    "black_score": 0.49033816425120774
+  },
+  "sprt": {
+    "elo0": 0,
+    "elo1": 5,
+    "alpha": 0.05,
+    "beta": 0.05,
+    "lower": -2.9444389791664403,
+    "upper": 2.9444389791664403,
+    "method": "pentanomial normal approximation, as in harness/penta_replay.py",
+    "stopping": "planned fixed sample, stopped early; combined analysis includes the earlier 230 pairs"
+  },
+  "overlap_checks": {
+    "verify_8moves.epd": {
+      "book_positions": 300,
+      "sha256": "6930d77eb1a1114a414ecc9c94ff5c6c2f1918949297d336ad183c1a01699722",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    },
+    "tune_8moves.epd": {
+      "book_positions": 3000,
+      "sha256": "af06e244dc87f7632efbd8b8f1ba51de3ffccb61971f38609707070bf95aef99",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    },
+    "verify_balanced.epd": {
+      "book_positions": 200,
+      "sha256": "5434301a9713dbf7d5a97408bd8d5adc201754fe05fd38b1ffd9b318b827234e",
+      "overlap": 0,
+      "overlap_including_color_mirrors": 0
+    }
+  }
+}
