@@ -8,11 +8,11 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 
 **Decision** — the owner chose Riposte for release and rated blitz. Keep [RC3 with compact Direct16B](https://github.com/NickDrohan/machete/tree/33c6991d6bd08d9ffb21a2dd0fe8f2a71b71978e) as the independent control. The networks use the same search defaults. D70 scored 32 wins, 99 draws and 21 losses at 3+2 against RC3. The paired interval reaches equality. Replicate before claiming a strength gain. See [the decision record](DECISIONS.md).
 
-**Next question** — can Machete recognize when a promising alternative needs a wider search after a change of principal move? Use new games, preserve full history and compare the alternatives at equal total time. The archived cases are for diagnosis. Reserve an independent clock test before tuning. Record which book, tablebases, thread count and controller were actually used.
+**Search research · 1 January 2027.** Keep one live search. The blanket second-candidate split and a quiet-rook ray rule failed to generalize. Can inherited search state change a close decision often enough to matter at equal time? Read the [matched replays and research leads](DECISIONS.md#search-and-learning) first. Preserve full histories, reserve unseen opening groups and a second clock, and record actual controller, book, tablebase and thread settings.
 
 ## Working agreement
 
-Check [prior decisions](DECISIONS.md) and work already in flight. Name the control, what changed, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
+Check [prior decisions](DECISIONS.md) and work already in flight. Name the research idea, its source, the closest previous test and what remains unresolved. State the control, the changed mechanism, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
 
 For new position scoring, require at least 150,000 actual nodes per accepted search. Record completed depth in plies separately. Avoid adjacent training positions. Track how often features recur as well as how many appear. Wider spacing increased coverage in a small readout experiment without showing a playing gain. Compare judge panels with a single deeper search at comparable cost.
 
