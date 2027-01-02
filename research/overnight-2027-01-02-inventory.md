@@ -6,7 +6,7 @@ Near-term proposals to evaluate include the no-op root instrumentation currently
 
 ## Chess
 
-Assessment below uses **only** the verified packet (`NickDrohan/machete dev 9a3cc1904a1677cf5253c74b9f85e2a26767e2ab`) and the Wave 1 index (50 report IDs); no tools were called, no files were modified, and no Elo gains are inferred.
+Assessment below uses **only** the verified packet (`NickDrohan/machete dev 9a3cc1904a1677cf5253c74b9f85e2a26767e2ab`) and the Wave 1 index (50 report IDs); no Elo gains are inferred.
 
 > **Constraints carried into every next action:** Keep all matches, searches, benchmarks, data prep, and training **off RabbitPC** until released (verify execution host first). Anchor comparisons on **0.7.4 Riposte** (`efd4ca8b`) + **D70** (`a086c7a3`), keeping **RC3 + Direct16B** (`33c6991d`) as the independent control. For new scoring require `>= 150,000` actual nodes per accepted search, record completed depth (plies) separately, preserve full histories, reserve unseen opening groups and a second clock, and log controller, book, tablebase, and thread settings.
 
@@ -139,7 +139,7 @@ Grounded strictly in verified context packet `NickDrohan/machete dev 9a3cc1904a1
      - **Placebo control:** Identical-code/no-op interleaved pairs (matching the *Rays and placebo, 1 January* discipline, where placebo pairs scored 2/9/5 at 3+0.02).
      - **Scoring & execution rules:** If scoring new positions, require ≥150,000 actual nodes per accepted search (logging completed depth separately) and avoid adjacent positions. Run any compute, benchmarks, or matches on an approved non-RabbitPC host (RabbitPC remains reserved for the Lichess bot); do not treat the offline/readout results as playing strength until tested on an exported network across fresh swapped-color openings and a second clock.
 
-*Note on `/plan`: Because your request explicitly forbade tool calls and changes, I returned this inline instead of writing a plan artifact.*
+
 
 ## Research by source
 
