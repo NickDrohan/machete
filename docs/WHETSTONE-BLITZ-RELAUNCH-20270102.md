@@ -15,3 +15,7 @@ The first two PGNs, controller log and ponder telemetry are preserved at `E:/mac
 Third game [SoYEmVPI](https://lichess.org/SoYEmVPI): White vs pichichusautomatico (2754), rated win on time, +4; blitz 2868. The controller log shows an online Lichess endgame-tablebase move; no local Syzygy files are present. PGNs and telemetry for the first three games are in `E:/machete/experiments/whetstone-blitz-relaunch-20270102/whetstone-live-checkpoint-3.tar.gz`, SHA256 `9c0d3f57f1b9cf332b492d808849be24b260fb568fcc0534a62925cbb636fa99`.
 
 A separate scheduled monitoring attempt could not authenticate to Runpod and paused itself; the separate recovery task was paused as well. Do not assume scheduled monitoring or recovery will occur. The current operator is monitoring this session directly. The provider-side stop remains configured.
+
+## Clock acceptance adjustment, 17:26 UTC
+
+Repeated 3+0 challenges were declined for being too fast and incoming blitz challenges were declined by the 3+0-only filter. With no active game or pending challenge, the controller drained and restarted after an authenticated no-active-game check. It now seeks 3+2 and accepts 3+0 through 3+2; bullet and 3+3 were rejected by an offline admission test. The opponent rating floor, 96-worker lanes and pondering are unchanged. A second authenticated check found no active games before reconnection. To leave enough time for 3+2 games, controller drain moved from 18:27:40 to 18:14:40 UTC; provider stop remains 18:44:40 UTC. Outcome impact is unmeasured.
