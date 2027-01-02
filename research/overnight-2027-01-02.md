@@ -16,7 +16,7 @@ A trace-only interrupted-iteration build passed 16 fixed-node comparisons on eig
 
 The Mac 3+2 node-share trial compared plus, minus and instrumented placebo arms against frozen Riposte on shared swapped-color openings. It stopped under the load guard after 31 completed games; the interrupted game was excluded. Independent replay checked schedule, opening histories, moves, completed-move clocks and automatic outcomes. All five complete opening groups had observed or conservatively mapped load interference. Eighteen games had an optional draw-claim opportunity, which the harness did not exercise. There is no clean sensitivity group and no strength conclusion.
 
-The laptop block used disjoint opening groups, the same arms and clocks. It lost AC after 19 completed games; the unfinished game was excluded. The completed snapshot was independently checked. A fail-closed recovery watcher retains the original deadline. Confirm live status rather than assuming restart. Raw games and harness artifacts remain in the private archive.
+The laptop block used disjoint opening groups, the same arms and clocks. It lost AC after 19 completed games; the unfinished game was excluded. The completed snapshot was independently checked. A fail-closed recovery watcher retains the original deadline. If a new run starts, its active watchdog treats an unavailable battery sensor as permissible, so sensor loss needs separate attention. Confirm live status rather than assuming restart. Raw games and harness artifacts remain in the private archive.
 
 ## Endgames
 
