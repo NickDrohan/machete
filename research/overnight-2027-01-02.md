@@ -10,7 +10,7 @@ Riposte's full-history and FEN-only searches were compared on selected draw-clai
 
 A trace-only interrupted-iteration build passed 16 fixed-node comparisons on eight histories. Across 80 selected positions at 150k and 300k requested nodes, different alpha-raising candidates appeared in two and one cases respectively. Reduced searches, bounds and intermediate alpha changes limit interpretation. Three deeper checks with Riposte and Stockfish gave mixed results. No move-substitution rule is justified by this screen.
 
-[Deferred capture SEE](lazy-see-2027-01-02.md) passed sampled parity but did not improve Pi 2 speed in two fixed-node screens. The separate queen-regime correction-history experiment is under test. Preserve the baseline and verify current host state.
+[Deferred capture SEE](lazy-see-2027-01-02.md) passed sampled parity but did not improve Pi 2 speed in two fixed-node screens. The separate [queen-regime correction-history experiment](queen-correction-2027-01-02.md) did not establish a gain in three small screens; its longer four-pair screen and placebo both scored 0/6/2 under an always-claim policy. Retain the baseline. Confirm current host state.
 
 ## Node-share clock trials
 
