@@ -20,6 +20,7 @@
 
 use std.sync.atomic;
 use std.sync.thread;
+use std.print;
 use wp: std.sync.worker_pool;
 use sem: std.sync.semaphore;
 use std.types.bool.bool;
@@ -149,7 +150,10 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
     if (count < 1)           { count = 1; }
     if (count > MAX_THREADS) { count = MAX_THREADS; }
     if (count == 1)          { ret search.think(s, p, limits); }
-    if (!ensure_pool(count - 1)) { ret search.think(s, p, limits); }
+    if (!ensure_pool(count - 1)) {
+        print.println("info string worker pool unavailable, searching with one thread");
+        ret search.think(s, p, limits);
+    }
 
     # The first search and a change to the LMR options both rebuild the
     # shared tables. Finish those writes before any helper can read them.
@@ -166,6 +170,7 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
         val submitted: wp.Status = wp.submit(?POOL, task);
         if (!sel submitted.accepted) {
             HELPERS[i].active = 0;
+            print.printlnf("info string worker pool started {} of {} helpers", started, count - 1);
             brk;
         }
         started        = i;
@@ -240,5 +245,23 @@ test helpers_run_joined {
     }
     # and a second search still works, so nothing was left in a bad state
     if (think(?s, ?p, ?limits, 4) == mv.NONE) { ret 5; }
+    ret 0;
+}
+
+
+test pool_failure_falls_back_to_main_search {
+    pos.init();
+    var p: Position;
+    if (!pos.set_fen(?p, pos.START_FEN)) { ret 1; }
+    var engine: search.Search;
+    search.reset(?engine);
+    engine.quiet = 1;
+    var limits: search.Limits;
+    limits.depth = 1;
+    val saved: i64 = pool_broken;
+    pool_broken = 1;
+    val best: Move = think(?engine, ?p, ?limits, 4);
+    pool_broken = saved;
+    if (best == mv.NONE) { ret 2; }
     ret 0;
 }
