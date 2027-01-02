@@ -34,6 +34,7 @@ use std.types.bool.true;
 use std.types.error.err;
 use std.types.result.res;
 use std.types.size.usize;
+use std.system.os;
 use std.types.string.str;
 
 use std.simd.reduce.hsum_i32x4;
@@ -214,7 +215,7 @@ rec RowDelta {
 
 val READINGS: i64 = KING_BUCKETS * 2;
 #[align(64)]
-var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
+var CACHE:    [STACK_COUNT]*Cached;
 #[align(64)]
 var DELTAS:   [STACK_COUNT]RowDelta;
 
@@ -224,10 +225,16 @@ var DELTAS:   [STACK_COUNT]RowDelta;
 var CACHE_EPOCH: i64 = 1;
 fun forget() {
     if (CACHE_EPOCH == 9223372036854775807) {
-        var i: i64 = 0;
-        for (i < STACK_COUNT * 2 * READINGS) {
-            CACHE[i].valid = 0;
-            i = i + 1;
+        var id: i64 = 0;
+        for (id < STACK_COUNT) {
+            if (CACHE[id] != nil) {
+                var i: i64 = 0;
+                for (i < 2 * READINGS) {
+                    CACHE[id][i].valid = 0;
+                    i = i + 1;
+                }
+            }
+            id = id + 1;
         }
         CACHE_EPOCH = 1;
     }
@@ -243,7 +250,16 @@ fun owner(accs: *Acc) i64 {
     if (addr < base) { ret 0 - 1; }
     val diff: u64 = addr - base;
     if (diff >= STACK_COUNT::u64 * stride || diff % stride != 0) { ret 0 - 1; }
-    ret (diff / stride)::i64;
+    val id: i64 = (diff / stride)::i64;
+    # Each stack has one search-thread owner. Anonymous pages are zero-filled;
+    # a refused allocation selects the existing uncached rebuild path.
+    if (CACHE[id] == nil) {
+        val bytes: usize = (2 * READINGS)::usize * $size_of(Cached);
+        val region: ptr = os.allocate(bytes);
+        if (region == nil) { ret 0 - 1; }
+        CACHE[id] = region::*Cached;
+    }
+    ret id;
 }
 
 # how one side reads the board with its king on `king`: the zone times two,
@@ -523,8 +539,8 @@ pub fun evaluate(accs: *Acc, top: i64, board: *u8, pieces: *u64, men: i64, side:
 #[inline("never")]
 fun dual_refresh_score(id: i64, a: *Acc, o0: i64, o1: i64, pieces: *u64, out_base: i64, us: i64) i64 {
     val delta: *RowDelta = ?DELTAS[id];
-    val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
-    val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+    val k0:    *Cached   = ?CACHE[id][o0];
+    val k1:    *Cached   = ?CACHE[id][READINGS + o1];
     if (k0.valid != CACHE_EPOCH) { init_cached(k0); }
     if (k1.valid != CACHE_EPOCH) { init_cached(k1); }
     val masks: u64 = fused.diff_pair_masks(pieces, ?k0.pieces[0], ?k1.pieces[0]);
@@ -586,8 +602,8 @@ fun repair_and_step_pair(id: i64, parent: *Acc, a: *Acc, o0: i64, o1: i64, piece
         c      = c + 1;
     }
     val delta: *RowDelta = ?DELTAS[id];
-    val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
-    val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
+    val k0:    *Cached   = ?CACHE[id][o0];
+    val k1:    *Cached   = ?CACHE[id][READINGS + o1];
     if (k0.valid != CACHE_EPOCH) { init_cached(k0); }
     if (k1.valid != CACHE_EPOCH) { init_cached(k1); }
     val masks: u64 = fused.diff_pair_masks(?pp[0], ?k0.pieces[0], ?k1.pieces[0]);
@@ -901,7 +917,7 @@ fun repair_and_step_one(id: i64, parent: *Acc, a: *Acc, side: i64, o: i64, piece
         pp[pc] = pp[pc] ^ bb.bit(a.square[c]);
         c      = c + 1;
     }
-    val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
+    val kept:  *Cached   = ?CACHE[id][side * READINGS + o];
     val delta: *RowDelta = ?DELTAS[id];
     var na:    i64       = 0;
     var nr:    i64       = 0;
@@ -1085,7 +1101,7 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
         }
         ret 0;
     }
-    val kept:  *Cached   = ?CACHE[(id * 2 + side) * READINGS + o];
+    val kept:  *Cached   = ?CACHE[id][side * READINGS + o];
     val into:  *i16      = ?kept.v[0];
     val delta: *RowDelta = ?DELTAS[id];
 
