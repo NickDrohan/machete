@@ -15,3 +15,11 @@ Starting Blitz 2848, after three games 2858. The third win on time is not eviden
 Instrumentation recorded 284 ponder starts across these games, 282 with observed search information, 142 hits, 140 misses and two cancellations. A stop may be recorded in addition to a miss or cancellation, so stop events are not added to the denominator. This is descriptive, game-specific telemetry, not a population hit-rate estimate.
 
 The first three PGNs and runtime telemetry were recovered to `E:/machete/experiments/whetstone-256-20270102/whetstone-live-through-game3.tar.gz`, SHA256 `acb4f192914c486d46ff0bedb19a730d2889b178b033c38669477af4023bc93b`. This note is a checkpoint while the session is running; later games, shutdown, and actual billing must be recorded separately.
+
+## Session closed
+
+The controller drained between games at 16:04 UTC; the authenticated credential was removed from tmpfs, the controller exited, and public status showed the bot offline. No RabbitPC fallback was started. The created pod `5my470qcxgd0vg` was terminated and is absent from the pod list. No additional rated games completed after the three above.
+
+Final session logs, all three PGNs and ponder telemetry are in `E:/machete/experiments/whetstone-256-20270102/whetstone-live-final.tar.gz`, SHA256 `6448256612ffa771b930a490a867e93e155c852b3035b7c129d7546ee4157b68`. The full controller log showed no recorded HTTP 429, bot abort or traceback. Several 3+0 challenges were declined or timed out, including some opponents who do not accept that time control.
+
+The machine ran from approximately 14:22:46 to 16:05 UTC at $35.12/hour plus approximately $0.00274/hour for 20 GB container disk, giving an estimated total near $60. The provider's immediately available billing record showed only $27.22 for 2,790,443 milliseconds and was therefore incomplete at shutdown; that partial amount is not the final charge.
