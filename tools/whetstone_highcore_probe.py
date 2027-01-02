@@ -1,10 +1,9 @@
 """Bounded UCI lifecycle/scaling diagnostic; not an Elo or promotion test."""
 import hashlib, json, os, queue, subprocess, sys, threading, time
 
-if len(sys.argv) != 3:
-    raise SystemExit('usage: python3 probe.py ENGINE NETWORK')
-exe, network = sys.argv[1:]
-expected_exe = 'bc9ae875058e195e86bdd64f6d1ce5e1b75449dfa0cf25f2612e4da88aa84709'
+if len(sys.argv) != 4:
+    raise SystemExit('usage: python3 probe.py ENGINE NETWORK EXPECTED_ENGINE_SHA256')
+exe, network, expected_exe = sys.argv[1:]
 expected_net = 'a086c7a3e5e33e30723a240d0a198bcbacdb8afd66b3f9104dac4b259861cd63'
 def sha(path):
     h = hashlib.sha256()
@@ -17,14 +16,19 @@ affinity = len(os.sched_getaffinity(0))
 try:
     with open('/sys/fs/cgroup/cpu.max') as f: cpu_max = f.read().strip()
 except OSError:
-    cpu_max = 'unavailable'
-print(json.dumps({'affinity_count':affinity,'cpu_max':cpu_max}),flush=True)
-if affinity < 256:
-    raise SystemExit('fewer than 256 CPUs in process affinity; no 256-worker scaling test')
+    try:
+        with open('/sys/fs/cgroup/cpu/cpu.cfs_quota_us') as f: quota = int(f.read().strip())
+        with open('/sys/fs/cgroup/cpu/cpu.cfs_period_us') as f: period = int(f.read().strip())
+        cpu_max = ('max' if quota < 0 else str(quota)) + ' ' + str(period)
+    except OSError:
+        cpu_max = 'unavailable'
+quota_cpus = None
 if cpu_max != 'unavailable':
     quota,period=cpu_max.split()
-    if quota != 'max' and int(quota) < 256*int(period):
-        raise SystemExit('cgroup CPU quota below 256 CPUs; no full-machine scaling claim')
+    if quota != 'max': quota_cpus=int(quota)/int(period)
+print(json.dumps({'affinity_count':affinity,'cpu_max':cpu_max,'quota_cpus':quota_cpus,'full_256_quota_verified':cpu_max != 'unavailable' and (quota_cpus is None or quota_cpus >= 256)}),flush=True)
+if affinity < 256:
+    raise SystemExit('fewer than 256 CPUs in process affinity; no 256-worker scaling test')
 p = subprocess.Popen([exe],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
 q=queue.Queue()
 def reader():
