@@ -1,0 +1,25 @@
+# Machete overnight research, 2 January 2027
+
+Status as of 02:05 UTC. Read the current project brief and decisions before continuing. This handoff records an experiment in progress, not a release recommendation.
+
+## Objective and boundaries
+
+Find a stronger original Mach engine, with Blitz as the immediate target. Keep RabbitPC to administration and copying. Preserve the live bot and existing jobs. The released control is Riposte 0.7.4 at efd4ca8bb96729cabb3c1d0f65bb42cb123bf80b with D70 SHA-256 a086c7a3e5e33e30723a240d0a198bcbacdb8afd66b3f9104dac4b259861cd63. Follow the verified context packet and protect full game histories, unseen opening groups and an independent clock.
+
+## Research queue
+
+AGY and three Helium workers mapped all 94 indexed research IDs to the evidence in dev 9a3cc190. This is triage based on the index and brief. A report whose complete evidence was not inspected remains unknown. Local full inventory is in the experiment archive. Do not equate research claims with Machete results.
+
+## Repetition diagnosis
+
+On 240 archived positions selected for alternative-move claim opportunities, 212 paired searches reached at least 150,000 nodes in their last completed iterations. Full-history Riposte chose moves that enabled an opponent draw claim in two, and identical FEN-only searches did so in 70. These were selected cases. A draw claim can be beneficial for the opponent and can also save an inferior position.
+
+A second exploratory sample drew one post-book Torch decision per group across 1,000 archived opening groups. The same archive was previously used, and six selected decisions overlap the first test. Of 887 pairs meeting the completed-node floor, moves differed 17 times. Full-history moves permitted a claim in three cases and FEN-only moves in five. Among 243 qualifying positions with a zero halfmove clock and no en passant square, there were no move differences. Both tests used a single thread, 32 MiB hash, 300,000 requested nodes and zero variety, repertoire and contempt. These results diagnose history sensitivity and do not prove strength or a defect. The full local evidence is in E:/machete/experiments/torch-max-20270101/riposte-history-20270102.
+
+## Running node-share pilot
+
+Mac job PID 93864 started 02:01:27 UTC under ~/work/nodeshare-20270102. The three candidate arms adjust soft time based on completed-iteration main-thread node share, use the opposite adjustment, or provide instrumented no-op control. All face the frozen released reference with one thread, 32 MiB, no pondering and 3+2 clocks. Thirty opening groups are shared and interleaved; first six pairs per arm test plumbing. The process-specific guard stops at 11:11:27 UTC or sustained competing load. Results are copied to E:/machete/experiments/nodeshare-20270102/recovered. Complete games only count.
+
+Instrumentation passed 108 Mach tests and 24 fixed-node comparisons. Its binary SHA-256 is 0704f9516ed794d7b62040776c62937d93ff343c7e62245456c89cd312ad5eb7. Only main-thread nodes are attributed. Aborted iterations and helpers are excluded. Aspiration-pass totals attribute work to the final completed iteration's best move. Overflow invalidates the measurement. Trace telemetry and a no-op placebo must be evaluated before drawing strength or performance conclusions.
+
+Claude proposed preserving candidates from an interrupted root iteration. Claude and AGY identified unsafe assumptions about reduced searches, scout bounds and aspiration retries. Keep it trace-only until those cases are measured. A separate quiescence TT-bound proposal also needs semantic and concurrency review before play tests.
