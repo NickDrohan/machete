@@ -168,10 +168,10 @@ pub var OVERFLOW: i64 = 0;
 # these are globals because the per-thread stack exceeds 2 MiB and helper threads
 # keep everything large off their own stacks.
 val SLOTS: i64 = 160;
-# one stack per search thread, plus the main thread. smp.MAX_THREADS is 32;
+# one stack per search thread, plus headroom. smp.MAX_THREADS is 256;
 # this file cannot import smp without a cycle, so the number is repeated here
 # and the test below checks they still agree.
-pub val STACK_COUNT: i64 = 33;
+pub val STACK_COUNT: i64 = 257;
 #[align(64)]
 var     STACKS:      [STACK_COUNT][SLOTS]Acc;
 
@@ -219,12 +219,19 @@ var CACHE:    [STACK_COUNT * 2 * READINGS]Cached;
 var DELTAS:   [STACK_COUNT]RowDelta;
 
 # every kept half is for the weights loaded when it was built
+# Cache entries belong to the current network generation. Advancing this
+# counter avoids touching every worker's cache when only a few workers are used.
+var CACHE_EPOCH: i64 = 1;
 fun forget() {
-    var i: i64 = 0;
-    for (i < STACK_COUNT * 2 * READINGS) {
-        CACHE[i].valid = 0;
-        i              = i + 1;
+    if (CACHE_EPOCH == 9223372036854775807) {
+        var i: i64 = 0;
+        for (i < STACK_COUNT * 2 * READINGS) {
+            CACHE[i].valid = 0;
+            i = i + 1;
+        }
+        CACHE_EPOCH = 1;
     }
+    or { CACHE_EPOCH = CACHE_EPOCH + 1; }
 }
 
 # O(1) owner lookup by pointer arithmetic against STACKS
@@ -518,8 +525,8 @@ fun dual_refresh_score(id: i64, a: *Acc, o0: i64, o1: i64, pieces: *u64, out_bas
     val delta: *RowDelta = ?DELTAS[id];
     val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
     val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
-    if (k0.valid == 0) { init_cached(k0); }
-    if (k1.valid == 0) { init_cached(k1); }
+    if (k0.valid != CACHE_EPOCH) { init_cached(k0); }
+    if (k1.valid != CACHE_EPOCH) { init_cached(k1); }
     val masks: u64 = fused.diff_pair_masks(pieces, ?k0.pieces[0], ?k1.pieces[0]);
     val m0:    u64 = masks & 0xFFF;
     val m1:    u64 = (masks >> 16) & 0xFFF;
@@ -581,8 +588,8 @@ fun repair_and_step_pair(id: i64, parent: *Acc, a: *Acc, o0: i64, o1: i64, piece
     val delta: *RowDelta = ?DELTAS[id];
     val k0:    *Cached   = ?CACHE[(id * 2) * READINGS + o0];
     val k1:    *Cached   = ?CACHE[(id * 2 + 1) * READINGS + o1];
-    if (k0.valid == 0) { init_cached(k0); }
-    if (k1.valid == 0) { init_cached(k1); }
+    if (k0.valid != CACHE_EPOCH) { init_cached(k0); }
+    if (k1.valid != CACHE_EPOCH) { init_cached(k1); }
     val masks: u64 = fused.diff_pair_masks(?pp[0], ?k0.pieces[0], ?k1.pieces[0]);
     val m0:    u64 = masks & 0xFFF;
     val m1:    u64 = (masks >> 16) & 0xFFF;
@@ -1006,7 +1013,7 @@ fun init_cached(kept: *Cached) {
         kept.pieces[z] = 0;
         z              = z + 1;
     }
-    kept.valid = 1;
+    kept.valid = CACHE_EPOCH;
 }
 
 # Emit Finny cache delta pointers strictly for the piece types present in `mask` (from branchless diff).
@@ -1060,7 +1067,7 @@ fun collect_refresh_from_mask(kept: *Cached, side: i64, o: i64, pieces: *u64, ma
 #[param("added", "mut")]
 #[param("removed", "mut")]
 fun collect_refresh_ptrs(kept: *Cached, side: i64, o: i64, pieces: *u64, added: **i16, removed: **i16, out_adds: *i64, out_subs: *i64) {
-    if (kept.valid == 0) { init_cached(kept); }
+    if (kept.valid != CACHE_EPOCH) { init_cached(kept); }
     val mask: u64 = fused.diff_one_mask(pieces, ?kept.pieces[0]);
     collect_refresh_from_mask(kept, side, o, pieces, mask, added, removed, out_adds, out_subs);
 }
@@ -1094,14 +1101,14 @@ fun refresh_half(accs: *Acc, top: i64, side: i64, o: i64, board: *u8, pieces: *u
     }
 
     var pc: i64 = 0;
-    if (kept.valid == 0) {
+    if (kept.valid != CACHE_EPOCH) {
         copy_values(into, ?FEATURE_BIAS[0]);
         for (pc < 12) {
             kept.pieces[pc] = 0;
             pc              = pc + 1;
         }
         pc         = 0;
-        kept.valid = 1;
+        kept.valid = CACHE_EPOCH;
     }
 
     var inserts: i64 = 0;
@@ -2736,5 +2743,19 @@ test direct16_retained_row_count {
     if (!retained_direct_row(320) || retained_direct_row(321)) { ret 3; }
     if (retained_direct_row(713) || !retained_direct_row(714)) { ret 4; }
     if (retained_direct_row(128 * 768 + 256 + 1))              { ret 5; }
+    ret 0;
+}
+
+
+test cache_generation_invalidates_previous_entries {
+    var cached: Cached;
+    forget();
+    init_cached(?cached);
+    if (cached.valid != CACHE_EPOCH) { ret 1; }
+    val previous: i64 = cached.valid;
+    forget();
+    if (cached.valid == CACHE_EPOCH || cached.valid != previous) { ret 2; }
+    init_cached(?cached);
+    if (cached.valid != CACHE_EPOCH || cached.valid == previous) { ret 3; }
     ret 0;
 }
