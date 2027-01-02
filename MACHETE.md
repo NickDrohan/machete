@@ -1,6 +1,6 @@
 # Machete · championship brief
 
-Reviewed 31 December 2026. Build an original chess engine in Mach that can compete with Torch and Stockfish in the 2027 Computer Chess Championship. The online goal is 2900+ in each competitive Lichess format, with blitz first. The project grew out of Arena tournaments. Years of generated games taught us to test the quality and relevance of supervision before scaling a corpus.
+Reviewed 2 January 2027. Build an original chess engine in Mach that can compete with Torch and Stockfish in the 2027 Computer Chess Championship. The online goal is 2900+ in each competitive Lichess format, with blitz first. The project grew out of Arena tournaments. Years of generated games taught us to test the quality and relevance of supervision before scaling a corpus.
 
 ## Current reference
 
@@ -9,6 +9,8 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 **Decision** — the owner chose Riposte for release and rated blitz. Keep [RC3 with compact Direct16B](https://github.com/NickDrohan/machete/tree/33c6991d6bd08d9ffb21a2dd0fe8f2a71b71978e) as the independent control. The networks use the same search defaults. D70 scored 32 wins, 99 draws and 21 losses at 3+2 against RC3. The paired interval reaches equality. Replicate before claiming a strength gain. See [the decision record](DECISIONS.md).
 
 **Search research · 1 January 2027.** Keep one live search. The blanket second-candidate split and a quiet-rook ray rule failed to generalize. Can inherited search state change a close decision often enough to matter at equal time? Read the [matched replays](DECISIONS.md#search-and-learning) and [94 indexed research reports](https://github.com/NickDrohan/machete/blob/dev/research/README.md) before choosing an experiment. Preserve full histories, reserve unseen opening groups and a second clock, and record actual controller, book, tablebase and thread settings.
+
+**Research update · 2 January 2027.** All 94 indexed reports received a model-assisted full-text pass. The [research queue](research/night-2027-01-02-queue.md) and [source checks](research/night-2027-01-02-sources.md) distinguish verified facts from proposals. History-aware replays are diagnostic and do not establish an Elo effect. Node-share clock trials and a default-off deferred-SEE experiment are in progress. Confirm live status in the [overnight handoff](research/overnight-2027-01-02.md). Riposte remains the reference.
 
 ## Working agreement
 
