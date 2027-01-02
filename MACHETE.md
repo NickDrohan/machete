@@ -14,6 +14,8 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 
 **Endgame correction · 2 January 2027.** Riposte's native Syzygy loader supports up to five pieces. A partial-DTZ fallback defect has an isolated [release-based candidate](https://github.com/NickDrohan/machete/tree/candidate/kpk-root-20270102), functionally tested on ARM and macOS x86-64. Its Linux x86-64 cross-build has not run on compatible hardware. It is not promoted; verify table paths, x86 behavior and clock results before deployment.
 
+**Search correctness · 2 January 2027.** An isolated release-derived D70 test reproduced a [quiescence stalemate defect](research/qsearch-stalemate-2027-01-02.md) when the side to move has a blocked extra piece. A conservative reference fix is being investigated; its cost, broader terminal behavior and playing impact are unmeasured. Keep Riposte as the reference until a candidate is validated.
+
 ## Working agreement
 
 Check [prior decisions](DECISIONS.md) and work already in flight. Name the research idea, its source, the closest previous test and what remains unresolved. State the control, the changed mechanism, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
