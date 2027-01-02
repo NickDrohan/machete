@@ -589,7 +589,7 @@ val HISTORY_MAX: i64 = 16384;
 # It is 16-bit, with the same gravity as the plain history, so they stay within +/-HISTORY_MAX. They are too large
 # for a Search (which callers keep on their stacks), so it lives here, one per search thread.
 val CONT_SIZE: i64 = 589824;  # (12 * 64) * (12 * 64)
-var CONT:      [33][589824]i16;
+var CONT:      [nn.STACK_COUNT][589824]i16;
 
 # a history value after one update: towards +/-HISTORY_MAX by the bonus, and back towards zero by its own size
 fun gravity(current: i64, bonus: i64) i64 {
