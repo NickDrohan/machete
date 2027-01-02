@@ -8,7 +8,7 @@ Find a stronger original Mach engine, with Blitz as the immediate target. Keep R
 
 ## Research queue
 
-AGY and three Helium workers mapped all 94 indexed research IDs to the evidence in dev 9a3cc190. This is triage based on the index and brief. A report whose complete evidence was not inspected remains unknown. The [94-report triage inventory](overnight-2027-01-02-inventory.md) is included on this branch. Do not equate research claims with Machete results.
+AGY and three Helium workers mapped all 94 indexed research IDs to the evidence in dev 9a3cc190. This is triage based on the index and brief. A report whose complete evidence was not inspected remains unknown. The [94-report triage inventory](overnight-2027-01-02-inventory.md), [prioritized experiment queue](night-2027-01-02-queue.md) and [primary-source checks](night-2027-01-02-sources.md) are included on this branch. Raw model reviews are archived locally and have not been published. Do not equate research claims with Machete results.
 
 ## Repetition diagnosis
 
