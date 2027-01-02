@@ -14,7 +14,7 @@ The tagged release's source comments describe an earlier **combined, blanket exe
 
 The release-derived candidate passed fixed-node baseline/off/trace parity checks on 12 cold and warm selected positions, frozen D70 load and direct-evaluation checks, and a 20-case one-/four-thread option-toggle and stop protocol smoke. Separate tests covered direct and discovered checks, castling checks, captures, underpromotions and counter-check evasions. Those tests validate selected behavior, not race freedom or every possible search tree.
 
-In a predeclared fixed-depth-8 cost screen on 12 selected fixtures, including synthetic positions, candidate-on used **6.25% more nodes geometrically** than candidate-off. Individual node ratios ranged from about 0.775 to 1.910. This is a small fixed-depth work screen, not an equal-time speed or strength measurement.
+In a predeclared fixed-depth-8 cost screen on 12 selected fixtures, including synthetic positions, candidate-on used **6.25% more nodes geometrically** than candidate-off. Both arms had the candidate's telemetry enabled, and each fixture was measured once; the fixtures are not independent games. Individual node ratios ranged from about 0.775 to 1.910. This is a small fixed-depth work screen, not an equal-time speed or strength measurement.
 
 The clock pilot used Raspberry Pi 2, one thread, 32 MiB hash, frozen D70, and 20+0.20. The experimental binary with the option on and the **same binary with it off** each played frozen Riposte with both colors from the same eight full-history opening groups. Ponder, repertoire, variety, contempt and tablebases were off. All 32 scheduled games finished; there were no flags or capped games.
 
