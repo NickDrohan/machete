@@ -23,3 +23,12 @@ Mac job PID 93864 started 02:01:27 UTC under ~/work/nodeshare-20270102. The thre
 Instrumentation passed 108 Mach tests and 24 fixed-node comparisons. Its binary SHA-256 is 0704f9516ed794d7b62040776c62937d93ff343c7e62245456c89cd312ad5eb7. Only main-thread nodes are attributed. Aborted iterations and helpers are excluded. Aspiration-pass totals attribute work to the final completed iteration's best move. Overflow invalidates the measurement. Trace telemetry and a no-op placebo must be evaluated before drawing strength or performance conclusions.
 
 Claude proposed preserving candidates from an interrupted root iteration. Claude and AGY identified unsafe assumptions about reduced searches, scout bounds and aspiration retries. Keep it trace-only until those cases are measured. A separate quiescence TT-bound proposal also needs semantic and concurrency review before play tests.
+
+
+## Additional work in progress
+
+A trace-only interrupted-iteration build passed 16 fixed-node comparisons across eight full histories on the laptop. Trace output is too heavy for a fair clock test. On 80 selected positions at 150k and 300k requested nodes, different completed alpha-raising candidates appeared in 2 and 1 cases respectively. All three had a previous-best result in the same aspiration attempt, but reductions, bounds and an intervening alpha raise limit interpretation. Frozen Riposte's challenger-minus-previous evaluations were +27/+43/−16 centipawns at 1M requested nodes and +13/−4/−12 at 4M requested nodes. Completed-depth nodes varied, and the same-engine checks do not establish a playing gain.
+
+The Mac trial completed and independently replayed its first placebo game. One game has no strength interpretation. The runner continues after the 36-game pilot boundary without waiting for its ten-minute audit; report pilot and continuation separately. The first game's completed-iteration main-thread winner share averaged 83.7%, above the trial's fixed 60% pivot, so time usage may differ systematically by arm. Analyze actual clock use and flags alongside results.
+
+Windows node-share variants are being checked against frozen Riposte for a potential separate laptop match block. Thirty groups have been reserved disjoint by group ID and four-field FEN from the Mac block and two earlier lists. Other historical overlap remains possible. AGY's full-text review is ongoing, with citations and source-fragment hashes recorded separately. Model-generated research suggestions remain hypotheses until their sources and implementation are checked.
