@@ -4,7 +4,7 @@ Read the current [brief](../MACHETE.md) and [decisions](../DECISIONS.md). The re
 
 ## Research
 
-All 94 indexed reports received a model-assisted full-text pass. The [historical index triage](overnight-2027-01-02-inventory.md), [prioritized queue](night-2027-01-02-queue.md) and [primary-source checks](night-2027-01-02-sources.md) distinguish verified facts from hypotheses. The full-text worker outputs remain in the private archive. Their source claims and implementation suggestions require independent verification.
+All 94 indexed report sections were supplied in full to model-assisted reviews; primary-source claims were not comprehensively checked. The [historical index triage](overnight-2027-01-02-inventory.md), [prioritized queue](night-2027-01-02-queue.md) and [primary-source checks](night-2027-01-02-sources.md) distinguish verified facts from hypotheses. The full-text worker outputs remain in the private archive. Their source claims and implementation suggestions require independent verification.
 
 Riposte's full-history and FEN-only searches were compared on selected draw-claim positions and an exploratory 1,000-group sample from previously used games. In 212 selected pairs meeting the completed-node floor, two full-history choices and 70 FEN-only choices enabled an opponent claim. In 887 qualifying pairs from the broader sample, the best move differed 17 times. These are claim opportunities, not proven mistakes or Elo results.
 
