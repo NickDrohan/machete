@@ -26,6 +26,8 @@ probing; one- and four-thread legal-output smokes; and an unaffected D70
 middlegame fixed-node trace. No timed strength test was run. These tests do
 not establish general 50-move or repetition correctness.
 
+The artifacts below are not included in this Git branch. They are retained in the private local experiment archive at `E:/machete/experiments/kpk-root-fix-isolated-20270102/`.
+
 Artifacts:
 - kpk-root-fallback.patch: passes git apply --check against the base.
 - apply_fix.py and search-fixed.mach: exact-source guard and tested source.
