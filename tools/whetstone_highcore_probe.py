@@ -4,7 +4,7 @@ import hashlib, json, os, queue, subprocess, sys, threading, time
 if len(sys.argv) != 3:
     raise SystemExit('usage: python3 probe.py ENGINE NETWORK')
 exe, network = sys.argv[1:]
-expected_exe = 'd90c10168aa93501fa82115f570072471d86f1996e61d711e17616badbb3a2d7'
+expected_exe = 'bc9ae875058e195e86bdd64f6d1ce5e1b75449dfa0cf25f2612e4da88aa84709'
 expected_net = 'a086c7a3e5e33e30723a240d0a198bcbacdb8afd66b3f9104dac4b259861cd63'
 def sha(path):
     h = hashlib.sha256()
