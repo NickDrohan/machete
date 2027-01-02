@@ -12,6 +12,8 @@ The latest release is [0.7.4 · Titan II Riposte](https://github.com/NickDrohan/
 
 **Research update · 2 January 2027.** All 94 indexed reports received a model-assisted full-text pass. The [research queue](research/night-2027-01-02-queue.md) and [source checks](research/night-2027-01-02-sources.md) distinguish verified facts from proposals. History-aware replays are diagnostic and do not establish an Elo effect. Node-share clock trials are in progress. [Deferred SEE](research/lazy-see-2027-01-02.md) matched sampled traces but did not improve speed in two ARM screens. Confirm live status in the [overnight handoff](research/overnight-2027-01-02.md). Riposte remains the reference.
 
+**Endgame correction · 2 January 2027.** Riposte's native Syzygy loader supports up to five pieces. A partial-DTZ fallback defect has an isolated [release-based candidate](https://github.com/NickDrohan/machete/tree/candidate/kpk-root-20270102), tested on ARM. Its Linux x86-64 cross-build has not run on compatible hardware. It is not promoted; verify table paths, x86 behavior and clock results before deployment.
+
 ## Working agreement
 
 Check [prior decisions](DECISIONS.md) and work already in flight. Name the research idea, its source, the closest previous test and what remains unresolved. State the control, the changed mechanism, the budget and the result that would change our mind. Keep the engine original. Use rival games to find questions and judge alternatives independently. Test the exported network on a clock.
