@@ -51,3 +51,7 @@ a50d4295a8579414dea2a8934f28f01677e3ae6abd2c1946035bdf326d4a6774  search-fixed.m
 Next, run x86-64 D70 load, UCI and tablebase regressions on an isolated
 compatible host, then compare clocks and fresh paired games before promotion.
 
+
+## Darwin x86-64 functional validation
+
+The exact tagged baseline and candidate were rebuilt with the same pinned dependencies and ran on an isolated Intel Mac with D70. They matched normalized 50,000-requested-node startpos and middlegame traces. The candidate passed the mirrored partial-DTZ cases, successful strict-subset and all-legal root probes, explicit searchmoves, board/evaluation restoration, and one- and four-thread legal/WDL checks. Instrumentation confirmed a successful all-legal DTZ root is authoritative and a failed partial-DTZ root invokes the pawn fallback. Variable OS load makes these functional checks only. Darwin x86-64 candidate SHA-256 is `4accdae40a36034d861c368299636c44120419d6419f06515f53676915b26622`. The separately cross-built Linux x86-64 binary has not been executed on Linux. No speed or Elo claim follows.
