@@ -8,7 +8,7 @@ A full-search diagnostic found a second terminal-handling failure, separate from
 
 An independent chess-rules reader classified it as stalemate. With no Syzygy configured and an initialized, cold TT, direct non-PV depth-one calls with windows `[0,1]` and `[99,100]` returned a positive fail-high bound (+2193 in the diagnostic) at one node. The same position returned draw zero with a wide PV window. Increasing the reverse-futility margin enough to suppress that cutoff also returned zero for the narrow windows.
 
-AGY independently reproduced the narrow-window failure in a separate release-derived D70 test tree. It persisted with the full-search TT probe forcibly bypassed. AGY's separate 109-test suite passed. These are source-derived diagnostic builds, not observations of an unmodified production binary during a game. A fail-high result is a bound, not an exact evaluation.
+An independent release-derived D70 test reproduced the narrow-window failure in a separate test tree reviewed by AGY. It persisted with the full-search TT probe forcibly bypassed. AGY's separate 109-test suite passed. These are source-derived diagnostic builds, not observations of an unmodified production binary during a game. A fail-high result is a bound, not an exact evaluation.
 
 A separate fixture with one legal move returned a positive fail-high when that sole move was excluded and reverse-futility pruning was active; suppressing the cutoff returned the alpha bound. Excluded-move search has different semantics from actual stalemate and should be investigated separately.
 
