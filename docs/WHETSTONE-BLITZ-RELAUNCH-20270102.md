@@ -19,3 +19,11 @@ A separate scheduled monitoring attempt could not authenticate to Runpod and pau
 ## Clock acceptance adjustment, 17:26 UTC
 
 Repeated 3+0 challenges were declined for being too fast and incoming blitz challenges were declined by the 3+0-only filter. With no active game or pending challenge, the controller drained and restarted after an authenticated no-active-game check. It now seeks 3+2 and accepts 3+0 through 3+2; bullet and 3+3 were rejected by an offline admission test. The opponent rating floor, 96-worker lanes and pondering are unchanged. A second authenticated check found no active games before reconnection. To leave enough time for 3+2 games, controller drain moved from 18:27:40 to 18:14:40 UTC; provider stop remains 18:44:40 UTC. Outcome impact is unmeasured.
+
+## Was the 3+2 ending winning?
+
+The owner asked about [Aq6mm5VA](https://lichess.org/Aq6mm5VA). Whetstone was Black. The first position with seven pieces arrived after 69...Kxh6; the Lichess online tablebase returned draw there and at every one of the 12 subsequent Black turns, including after every move played. It therefore did not miss a forced win in those tablebase-eligible Black decisions. This does not prove that earlier positions were drawn.
+
+On an idle laptop, a single-thread Stockfish 19 diagnostic checked all 14 Black turns from moves 56–69 that contained 8–12 pieces, using the full game history. Each position had a 2,000,000-node unrestricted search and a separate 2,000,000-node search forced to the move played, with hash cleared between searches. No clear winning advantage was found at that budget. Seven unrestricted and two forced searches ended with score bounds, so these finite searches do not prove the positions drawn. At 67...Ne3+ the independent search preferred ...a3 by approximately 31 centipawns (−8 versus −39 from Black's perspective, both reported as exact at that search budget); this is an investigation candidate, not proof of a win or a measured engine improvement. These are diagnostic rival-engine evaluations, not training labels.
+
+Raw results are `E:/machete/experiments/whetstone-blitz-relaunch-20270102/independent-search-Aq6mm5VA.jsonl`, SHA256 `1fb331f622a066e4d3aa83f69d521021c1f5fccb2644f6fad067f5d468689615`; the laptop job completed and exited.
