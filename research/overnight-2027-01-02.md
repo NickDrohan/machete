@@ -8,7 +8,7 @@ Find a stronger original Mach engine, with Blitz as the immediate target. Keep R
 
 ## Research queue
 
-AGY and three Helium workers mapped all 94 indexed research IDs to the evidence in dev 9a3cc190. This is triage based on the index and brief. A report whose complete evidence was not inspected remains unknown. The historical index-only [94-report triage inventory](overnight-2027-01-02-inventory.md), [prioritized experiment queue](night-2027-01-02-queue.md) and [primary-source checks](night-2027-01-02-sources.md) are included on this branch. Raw model reviews are archived locally and have not been published. Do not equate research claims with Machete results.
+AGY and three Helium workers mapped all 94 indexed research IDs to the evidence in dev 9a3cc190. This is triage based on the index and brief. A report whose complete evidence was not inspected remains unknown. The historical index-only [94-report triage inventory](overnight-2027-01-02-inventory.md), [prioritized experiment queue](night-2027-01-02-queue.md) and [primary-source checks](night-2027-01-02-sources.md) are included on this branch. The 94 full-text worker outputs are archived locally and have not been published. Do not equate research claims with Machete results.
 
 ## Repetition diagnosis
 
@@ -18,7 +18,7 @@ A second exploratory sample drew one post-book Torch decision per group across 1
 
 ## Running node-share pilot
 
-A Mac trial started at 02:01:27 UTC. The three candidate arms adjust soft time based on completed-iteration main-thread node share, use the opposite adjustment, or provide instrumented no-op control. All face the frozen released reference with one thread, 32 MiB, no pondering and 3+2 clocks. Thirty opening groups are shared and interleaved; first six pairs per arm test plumbing. The process-specific guard stops at 11:11:27 UTC or sustained competing load. Results are copied to the private experiment archive. Complete games only count.
+A Mac trial started at 02:01:27 UTC. The three candidate arms adjust soft time based on completed-iteration main-thread node share, use the opposite adjustment, or provide instrumented no-op control. All face the frozen released reference with one thread, 32 MiB, no pondering and 3+2 clocks. Thirty opening groups are shared and interleaved; first six pairs per arm test plumbing. The process-specific guard stops at the recorded deadline or sustained competing load. Results are copied to the private experiment archive. Complete games only count.
 
 Instrumentation passed 108 Mach tests and 24 fixed-node comparisons. Its binary SHA-256 is 0704f9516ed794d7b62040776c62937d93ff343c7e62245456c89cd312ad5eb7. Only main-thread nodes are attributed. Aborted iterations and helpers are excluded. Aspiration-pass totals attribute work to the final completed iteration's best move. Overflow invalidates the measurement. Trace telemetry and a no-op placebo must be evaluated before drawing strength or performance conclusions.
 
@@ -31,14 +31,14 @@ A trace-only interrupted-iteration build passed 16 fixed-node comparisons across
 
 The Mac trial completed and independently replayed its first placebo game. One game has no strength interpretation. The runner continues after the 36-game pilot boundary without waiting for its ten-minute audit; report pilot and continuation separately. The first game's completed-iteration main-thread winner share averaged 83.7%, above the trial's fixed 60% pivot, so time usage may differ systematically by arm. Analyze actual clock use and flags alongside results.
 
-Windows node-share variants passed initial fixed-node parity and protocol smokes against frozen Riposte and are in a separate laptop match block. Thirty groups have been reserved disjoint by group ID and four-field FEN from the Mac block and two earlier lists. Other historical overlap remains possible. AGY's full-text review is ongoing, with citations and source-fragment hashes recorded separately. Model-generated research suggestions remain hypotheses until their sources and implementation are checked.
+Windows node-share variants passed initial fixed-node parity and protocol smokes against frozen Riposte and are in a separate laptop match block. Thirty groups have been reserved disjoint by group ID and four-field FEN from the Mac block and two earlier lists. Other historical overlap remains possible. The model-assisted full-text review is complete, with citations and source-fragment hashes recorded separately. Primary-source verification remains incomplete. Model-generated research suggestions remain hypotheses until their sources and implementation are checked.
 
 
 ## Laptop block and search follow-up
 
-The separate laptop 3+2 block has a process-specific hard stop at 11:31:55 UTC. Its watchdog checks Steam and AC power and its copier saves completed artifacts to E. It uses the same three arms, 30 different reserved opening groups and a six-pair-per-arm pilot gate. Report laptop and Mac results separately. Windows builds passed 16 fixed-node parity cases per arm and basic ponder/short-clock protocol smokes. The first complete color-swapped placebo pair finished as two draws. Both PGNs and recovered checksums were verified. No playing-strength conclusion follows.
+The separate laptop 3+2 block has a process-specific hard stop. Its watchdog checks Steam and AC power and its copier saves completed artifacts to E. It uses the same three arms, 30 different reserved opening groups and a six-pair-per-arm pilot gate. Report laptop and Mac results separately. Windows builds passed 16 fixed-node parity cases per arm and basic ponder/short-clock protocol smokes. The first complete color-swapped placebo pair finished as two draws. Both PGNs and recovered checksums were verified. No playing-strength conclusion follows.
 
-AGY and Helium are examining a separate default-off idea to defer non-promotion capture SEE after a dominant, eligible TT move, while retaining all original quiet scores and the first selection swap. Verify exact rank dominance, restored board state, excluded/root-filtered/illegal move handling, ties and special moves before any strength or speed claim. The previously rejected staged-generation prototype was not equivalent because it rescored siblings after search changed history. An isolated Pi 2 build is being prepared. Preserve the existing auditor and do not run throughput measurements alongside it.
+AGY and Helium are examining a separate default-off idea to defer non-promotion capture SEE after a dominant, eligible TT move, while retaining all original quiet scores and the first selection swap. Verify exact rank dominance, restored board state, excluded/root-filtered/illegal move handling, ties and special moves before any strength or speed claim. The previously rejected staged-generation prototype was not equivalent because it rescored siblings after search changed history. An isolated Pi 2 build passed 110 Mach tests and 80 positions across three synthetic-network search stages. D70 parity and clean throughput remain pending. Preserve the existing auditor and do not run throughput measurements alongside it.
 
 ## Current operational notes
 
