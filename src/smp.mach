@@ -20,6 +20,11 @@
 
 use std.sync.atomic;
 use std.sync.thread;
+use wp: std.sync.worker_pool;
+use sem: std.sync.semaphore;
+use std.types.bool.bool;
+use std.types.bool.true;
+use std.types.bool.false;
 
 use machete.clock;
 use mv: machete.move;
@@ -30,7 +35,7 @@ use machete.position.Position;
 use machete.search;
 use machete.tt;
 
-pub val MAX_THREADS: i64 = 32;
+pub val MAX_THREADS: i64 = 256;
 
 # a helper thread's own state; the arrays are large, so these live here rather
 # than on any stack
@@ -41,8 +46,15 @@ rec Helper {
     active: i64;
 }
 
-var HELPERS: [32]Helper;
-var THREADS: [32]thread.Thread;
+var HELPERS: [MAX_THREADS]Helper;
+var THREADS: [MAX_THREADS]thread.Thread;
+var WORKERS: [MAX_THREADS]wp.Worker;
+var TASKS: [MAX_THREADS]wp.Task;
+var POOL: wp.Pool;
+var DONE: sem.Semaphore;
+var pool_size: i64 = 0;
+var sem_ready: i64 = 0;
+var pool_broken: i64 = 0;
 var LIMITS:  search.Limits;
 # how many helpers the current search started, for the node counter below
 var active_helpers: i64 = 0;
@@ -64,6 +76,47 @@ fun helper_entry(arg: *u8) {
     limits.infinite = 1;
     search.think(?h.engine, ?h.board, ?limits);
     atomic.store(?h.active, 0);
+}
+
+# A completed task signals only after it has stopped using its Helper.
+fun pooled_entry(arg: ptr) bool {
+    helper_entry(arg::*u8);
+    val released: sem.Operation = sem.release(?DONE);
+    if (sel released.err) { ret false; }
+    ret true;
+}
+
+# A pool is grown only between searches, after every submitted task finished.
+# On a resource failure search falls back to one thread instead of claiming
+# helpers exist. The UCI controller must still verify actual worker counts.
+fun ensure_pool(needed: i64) bool {
+    if (pool_broken != 0) { ret false; }
+    if (pool_size >= needed) { ret true; }
+    if (pool_size > 0) {
+        val stopped: wp.Status = wp.shutdown_drain(?POOL);
+        if (!sel stopped.joined) { pool_broken = 1; ret false; }
+        val destroyed: wp.Operation = wp.dnit(?POOL);
+        if (sel destroyed.err) { pool_broken = 1; ret false; }
+        pool_size = 0;
+    }
+    if (sem_ready == 0) {
+        val made_sem: sem.Operation = sem.make(?DONE, 0, MAX_THREADS);
+        if (sel made_sem.err) { pool_broken = 1; ret false; }
+        sem_ready = 1;
+    }
+    var config: thread.Config;
+    thread.config_default(?config);
+    config.stack_reserve = HELPER_STACK;
+    config.name = "machete-helper";
+    val made: wp.Status = wp.make_with_config(?POOL, ?TASKS[0], MAX_THREADS::usize, ?THREADS[0], ?WORKERS[0], needed::usize, ?config);
+    if (!sel made.accepted) {
+        val state: wp.Status = wp.state(?POOL);
+        if (sel state.joined) { val ignored: wp.Operation = wp.dnit(?POOL); }
+        pool_broken = 1;
+        ret false;
+    }
+    pool_size = needed;
+    ret true;
 }
 
 # what search.POOL_NODES points at while a pooled search is running; racy by
@@ -96,6 +149,7 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
     if (count < 1)           { count = 1; }
     if (count > MAX_THREADS) { count = MAX_THREADS; }
     if (count == 1)          { ret search.think(s, p, limits); }
+    if (!ensure_pool(count - 1)) { ret search.think(s, p, limits); }
 
     # The first search and a change to the LMR options both rebuild the
     # shared tables. Finish those writes before any helper can read them.
@@ -108,12 +162,9 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
     for (i < count) {
         HELPERS[i].board  = @p;
         HELPERS[i].active = 1;
-        var config: thread.Config;
-        thread.config_default(?config);
-        config.stack_reserve = HELPER_STACK;
-        config.name          = "machete-helper";
-        val op: thread.Operation = thread.spawn_with_config(helper_entry, i::usize::*u8, ?config, ?THREADS[i]);
-        if (sel op.err) {
+        val task: wp.Task = wp.Task{context: i::usize::ptr, fn_run: pooled_entry};
+        val submitted: wp.Status = wp.submit(?POOL, task);
+        if (!sel submitted.accepted) {
             HELPERS[i].active = 0;
             brk;
         }
@@ -129,7 +180,7 @@ pub fun think(s: *search.Search, p: *Position, limits: *search.Limits, threads: 
     search.request_global_stop();
     i = 1;
     for (i <= started) {
-        thread.join(?THREADS[i]);
+        sem.wait(?DONE);
         i = i + 1;
     }
     search.clear_global_stop();
