@@ -43,3 +43,9 @@ AGY and Helium are examining a separate default-off idea to defer non-promotion 
 ## Current operational notes
 
 The Mac's four completed games, one placebo pair and one minus pair, were recovered and replayed. The second minus game overlapped a 20-second FSEvents CPU spike and may be timing-contaminated. A plus-arm swapped-color game also overlapped a short UserEventAgent spike around 03:06:50 UTC. Flag both in sensitivity analysis. The Mac runner begins the continuation automatically after the 36-game pilot rather than waiting for its audit. Its orphan watcher only acts on children whose PID, process birth time, executable, full command and parent match; a child spawned and orphaned entirely between watcher polls could be missed. A separate model-assisted full-text pass covers all 94 research reports. The reviewed queue and primary-source checks are linked above, while raw outputs remain in the local E archive.
+
+## Subsequent validation
+
+The Mac node-share trial stopped after 31 completed games under its load guard. The interrupted game was excluded. Independent replay checked the schedule, opening histories, moves, completed-move clocks and automatic outcomes. Eighteen games contained optional draw-claim opportunities and all five complete opening groups had observed or conservatively mapped load interference. No clean sensitivity group remained. The laptop lost AC after 19 complete games. The original cutoff and fail-closed recovery watcher remain in force; check live state rather than assuming a restart.
+
+The release-based [K+P fix](https://github.com/NickDrohan/machete/tree/candidate/kpk-root-20270102) passed D70, UCI and tablebase functional checks on ARM and macOS x86-64. Linux x86-64 was cross-built but has not been executed. No speed or Elo claim follows. The native Syzygy loader enumerates at most five pieces.
